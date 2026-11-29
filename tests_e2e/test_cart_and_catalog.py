@@ -69,3 +69,27 @@ def test_e2e_add_to_cart_and_persistence(page: Page):
     page.reload()
     counter_after_refresh = page.locator("#cart-counter")
     expect(counter_after_refresh).to_have_text("2", timeout=15000)
+
+
+def test_e2e_dedicated_catalog_page_filters_seasonal_and_empty_state(page: Page):
+    """E2E-04: Navegación desde Navbar a /catalogo, filtro De temporada y estado Sin resultados."""
+    page.goto(FRONTEND_URL)
+
+    # 1. Clic en Catálogo del navbar navega a /catalogo
+    page.locator("#nav-catalogo-link").click()
+    page.wait_for_url(f"{FRONTEND_URL}/catalogo", timeout=15000)
+
+    expect(page.locator(".catalog-page-title")).to_have_text("Nuestro catálogo de panes")
+    expect(page.locator("#catalog-page-grid .product-card-container").first).to_be_visible(timeout=20000)
+
+    # 2. Filtrar por De temporada
+    page.locator("#catalog-filter-temporada").click()
+    expect(page.locator("#catalog-seasonal-banner")).to_be_visible()
+
+    # 3. Buscar un término inexistente para validar el estado Sin resultados
+    page.locator("#catalog-page-search").fill("ProductoInexistenteAzomalli999")
+    expect(page.locator("#catalog-empty-state")).to_be_visible()
+
+    # 4. Limpiar filtros y verificar que regresen los productos
+    page.locator("#btn-reset-catalog-filters").click()
+    expect(page.locator("#catalog-page-grid .product-card-container").first).to_be_visible()

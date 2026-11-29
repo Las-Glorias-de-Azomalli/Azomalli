@@ -120,12 +120,12 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
         {/* Enlaces de Navegación */}
         <nav className="nav-links">
           <a
-            href="#catalogo"
-            className="nav-link"
+            href="/catalogo"
+            className={`nav-link ${typeof window !== 'undefined' && window.location.pathname === '/catalogo' ? 'is-active' : ''}`}
             id="nav-catalogo-link"
             onClick={(e) => {
               e.preventDefault();
-              scrollToSection('catalogo');
+              navigateTo('/catalogo');
             }}
           >
             Catálogo
@@ -238,7 +238,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
                           className="dropdown-item-btn"
                           onClick={() => {
                             setDropdownOpen(false);
-                            scrollToSection('catalogo');
+                            navigateTo('/catalogo');
                           }}
                         >
                           Catálogo de panes

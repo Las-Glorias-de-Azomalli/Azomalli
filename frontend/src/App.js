@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { HomePage } from './pages/HomePage';
+import { CatalogPage } from './pages/CatalogPage';
 import { LoginPage } from './pages/LoginPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -88,6 +89,23 @@ function AppRouter() {
 
   const renderCurrentPage = () => {
     switch (currentPath) {
+      case '/catalogo':
+        return (
+          <CatalogPage
+            onNavigate={navigateTo}
+            cart={cart}
+            isCartOpen={isCartOpen}
+            openCart={openCart}
+            closeCart={closeCart}
+            addToCart={addToCart}
+            updateQuantity={updateQuantity}
+            removeItem={removeItem}
+            totalCount={totalCount}
+            totalAmount={totalAmount}
+            showToast={showToast}
+          />
+        );
+
       case '/login':
         return (
           <>

@@ -28,6 +28,14 @@ describe('Componente Navbar', () => {
     expect(handleNavigate).toHaveBeenCalledWith('/login');
   });
 
+  test('navega a /catalogo al hacer clic en el botón Catálogo del navbar', () => {
+    const handleNavigate = jest.fn();
+    render(<Navbar cartCount={0} onNavigate={handleNavigate} />);
+
+    fireEvent.click(screen.getByText('Catálogo'));
+    expect(handleNavigate).toHaveBeenCalledWith('/catalogo');
+  });
+
   test('en estado autenticado muestra el nombre del usuario y el apartado Mi Perfil', () => {
     const mockLogout = jest.fn();
     jest.spyOn(AuthContextModule, 'useAuth').mockReturnValue({

@@ -463,7 +463,7 @@ export function OrdersPage({
               type="button"
               className="btn-explore-catalog"
               id="btn-explore-catalog"
-              onClick={() => onNavigate && onNavigate('/')}
+              onClick={() => onNavigate && onNavigate('/catalogo')}
             >
               <span>Explorar catálogo</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
