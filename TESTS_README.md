@@ -33,7 +33,8 @@ Azomalli/
 ├── frontend/src/__tests__/     # 🔹 Pruebas de Frontend (React / Jest + RTL)
 │   ├── ProductCard.test.js     # Componente: Render de tarjeta de pan y comprobación interna al agregar al carrito
 │   ├── useCart.test.js         # Custom Hook: Lógica del carrito, subtotales y localStorage
-│   ├── Navbar.test.js          # Componente: Navegación, botón Mi Perfil y dropdown de usuario
+│   ├── Navbar.test.js          # Componente: Navegación, enlace Catálogo (/catalogo), botón Mi Perfil y dropdown de usuario
+│   ├── CatalogPage.test.js     # Pantalla: Catálogo completo (Figma 229:2), De Temporada (229:203) y Sin resultados (229:406)
 │   ├── LoginPage.test.js       # Pantalla: Formulario, diseño Figma, credenciales y errores
 │   ├── ProductCustomizationModal.test.js # Modal: Pop-up de personalización (Figma 25:154)
 │   ├── CartPage.test.js        # Pantalla: Vista completa de carrito (Figma 15:10487)

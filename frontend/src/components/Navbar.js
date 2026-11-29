@@ -47,34 +47,6 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
     }
   };
 
-  const scrollToSection = (id) => {
-    const isHomePage = window.location.pathname === '/' || window.location.pathname === '';
-    if (!isHomePage) {
-      navigateTo('/');
-      setTimeout(() => {
-        const el = document.getElementById(id);
-        if (el) {
-          const navbarOffset = 112;
-          const elementPosition = el.getBoundingClientRect().top;
-          const offsetPosition = elementPosition + window.pageYOffset - navbarOffset;
-          window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
-        }
-      }, 100);
-      return;
-    }
-
-    const el = document.getElementById(id);
-    if (el) {
-      const navbarOffset = 112;
-      const elementPosition = el.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - navbarOffset;
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
-      });
-    }
-  };
-
   const handleProfileClick = (e) => {
     e.preventDefault();
     if (isAuthenticated) {
@@ -120,12 +92,12 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
         {/* Enlaces de Navegación */}
         <nav className="nav-links">
           <a
-            href="#catalogo"
-            className="nav-link"
+            href="/catalogo"
+            className={`nav-link ${typeof window !== 'undefined' && window.location.pathname === '/catalogo' ? 'is-active' : ''}`}
             id="nav-catalogo-link"
             onClick={(e) => {
               e.preventDefault();
-              scrollToSection('catalogo');
+              navigateTo('/catalogo');
             }}
           >
             Catálogo
@@ -238,7 +210,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
                           className="dropdown-item-btn"
                           onClick={() => {
                             setDropdownOpen(false);
-                            scrollToSection('catalogo');
+                            navigateTo('/catalogo');
                           }}
                         >
                           Catálogo de panes

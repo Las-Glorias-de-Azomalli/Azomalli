@@ -6,6 +6,42 @@ from playwright.sync_api import Page, expect
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://frontend:3000")
 
 
+def _add_first_product_to_cart(page: Page):
+    """Agrega el primer producto del catálogo al carrito, confirmando el modal si es personalizable."""
+    btn_add = page.locator("#all-products-grid .btn-add-cart").first
+    expect(btn_add).to_be_visible(timeout=15000)
+    btn_add.click()
+
+    modal = page.locator("#customization-modal-panel")
+    try:
+        modal.wait_for(state="visible", timeout=2000)
+        page.locator("#submit-customization-btn").click()
+        expect(modal).not_to_be_visible()
+    except Exception:
+        pass
+
+    expect(page.locator("#cart-counter")).not_to_have_text("0", timeout=10000)
+
+
+def _ensure_order_exists(page: Page):
+    """Garantiza que el usuario autenticado tenga al menos un pedido en /pedidos."""
+    page.goto(f"{FRONTEND_URL}/pedidos")
+    expect(page.locator("#orders-table-wrapper")).to_be_visible(timeout=15000)
+    expect(page.locator(".orders-loading-state")).to_have_count(0, timeout=15000)
+    if page.locator(".order-code-text").count() > 0:
+        return
+
+    page.goto(FRONTEND_URL)
+    _add_first_product_to_cart(page)
+    page.goto(f"{FRONTEND_URL}/checkout")
+    confirm_btn = page.locator("#btn-confirm-order")
+    expect(confirm_btn).to_be_enabled(timeout=10000)
+    confirm_btn.click()
+    expect(page.locator(".success-title")).to_contain_text("¡Gracias por tu compra!", timeout=15000)
+    page.goto(f"{FRONTEND_URL}/pedidos")
+    expect(page.locator(".orders-loading-state")).to_have_count(0, timeout=15000)
+
+
 def test_e2e_product_customization_modal_opens_and_adds_to_cart(page: Page):
     """E2E-ORDER-01: Al dar clic en 'Agregar al carrito' en producto personalizable abre el modal (Figma 25:154), y el botón Personalizar ya no existe."""
     page.goto(FRONTEND_URL)
@@ -72,9 +108,7 @@ def test_e2e_checkout_schedule_calendar_and_cash_payment(page: Page):
     page.wait_for_url(f"{FRONTEND_URL}/", timeout=15000)
 
     # 2. Agregar un producto al carrito
-    btn_add = page.locator("#all-products-grid .btn-add-cart").first
-    expect(btn_add).to_be_visible()
-    btn_add.click()
+    _add_first_product_to_cart(page)
 
     # 3. Ir a /checkout
     page.goto(f"{FRONTEND_URL}/checkout")
@@ -116,8 +150,8 @@ def test_e2e_orders_page_table_and_calendar_views(page: Page):
     page.locator("#login-submit-btn").click()
     page.wait_for_url(f"{FRONTEND_URL}/", timeout=15000)
 
-    # 2. Navegar a Mis pedidos
-    page.goto(f"{FRONTEND_URL}/pedidos")
+    # 2. Navegar a Mis pedidos asegurando que exista al menos un pedido
+    _ensure_order_exists(page)
 
     # 3. Validar encabezado de la página (Figma 15:10586)
     expect(page.locator(".orders-eyebrow")).to_have_text("DE NUESTRAS MANOS A TU MESA")
@@ -155,7 +189,7 @@ def test_e2e_order_detail_view(page: Page):
     page.locator("#login-submit-btn").click()
     page.wait_for_url(f"{FRONTEND_URL}/", timeout=15000)
 
-    page.goto(f"{FRONTEND_URL}/pedidos")
+    _ensure_order_exists(page)
 
     # 2. Clic en Ver detalle del primer pedido de la lista
     expect(page.locator(".btn-view-order-detail").first).to_be_visible(timeout=10000)

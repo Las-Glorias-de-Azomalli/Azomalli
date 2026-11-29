@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import { fetchOrderById } from '../services/orderService';
-import { DEMO_ORDERS, formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
+import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
 
 export function OrderDetailPage({
   orderId,

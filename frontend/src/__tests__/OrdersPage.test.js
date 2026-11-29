@@ -35,7 +35,7 @@ describe('Pantalla OrdersPage (Figma 15:10586 y 81:1619)', () => {
     const btnExplore = screen.getByRole('button', { name: /Explorar catálogo/i });
     expect(btnExplore).toBeInTheDocument();
     fireEvent.click(btnExplore);
-    expect(handleNavigate).toHaveBeenCalledWith('/');
+    expect(handleNavigate).toHaveBeenCalledWith('/catalogo');
 
     // Filtros de estado y controles de vista
     expect(screen.getByRole('tab', { name: /Todos/i })).toBeInTheDocument();

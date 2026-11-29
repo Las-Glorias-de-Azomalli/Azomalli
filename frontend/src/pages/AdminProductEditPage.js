@@ -113,7 +113,7 @@ export function AdminProductEditPage({
   };
 
   useEffect(() => {
-    if (auth && !isAdmin) return;
+    if (!isAdmin) return;
     if (initialProduct) {
       setProduct(initialProduct);
       populateFields(initialProduct);
@@ -385,7 +385,7 @@ export function AdminProductEditPage({
                     </label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="0.01"
                       min="0.01"
                       id="input-edit-product-price"
                       className="admin-input"
