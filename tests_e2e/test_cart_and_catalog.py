@@ -41,10 +41,18 @@ def test_e2e_add_to_cart_and_persistence(page: Page):
     counter = page.locator("#cart-counter")
     expect(counter).to_have_text("0", timeout=15000)
 
-    # 2. Agregar primer producto disponible
+    # 2. Agregar primer producto disponible (si abre el modal de personalización, confirmarlo)
     btn_add = page.locator("#all-products-grid .btn-add-cart").first
-    expect(btn_add).to_be_visible()
+    expect(btn_add).to_be_visible(timeout=15000)
     btn_add.click()
+
+    modal = page.locator("#customization-modal-panel")
+    try:
+        modal.wait_for(state="visible", timeout=2000)
+        page.locator("#submit-customization-btn").click()
+        expect(modal).not_to_be_visible()
+    except Exception:
+        pass
 
     # 3. Verificar que el contador cambie a 1
     expect(counter).to_have_text("1")

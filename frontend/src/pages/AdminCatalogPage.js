@@ -61,7 +61,7 @@ export function AdminCatalogPage({
   };
 
   useEffect(() => {
-    if (auth && !isAdmin) return;
+    if (!isAdmin) return;
     if (initialProducts) {
       setProducts(initialProducts);
       setLoading(false);

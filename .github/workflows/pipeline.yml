@@ -57,7 +57,7 @@ jobs:
       - name: Ejecutar Migraciones de Base de Datos (Alembic)
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@localhost:5432/azomalli_test
-          SECRET_KEY: ci_secret_key_123
+          SECRET_KEY: XBzOfcHVAAQFF9G0gZpPiMDk5HmHGmedk3xySi695q4
         run: |
           cd backend
           alembic upgrade head
@@ -66,7 +66,7 @@ jobs:
       - name: Ejecutar Pruebas Automatizadas con Pytest (Unitarias e Integración)
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@localhost:5432/azomalli_test
-          SECRET_KEY: ci_secret_key_123
+          SECRET_KEY: XBzOfcHVAAQFF9G0gZpPiMDk5HmHGmedk3xySi695q4
         run: |
           cd backend
           pytest tests/ -v --cov=app

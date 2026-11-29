@@ -263,7 +263,7 @@ export function AdminProductCreatePage({
                     </label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="0.01"
                       min="0.01"
                       id="input-product-price"
                       className="admin-input"

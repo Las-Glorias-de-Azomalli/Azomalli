@@ -47,34 +47,6 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
     }
   };
 
-  const scrollToSection = (id) => {
-    const isHomePage = window.location.pathname === '/' || window.location.pathname === '';
-    if (!isHomePage) {
-      navigateTo('/');
-      setTimeout(() => {
-        const el = document.getElementById(id);
-        if (el) {
-          const navbarOffset = 112;
-          const elementPosition = el.getBoundingClientRect().top;
-          const offsetPosition = elementPosition + window.pageYOffset - navbarOffset;
-          window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
-        }
-      }, 100);
-      return;
-    }
-
-    const el = document.getElementById(id);
-    if (el) {
-      const navbarOffset = 112;
-      const elementPosition = el.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - navbarOffset;
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
-      });
-    }
-  };
-
   const handleProfileClick = (e) => {
     e.preventDefault();
     if (isAuthenticated) {

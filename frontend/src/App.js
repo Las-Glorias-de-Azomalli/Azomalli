@@ -57,6 +57,22 @@ function AppRouter() {
     return () => window.removeEventListener('popstate', handleLocationChange);
   }, []);
 
+  useEffect(() => {
+    const isProtectedOrdersRoute =
+      currentPath === '/pedidos' ||
+      currentPath === '/orders' ||
+      currentPath === '/pedidos/calendario' ||
+      currentPath.startsWith('/pedidos/') ||
+      currentPath.startsWith('/orders/');
+
+    if (!isAuthenticated && isProtectedOrdersRoute) {
+      if (window.location.pathname !== '/login') {
+        window.history.pushState({}, '', '/login');
+      }
+      setCurrentPath('/login');
+    }
+  }, [isAuthenticated, currentPath]);
+
   const navigateTo = (path) => {
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
