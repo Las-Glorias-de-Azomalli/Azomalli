@@ -5988,6 +5988,627 @@ cart-drawer,
   font-size: 13px;
 }
 
+/* ==========================================================================
+   MÓDULO ADMINISTRATIVO DE CLIENTES (FIGMA 15:11664, 228:7, 228:195, 228:383, 228:571, 228:759, 228:947)
+   ========================================================================== */
+
+.admin-success-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  background-color: #e8efe4;
+  border: 1px solid #cbd9c4;
+  border-radius: 6px;
+  margin-bottom: 24px;
+  color: #365b40;
+}
+
+.admin-success-banner-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-success-banner-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #365b40;
+}
+
+.admin-success-banner-detail {
+  font-size: 12px;
+  color: #365b40;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.admin-success-banner-close {
+  background: none;
+  border: none;
+  color: #365b40;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.admin-clients-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.admin-clients-search {
+  width: 380px;
+  max-width: 100%;
+}
+
+.admin-clients-search .admin-search-input {
+  width: 100%;
+  height: 44px;
+}
+
+.admin-clients-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 24px;
+  align-items: start;
+}
+
+.admin-clients-list-col {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.admin-clients-table .col-orders {
+  text-align: center;
+  width: 84px;
+}
+
+.admin-clients-table .col-amount {
+  text-align: right;
+  width: 112px;
+}
+
+.admin-clients-table .col-last-order {
+  width: 128px;
+}
+
+.admin-clients-table .col-chevron {
+  width: 36px;
+  text-align: right;
+  color: #79685c;
+}
+
+.admin-client-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.admin-client-row:hover {
+  background-color: #fbf7ef;
+}
+
+.admin-client-row.is-selected {
+  background-color: #f6e2d0;
+}
+
+.admin-client-row.is-selected .admin-client-name {
+  color: #9c291d;
+}
+
+.admin-client-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-client-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #3c2821;
+}
+
+.admin-client-email {
+  font-size: 12px;
+  color: #79685c;
+}
+
+.admin-client-orders-count,
+.admin-client-amount {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3c2821;
+}
+
+.admin-client-last-order {
+  font-size: 12px;
+  color: #79685c;
+}
+
+.admin-privacy-card {
+  display: flex;
+  gap: 16px;
+  padding: 24px;
+  background-color: #f6e2d0;
+  border: 1px solid #ddcfc0;
+  border-radius: 8px;
+  align-items: flex-start;
+}
+
+.admin-privacy-icon {
+  color: #9c291d;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.admin-privacy-title {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 22px;
+  font-weight: 400;
+  color: #9c291d;
+  margin: 0 0 6px;
+}
+
+.admin-privacy-text {
+  font-size: 12px;
+  color: #79685c;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Panel derecho: Perfil y acciones del cliente */
+.admin-client-profile-panel {
+  background-color: #ffffff;
+  border: 1px solid #ddcfc0;
+  border-radius: 8px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-client-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.admin-client-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background-color: #f6e2d0;
+  color: #9c291d;
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.admin-client-profile-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-client-profile-name {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 26px;
+  font-weight: 400;
+  color: #9c291d;
+  margin: 0;
+  line-height: 1.15;
+  word-break: break-word;
+}
+
+.admin-client-profile-email,
+.admin-client-profile-phone {
+  font-size: 12px;
+  color: #79685c;
+  margin: 0;
+}
+
+.admin-client-profile-meta {
+  font-size: 12px;
+  color: #79685c;
+  margin: 0;
+}
+
+.admin-client-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-client-status-tag {
+  margin-top: 4px;
+}
+
+.admin-client-profile-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.admin-client-action-btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.admin-profile-divider {
+  border: 0;
+  border-top: 1px solid #ddcfc0;
+  margin: 0;
+}
+
+.admin-client-metrics-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.admin-client-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-client-metric-value {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 30px;
+  color: #9c291d;
+  line-height: 1.15;
+}
+
+.admin-client-metric-label {
+  font-size: 12px;
+  color: #79685c;
+}
+
+.admin-client-in-progress-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: #f6e2d0;
+  color: #9c291d;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-client-orders-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-client-orders-title {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 20px;
+  font-weight: 400;
+  color: #9c291d;
+  margin: 0;
+}
+
+.admin-client-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-client-order-card {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid #ddcfc0;
+  background-color: #fbf7ef;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-client-order-card:hover {
+  border-color: #9c291d;
+  background-color: #fffdf8;
+}
+
+.admin-client-order-top,
+.admin-client-order-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-client-order-code {
+  font-size: 13px;
+  color: #79685c;
+}
+
+.admin-client-order-amount {
+  font-size: 14px;
+  font-weight: 600;
+  color: #3c2821;
+}
+
+.admin-client-order-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.admin-client-order-pill.status-in-progress {
+  background-color: #f6e2d0;
+  color: #9c291d;
+}
+
+.admin-client-order-pill.status-delivered {
+  background-color: #e8efe4;
+  color: #365b40;
+}
+
+.admin-client-order-pill.status-cancelled {
+  background-color: #f0ece1;
+  color: #79685c;
+}
+
+.admin-client-order-date {
+  font-size: 12px;
+  color: #79685c;
+}
+
+.admin-client-history-btn {
+  width: 100%;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.admin-client-empty-orders,
+.admin-client-preserved-box {
+  background-color: #fbf7ef;
+  border-radius: 6px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-client-empty-summary {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 20px;
+  color: #9c291d;
+  margin: 0;
+}
+
+.admin-client-empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #3c2821;
+  margin: 0;
+}
+
+.admin-client-empty-text,
+.admin-client-preserved-text,
+.admin-client-no-selection-text {
+  font-size: 13px;
+  color: #79685c;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.admin-client-no-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-client-no-selection-title {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 26px;
+  font-weight: 400;
+  color: #9c291d;
+  margin: 0;
+}
+
+.admin-client-preserved-title {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 18px;
+  font-weight: 400;
+  color: #9c291d;
+  margin: 0;
+}
+
+/* Formularios de Agregar y Editar Cliente */
+.admin-client-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 352px;
+  gap: 24px;
+  align-items: start;
+}
+
+.admin-client-guide-column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.admin-client-guide-highlight {
+  background-color: #f6e2d0;
+  border: 1px solid #ddcfc0;
+  border-radius: 8px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-client-guide-text {
+  font-size: 14px;
+  color: #3c2821;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.admin-client-guide-emphasis {
+  font-size: 12px;
+  font-weight: 600;
+  color: #9c291d;
+  margin: 0;
+}
+
+.admin-client-checklist {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  color: #79685c;
+  line-height: 1.5;
+}
+
+.admin-client-privacy-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-client-privacy-title {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 22px;
+  font-weight: 400;
+  color: #9c291d;
+  margin: 0;
+}
+
+.admin-client-privacy-text {
+  font-size: 12px;
+  color: #79685c;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Modal de confirmación de eliminación (Figma 228:383) */
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(31, 18, 13, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 1200;
+}
+
+.admin-modal-card {
+  width: 100%;
+  max-width: 600px;
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 24px 48px rgba(31, 18, 13, 0.24);
+}
+
+.admin-modal-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #9c291d;
+  text-transform: uppercase;
+}
+
+.admin-modal-title {
+  font-family: var(--font-serif, 'DM Serif Display', serif);
+  font-size: 32px;
+  font-weight: 400;
+  color: #9c291d;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.admin-modal-desc {
+  font-size: 14px;
+  color: #3c2821;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.admin-modal-summary-box {
+  background-color: #fbf7ef;
+  border-radius: 4px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-modal-summary-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #3c2821;
+}
+
+.admin-modal-summary-email {
+  font-size: 13px;
+  color: #79685c;
+}
+
+.admin-modal-orders-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-modal-orders-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: #9c291d;
+}
+
+.admin-modal-orders-text {
+  font-size: 13px;
+  color: #79685c;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.admin-modal-warning {
+  font-size: 12px;
+  font-weight: 600;
+  color: #9c291d;
+  margin: 0;
+}
+
+.admin-modal-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.admin-modal-btn {
+  flex: 1;
+  justify-content: center;
+}
+
 @media (max-width: 1024px) {
   .admin-page-container {
     flex-direction: column;
@@ -6006,7 +6627,9 @@ cart-drawer,
     flex-wrap: wrap;
   }
 
-  .admin-form-preview-grid {
+  .admin-form-preview-grid,
+  .admin-clients-layout,
+  .admin-client-form-grid {
     grid-template-columns: 1fr;
   }
 

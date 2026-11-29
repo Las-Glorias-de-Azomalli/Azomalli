@@ -35,10 +35,12 @@ def create_app(config_object=None):
     from app.blueprints.products.routes import products_bp
     from app.blueprints.auth.routes import auth_bp
     from app.blueprints.orders.routes import orders_bp
+    from app.blueprints.clients.routes import clients_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(products_bp, url_prefix='/api/products')
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(orders_bp, url_prefix='/api/orders')
+    app.register_blueprint(clients_bp, url_prefix='/api/clients')
 
     return app

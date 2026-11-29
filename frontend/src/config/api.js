@@ -38,6 +38,17 @@ export const API_ENDPOINTS = {
     REGISTER: `${API_BASE_URL}/api/auth/register`,
     RECOVER_PASSWORD: `${API_BASE_URL}/api/auth/recover-password`,
     PROFILE: `${API_BASE_URL}/api/auth/profile`,
+  },
+
+  // Cartera de Clientes (Administración)
+  CLIENTS: {
+    LIST: `${API_BASE_URL}/api/clients`,
+    BY_ID: (id) => `${API_BASE_URL}/api/clients/${id}`,
+    CREATE: `${API_BASE_URL}/api/clients`,
+    UPDATE: (id) => `${API_BASE_URL}/api/clients/${id}`,
+    DEACTIVATE: (id) => `${API_BASE_URL}/api/clients/${id}/deactivate`,
+    ACTIVATE: (id) => `${API_BASE_URL}/api/clients/${id}/activate`,
+    DELETE: (id) => `${API_BASE_URL}/api/clients/${id}`,
   }
 };
 

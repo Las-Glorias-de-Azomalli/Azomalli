@@ -27,7 +27,8 @@ Azomalli/
 │   ├── test_models.py          # Unitarias: Enums, Hashing Bcrypt, Cuenta, Producto, Pedido y DetallePedido
 │   ├── test_api_products.py    # Integración: Endpoints /api/products, filtros y CRUD (crear, editar, archivar, reactivar)
 │   ├── test_api_auth.py        # Integración: Flujo de registro, login y tokens JWT
-│   └── test_api_orders.py      # Integración: Endpoints /api/orders, flujo efectivo y JSONB
+│   ├── test_api_orders.py      # Integración: Endpoints /api/orders, flujo efectivo y JSONB
+│   └── test_api_clients.py     # Integración: Endpoints /api/clients, CRUD, búsqueda/filtros y ciclo desactivar/activar cuenta
 │
 ├── frontend/src/__tests__/     # 🔹 Pruebas de Frontend (React / Jest + RTL)
 │   ├── ProductCard.test.js     # Componente: Render de tarjeta de pan y comprobación interna al agregar al carrito
@@ -41,7 +42,10 @@ Azomalli/
 │   ├── OrderDetailPage.test.js # Pantalla: Detalle del pedido y desglose de personalizaciones (Figma 81:1829)
 │   ├── AdminCatalogPage.test.js# Pantalla: Catálogo de administración (Figma 15:10955), métricas y acciones
 │   ├── AdminProductCreatePage.test.js # Pantalla: Agregar producto (Figma 15:11113), formulario y vista previa
-│   └── AdminProductEditPage.test.js   # Pantalla: Editar y archivar producto (Figma 15:11272)
+│   ├── AdminProductEditPage.test.js   # Pantalla: Editar y archivar producto (Figma 15:11272)
+│   ├── AdminClientsPage.test.js       # Pantalla: Cartera de clientes (Figma 15:11664, 228:383, 228:571, 228:947)
+│   ├── AdminClientCreatePage.test.js  # Pantalla: Agregar cliente (Figma 228:7)
+│   └── AdminClientEditPage.test.js    # Pantalla: Editar cliente (Figma 228:195)
 │
 └── tests_e2e/                  # 🔹 Pruebas End-to-End (Playwright en Chromium Headless + Docker)
     ├── Dockerfile              # Runner oficial Playwright Python de Microsoft
@@ -50,7 +54,8 @@ Azomalli/
     ├── test_cart_and_catalog.py# Flujos reales de catálogo, filtros y carrito
     ├── test_login.py           # Flujos de inicio de sesión, Mi Perfil en navbar y logout
     ├── test_order_flow.py      # Flujo completo de personalización, carrito, agendar pedido, Mis pedidos y Detalle
-    └── test_admin_products.py  # Flujos de gestión administrativa: catálogo, agregar, editar y archivar producto
+    ├── test_admin_products.py  # Flujos de gestión administrativa: catálogo, agregar, editar y archivar producto
+    └── test_admin_clients.py   # Flujos de gestión administrativa: directorio de clientes, crear, editar, desactivar y activar cuenta
 ```
 
 ---

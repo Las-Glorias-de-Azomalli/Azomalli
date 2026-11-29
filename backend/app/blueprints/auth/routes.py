@@ -146,6 +146,8 @@ def profile():
     cuenta = db.session.get(Cuenta, int(current_cuenta_id))
     if not cuenta:
         return jsonify({"error": "Usuario no encontrado"}), 404
+    if not cuenta.activo:
+        return jsonify({"error": "La cuenta se encuentra desactivada"}), 403
 
     return jsonify({
         "cuenta": cuenta.to_dict(),

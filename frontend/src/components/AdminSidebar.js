@@ -96,12 +96,10 @@ export function AdminSidebar({ currentSection = 'catalogo', onNavigate }) {
 
           <li>
             <a
-              href="#clientes"
+              href="/admin/clientes"
+              id="admin-nav-clientes"
               className={`admin-nav-item ${currentSection === 'clientes' ? 'is-active' : ''}`}
-              onClick={(e) => {
-                e.preventDefault();
-                handleNav('/admin/productos');
-              }}
+              onClick={(e) => handleNav('/admin/clientes', e)}
             >
               <svg className="admin-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 21a8 8 0 0 0-16 0" />

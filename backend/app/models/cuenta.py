@@ -25,6 +25,7 @@ class Cuenta(db.Model):
         nullable=False,
         unique=True,
     )
+    activo = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
 
     # Relaciones
     persona = db.relationship("Persona", back_populates="cuenta")
@@ -50,11 +51,15 @@ class Cuenta(db.Model):
             "email": self.email,
             "telefono": self.telefono,
             "rol": self.rol.value if hasattr(self.rol, "value") else str(self.rol),
-            "persona_id": self.persona_id
+            "persona_id": self.persona_id,
+            "activo": bool(self.activo) if self.activo is not None else True,
         }
         if self.persona:
             data["nombre"] = self.persona.nombre
             data["primer_apellido"] = self.persona.primer_apellido
+            data["segundo_apellido"] = self.persona.segundo_apellido
+            if self.persona.fecha_registro:
+                data["fecha_registro"] = self.persona.fecha_registro.isoformat()
         return data
 
     def __repr__(self):

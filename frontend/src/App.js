@@ -9,6 +9,9 @@ import { OrderDetailPage } from './pages/OrderDetailPage';
 import { AdminCatalogPage } from './pages/AdminCatalogPage';
 import { AdminProductCreatePage } from './pages/AdminProductCreatePage';
 import { AdminProductEditPage } from './pages/AdminProductEditPage';
+import { AdminClientsPage } from './pages/AdminClientsPage';
+import { AdminClientCreatePage } from './pages/AdminClientCreatePage';
+import { AdminClientEditPage } from './pages/AdminClientEditPage';
 import { ProductCustomizationModal } from './components/ProductCustomizationModal';
 import { useCart } from './hooks/useCart';
 import { useToast } from './hooks/useToast';
@@ -41,6 +44,8 @@ function AppRouter() {
 
   const [editingItem, setEditingItem] = useState(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [clientBanner, setClientBanner] = useState(null);
+  const [selectedClientId, setSelectedClientId] = useState(null);
 
   useEffect(() => {
     const handleLocationChange = () => {
@@ -190,7 +195,54 @@ function AppRouter() {
           />
         );
 
+      case '/admin/clientes':
+        return (
+          <AdminClientsPage
+            initialBanner={clientBanner}
+            initialSelectedClientId={selectedClientId}
+            onClearBanner={() => setClientBanner(null)}
+            onNavigate={navigateTo}
+            onShowToast={showToast}
+          />
+        );
+
+      case '/admin/clientes/nuevo':
+        return (
+          <AdminClientCreatePage
+            onNavigate={navigateTo}
+            onShowToast={showToast}
+            onCreateSuccess={(created) => {
+              setSelectedClientId(created?.cuenta_id ?? null);
+              setClientBanner({
+                type: 'created',
+                title: 'Cliente agregado correctamente',
+                detail: `${created?.nombre_completo || created?.email || 'El cliente'} ya aparece en el directorio.`
+              });
+            }}
+          />
+        );
+
       default:
+        if (currentPath.startsWith('/admin/clientes/editar/')) {
+          const parts = currentPath.split('/');
+          const editClientId = parts[parts.length - 1];
+          return (
+            <AdminClientEditPage
+              clientId={editClientId}
+              onNavigate={navigateTo}
+              onShowToast={showToast}
+              onUpdateSuccess={(updated) => {
+                setSelectedClientId(updated?.cuenta_id ?? null);
+                setClientBanner({
+                  type: 'updated',
+                  title: 'Cliente actualizado correctamente',
+                  detail: `Los datos de ${updated?.nombre_completo || updated?.email || 'el cliente'} se guardaron correctamente.`
+                });
+              }}
+            />
+          );
+        }
+
         if (currentPath.startsWith('/admin/productos/editar/') || currentPath.startsWith('/admin/catalogo/editar/')) {
           const parts = currentPath.split('/');
           const editId = parts[parts.length - 1];

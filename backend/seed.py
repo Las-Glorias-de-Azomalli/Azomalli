@@ -116,9 +116,9 @@ def seed_database():
             print(f"La base de datos ya contiene {total} productos. Omitiendo seed de productos.")
 
         # Poblar cuenta demo para inicio de sesión si no existe
-        cuenta_demo = Cuenta.query.filter_by(email="ana@example.com").first()
+        cuenta_demo = Cuenta.query.filter_by(email="ana@gmail.com").first()
         if not cuenta_demo:
-            print("Poblando cuenta de demostración (ana@example.com)...")
+            print("Poblando cuenta de demostración (ana@gmail.com)...")
             persona_ana = Persona(
                 nombre="Ana",
                 primer_apellido="García",

@@ -1,12 +1,16 @@
 """Servicios de negocio de Azomalli — Consultas a la base de datos."""
 
 import datetime
+import re
 from flask_jwt_extended import create_access_token
+from sqlalchemy import func
 from app.database import db
 from app.models.producto import Producto
+from app.models.persona import Persona
 from app.models.cuenta import Cuenta
 from app.models.pedido import Pedido
 from app.models.detalle_pedido import DetallePedido
+from app.models.token_recuperacion import TokenRecuperacion
 from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago
 
 
@@ -246,7 +250,7 @@ def authenticate_user(email, raw_password):
     """Valida credenciales y retorna el JWT token junto con los datos de la cuenta."""
     cuenta = Cuenta.query.filter_by(email=email).first()
 
-    if not cuenta or not cuenta.check_password(raw_password):
+    if not cuenta or not cuenta.activo or not cuenta.check_password(raw_password):
         return None, None
 
     # Claim adicional para incluir el rol del usuario en el token JWT
@@ -280,8 +284,8 @@ def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · r
     Valida y almacena las opciones de personalización seleccionadas (JSONB) en DetallePedido.
     """
     cuenta = db.session.get(Cuenta, int(cuenta_id))
-    if not cuenta:
-        raise ValueError("La cuenta de usuario no existe.")
+    if not cuenta or not cuenta.activo:
+        raise ValueError("La cuenta de usuario no existe o se encuentra desactivada.")
 
     # Validar que el pago sea únicamente en EFECTIVO
     pago_str = str(pago).upper() if pago else ""
@@ -397,3 +401,300 @@ def get_order_by_id(pedido_id, cuenta_id=None):
         query = query.filter_by(cuenta_id=int(cuenta_id))
     pedido = query.first()
     return pedido.to_dict() if pedido else None
+
+
+# ── Módulo de Clientes (Administración) ───────────────────────────────
+
+_EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_PHONE_REGEX = re.compile(r"^\d{10}$")
+
+
+def _validate_client_password(raw_password: str):
+    """Valida que la contraseña tenga al menos 8 caracteres con letras y números."""
+    if not raw_password or len(raw_password) < 8:
+        raise ValueError("La contraseña debe tener al menos 8 caracteres.")
+    has_letter = any(ch.isalpha() for ch in raw_password)
+    has_digit = any(ch.isdigit() for ch in raw_password)
+    if not (has_letter and has_digit):
+        raise ValueError("La contraseña debe incluir letras y números.")
+
+
+def _serialize_client(cuenta: Cuenta, include_orders: bool = True):
+    """Construye la representación completa de un cliente junto con el resumen de sus pedidos."""
+    persona = cuenta.persona
+    nombre = persona.nombre if persona else ""
+    primer_apellido = persona.primer_apellido if persona else ""
+    segundo_apellido = persona.segundo_apellido if persona else None
+    nombre_completo = " ".join(
+        part for part in (nombre, primer_apellido, segundo_apellido) if part
+    ).strip() or cuenta.email
+
+    pedidos_ordenados = sorted(
+        list(cuenta.pedidos or []),
+        key=lambda p: (p.fecha_pedido or datetime.date.min, p.pedido_id),
+        reverse=True,
+    )
+
+    total_pedidos = len(pedidos_ordenados)
+    pedidos_en_curso = sum(
+        1
+        for p in pedidos_ordenados
+        if (p.estado.value if hasattr(p.estado, "value") else str(p.estado)) == EstadoPedido.PENDIENTE.value
+    )
+    importe_total = round(
+        sum(
+            float(p.monto_total or 0.0)
+            for p in pedidos_ordenados
+            if (p.estado.value if hasattr(p.estado, "value") else str(p.estado)) != EstadoPedido.CANCELADO.value
+        ),
+        2,
+    )
+
+    ultimo_pedido = None
+    if pedidos_ordenados:
+        latest = pedidos_ordenados[0]
+        fecha_ref = latest.fecha_pedido or latest.fecha_entrega
+        ultimo_pedido = fecha_ref.isoformat() if fecha_ref else None
+
+    data = {
+        "cuenta_id": cuenta.cuenta_id,
+        "codigo_cliente": f"CLI-{cuenta.cuenta_id:03d}",
+        "persona_id": cuenta.persona_id,
+        "nombre": nombre,
+        "primer_apellido": primer_apellido,
+        "segundo_apellido": segundo_apellido,
+        "nombre_completo": nombre_completo,
+        "email": cuenta.email,
+        "telefono": cuenta.telefono,
+        "rol": cuenta.rol.value if hasattr(cuenta.rol, "value") else str(cuenta.rol),
+        "activo": bool(cuenta.activo) if cuenta.activo is not None else True,
+        "fecha_registro": persona.fecha_registro.isoformat() if (persona and persona.fecha_registro) else None,
+        "total_pedidos": total_pedidos,
+        "pedidos_en_curso": pedidos_en_curso,
+        "importe_total": importe_total,
+        "ultimo_pedido": ultimo_pedido,
+    }
+
+    if include_orders:
+        data["pedidos"] = [
+            {
+                "pedido_id": p.pedido_id,
+                "codigo_pedido": f"AG-{p.pedido_id:04d}",
+                "fecha_pedido": p.fecha_pedido.isoformat() if p.fecha_pedido else None,
+                "fecha_entrega": p.fecha_entrega.isoformat() if p.fecha_entrega else None,
+                "lugar_entrega": p.lugar_entrega,
+                "estado": p.estado.value if hasattr(p.estado, "value") else str(p.estado),
+                "pago": p.pago.value if hasattr(p.pago, "value") else str(p.pago),
+                "monto_total": float(p.monto_total) if p.monto_total is not None else 0.0,
+                "total_piezas": sum(d.cantidad for d in p.detalles) if p.detalles else 0,
+            }
+            for p in pedidos_ordenados
+        ]
+
+    return data
+
+
+def get_clients(search=None, filter_type=None, status=None):
+    """Lista las cuentas con rol CLIENTE con métricas de pedidos, estado (activo/desactivado), búsqueda y filtros."""
+    query = (
+        Cuenta.query
+        .join(Persona, Cuenta.persona_id == Persona.persona_id)
+        .filter(Cuenta.rol == RolDeUsuario.CLIENTE)
+    )
+
+    if status and str(status).strip():
+        st = str(status).strip().lower()
+        if st in ("active", "activo", "activos"):
+            query = query.filter(Cuenta.activo == True)
+        elif st in ("inactive", "archived", "desactivado", "desactivados", "archivado", "archivados"):
+            query = query.filter(Cuenta.activo == False)
+
+    cuentas = query.order_by(Cuenta.cuenta_id.desc()).all()
+
+    clients = [_serialize_client(c, include_orders=True) for c in cuentas]
+
+    if search and str(search).strip():
+        term = str(search).strip().lower()
+        clients = [
+            c for c in clients
+            if (
+                term in c["nombre_completo"].lower()
+                or term in c["email"].lower()
+                or term in str(c["telefono"] or "").lower()
+                or term in c["codigo_cliente"].lower()
+                or term == str(c["cuenta_id"])
+            )
+        ]
+
+    if filter_type and str(filter_type).strip():
+        flt = str(filter_type).strip().lower()
+        if flt in ("with_orders", "con_pedidos"):
+            clients = [c for c in clients if c["total_pedidos"] > 0]
+        elif flt in ("without_orders", "sin_pedidos"):
+            clients = [c for c in clients if c["total_pedidos"] == 0]
+        elif flt in ("in_progress", "en_curso"):
+            clients = [c for c in clients if c["pedidos_en_curso"] > 0]
+
+    return clients
+
+
+def get_client_by_id(cuenta_id):
+    """Obtiene el perfil detallado de un cliente por su cuenta_id."""
+    cuenta = (
+        Cuenta.query
+        .filter_by(cuenta_id=int(cuenta_id), rol=RolDeUsuario.CLIENTE)
+        .first()
+    )
+    if not cuenta:
+        return None
+    return _serialize_client(cuenta, include_orders=True)
+
+
+def create_client(data):
+    """Crea una nueva Persona y Cuenta con rol CLIENTE validando todos los campos."""
+    if not data or not isinstance(data, dict):
+        raise ValueError("Los datos del cliente son requeridos.")
+
+    nombre = str(data.get("nombre") or "").strip()
+    if not nombre:
+        raise ValueError("El nombre es obligatorio.")
+    if len(nombre) > 100:
+        raise ValueError("El nombre no puede exceder los 100 caracteres.")
+
+    primer_apellido = str(data.get("primer_apellido") or "").strip()
+    if not primer_apellido:
+        raise ValueError("El primer apellido es obligatorio.")
+    if len(primer_apellido) > 50:
+        raise ValueError("El primer apellido no puede exceder los 50 caracteres.")
+
+    segundo_apellido_raw = data.get("segundo_apellido")
+    segundo_apellido = str(segundo_apellido_raw).strip() if segundo_apellido_raw is not None else ""
+    segundo_apellido = segundo_apellido or None
+    if segundo_apellido and len(segundo_apellido) > 50:
+        raise ValueError("El segundo apellido no puede exceder los 50 caracteres.")
+
+    email = str(data.get("email") or "").strip().lower()
+    if not email or not _EMAIL_REGEX.match(email):
+        raise ValueError("Ingresa un correo electrónico válido.")
+    if len(email) > 255:
+        raise ValueError("El correo electrónico no puede exceder los 255 caracteres.")
+
+    if Cuenta.query.filter(func.lower(Cuenta.email) == email).first():
+        raise ValueError("El correo electrónico ya se encuentra registrado.")
+
+    telefono = str(data.get("telefono") or "").strip()
+    if not _PHONE_REGEX.match(telefono):
+        raise ValueError("El teléfono debe tener exactamente 10 dígitos numéricos sin espacios ni guiones.")
+
+    raw_password = str(data.get("password") or "")
+    _validate_client_password(raw_password)
+
+    nueva_persona = Persona(
+        nombre=nombre,
+        primer_apellido=primer_apellido,
+        segundo_apellido=segundo_apellido,
+        fecha_registro=datetime.date.today(),
+    )
+    db.session.add(nueva_persona)
+    db.session.flush()
+
+    nueva_cuenta = Cuenta(
+        email=email,
+        telefono=telefono,
+        rol=RolDeUsuario.CLIENTE,
+        persona_id=nueva_persona.persona_id,
+    )
+    nueva_cuenta.set_password(raw_password)
+
+    db.session.add(nueva_cuenta)
+    db.session.commit()
+    return _serialize_client(nueva_cuenta, include_orders=True)
+
+
+def update_client(cuenta_id, data):
+    """Actualiza los datos personales y de contacto de un cliente existente sin alterar sus pedidos."""
+    if not data or not isinstance(data, dict):
+        raise ValueError("Los datos a actualizar son requeridos.")
+
+    cuenta = (
+        Cuenta.query
+        .filter_by(cuenta_id=int(cuenta_id), rol=RolDeUsuario.CLIENTE)
+        .first()
+    )
+    if not cuenta:
+        return None
+
+    persona = cuenta.persona
+
+    if "nombre" in data:
+        nombre = str(data.get("nombre") or "").strip()
+        if not nombre:
+            raise ValueError("El nombre es obligatorio.")
+        if len(nombre) > 100:
+            raise ValueError("El nombre no puede exceder los 100 caracteres.")
+        persona.nombre = nombre
+
+    if "primer_apellido" in data:
+        primer_apellido = str(data.get("primer_apellido") or "").strip()
+        if not primer_apellido:
+            raise ValueError("El primer apellido es obligatorio.")
+        if len(primer_apellido) > 50:
+            raise ValueError("El primer apellido no puede exceder los 50 caracteres.")
+        persona.primer_apellido = primer_apellido
+
+    if "segundo_apellido" in data:
+        seg_raw = data.get("segundo_apellido")
+        seg_clean = str(seg_raw).strip() if seg_raw is not None else ""
+        if len(seg_clean) > 50:
+            raise ValueError("El segundo apellido no puede exceder los 50 caracteres.")
+        persona.segundo_apellido = seg_clean or None
+
+    if "email" in data:
+        email = str(data.get("email") or "").strip().lower()
+        if not email or not _EMAIL_REGEX.match(email):
+            raise ValueError("Ingresa un correo electrónico válido.")
+        if len(email) > 255:
+            raise ValueError("El correo electrónico no puede exceder los 255 caracteres.")
+        existing = (
+            Cuenta.query
+            .filter(func.lower(Cuenta.email) == email, Cuenta.cuenta_id != cuenta.cuenta_id)
+            .first()
+        )
+        if existing:
+            raise ValueError("El correo electrónico ya se encuentra registrado.")
+        cuenta.email = email
+
+    if "telefono" in data:
+        telefono = str(data.get("telefono") or "").strip()
+        if not _PHONE_REGEX.match(telefono):
+            raise ValueError("El teléfono debe tener exactamente 10 dígitos numéricos sin espacios ni guiones.")
+        cuenta.telefono = telefono
+
+    if "password" in data and data.get("password") is not None and str(data.get("password")) != "":
+        raw_password = str(data.get("password"))
+        _validate_client_password(raw_password)
+        cuenta.set_password(raw_password)
+
+    db.session.commit()
+    return _serialize_client(cuenta, include_orders=True)
+
+
+def set_client_active(cuenta_id, active: bool):
+    """
+    Desactiva (activo=False) o reactiva (activo=True) la cuenta de un cliente.
+    Conserva intactos todos sus pedidos y datos para poder restablecer la cuenta en el futuro.
+    """
+    cuenta = (
+        Cuenta.query
+        .filter_by(cuenta_id=int(cuenta_id), rol=RolDeUsuario.CLIENTE)
+        .first()
+    )
+    if not cuenta:
+        return None
+
+    cuenta.activo = bool(active)
+    if not cuenta.activo:
+        TokenRecuperacion.query.filter_by(cuenta_id=cuenta.cuenta_id).delete(synchronize_session="fetch")
+
+    db.session.commit()
+    return _serialize_client(cuenta, include_orders=True)
