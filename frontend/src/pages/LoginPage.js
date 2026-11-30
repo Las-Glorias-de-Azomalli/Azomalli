@@ -33,10 +33,6 @@ export function LoginPage({ cartCount = 0, onOpenCart, onNavigate, onShowToast }
     setIsSubmitting(true);
     try {
       const result = await login(email, password);
-      if (onShowToast) {
-        const nombre = result?.cuenta?.nombre || 'Bienvenido';
-        onShowToast(`¡Hola de nuevo, ${nombre}! Sesión iniciada con éxito.`, 'success');
-      }
       // Redirigir al panel de administración si es usuario administrador, o al inicio si es cliente
       if (result?.cuenta?.rol === 'ADMINISTRADOR') {
         navigateTo('/admin/productos');

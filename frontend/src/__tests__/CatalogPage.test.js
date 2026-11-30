@@ -106,7 +106,7 @@ describe('Pantalla CatalogPage (/catalogo - Figma 229:2, 229:203, 229:406)', () 
     fireEvent.click(screen.getByRole('button', { name: /Agregar Pan Integral al carrito/i }));
 
     expect(handleAddToCart).toHaveBeenCalledWith(MOCK_CATALOG_PRODUCTS[2]);
-    expect(handleToast).toHaveBeenCalledWith(expect.stringContaining('Pan Integral'));
+    expect(handleToast).not.toHaveBeenCalled();
   });
 
   test('Muestra estado de error sin datos mock cuando falla la API', async () => {

@@ -129,7 +129,7 @@ export function AdminClientCreatePage({
       <AdminSidebar currentSection="clientes" onNavigate={handleNav} />
 
       <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Clientes / Agregar" />
+        <AdminTopBar breadcrumb="Panel de gestión / Clientes / Agregar" onNavigate={onNavigate} />
 
         <main className="admin-content" id="admin-create-client-content">
           {/* Encabezado de página */}

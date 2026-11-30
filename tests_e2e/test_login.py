@@ -102,6 +102,9 @@ def test_session_persistence_and_logout(page: Page):
     page.locator("#nav-profile-btn").click()
     page.locator("#btn-logout").click()
 
+    # Redirección automática a /login tras cerrar sesión
+    page.wait_for_url(f"{FRONTEND_URL}/login", timeout=10000)
+
     # Comprobar que el nombre del usuario ya no se muestra (vuelve a estado invitado)
     expect(page.locator("#nav-profile-name")).not_to_be_visible()
     expect(page.locator("#nav-profile-label")).to_have_text("Mi Perfil")

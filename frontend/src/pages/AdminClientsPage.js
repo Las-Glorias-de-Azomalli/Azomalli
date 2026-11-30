@@ -301,7 +301,7 @@ export function AdminClientsPage({
       <AdminSidebar currentSection="clientes" onNavigate={handleNav} />
 
       <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Clientes" />
+        <AdminTopBar breadcrumb="Panel de gestión / Clientes" onNavigate={onNavigate} />
 
         <main className="admin-content" id="admin-clients-content">
           {/* Encabezado de página */}

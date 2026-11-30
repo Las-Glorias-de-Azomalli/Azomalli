@@ -59,7 +59,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
   const handleLogout = () => {
     logout();
     setDropdownOpen(false);
-    navigateTo('/');
+    navigateTo('/login');
   };
 
   // Obtener el nombre del usuario a mostrar

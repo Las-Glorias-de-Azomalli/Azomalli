@@ -121,7 +121,6 @@ export function CatalogPage({
 
   const handleSaveCustomization = (product, customization) => {
     addToCart(product, customization);
-    showToast(`Añadido al carrito: ${product.nombre}`);
   };
 
   const handleAddToCart = (product) => {
@@ -129,7 +128,6 @@ export function CatalogPage({
       handleOpenCustomize(product);
     } else {
       addToCart(product);
-      showToast(`Añadido al carrito: ${product.nombre}`);
     }
   };
 

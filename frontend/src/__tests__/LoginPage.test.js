@@ -83,10 +83,7 @@ describe('Componente LoginPage', () => {
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith('ana@example.com', 'Panaderia123!');
       expect(mockNavigate).toHaveBeenCalledWith('/');
-      expect(mockShowToast).toHaveBeenCalledWith(
-        expect.stringContaining('¡Hola de nuevo, Ana!'),
-        'success'
-      );
+      expect(mockShowToast).not.toHaveBeenCalled();
     });
   });
 });

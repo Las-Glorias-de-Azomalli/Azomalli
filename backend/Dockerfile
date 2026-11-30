@@ -25,4 +25,4 @@ COPY . .
 EXPOSE 5000
 
 # Arrancar: ejecutar migraciones con Alembic, poblar la BD si está vacía e iniciar servidor WSGI Gunicorn
-CMD ["sh", "-c", "alembic upgrade head && python seed.py && gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 3 --timeout 120 run:app"]
+CMD ["sh", "-c", "alembic upgrade head && python seed.py && gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 3 --timeout 120 --access-logfile - --error-logfile - run:app"]

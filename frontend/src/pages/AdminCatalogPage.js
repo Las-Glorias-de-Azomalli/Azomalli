@@ -169,7 +169,7 @@ export function AdminCatalogPage({
       <AdminSidebar currentSection="catalogo" onNavigate={handleNav} />
 
       <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" />
+        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" onNavigate={onNavigate} />
 
         <main className="admin-content" id="admin-catalog-content">
           {/* Encabezado de página */}

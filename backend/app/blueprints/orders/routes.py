@@ -24,8 +24,7 @@ def _is_admin_user(current_cuenta_id, claims):
     return False
 
 
-@orders_bp.route('', methods=['POST'])
-@orders_bp.route('/', methods=['POST'])
+@orders_bp.route('', methods=['POST'], strict_slashes=False)
 @jwt_required()
 def create():
     """
@@ -119,8 +118,7 @@ def create():
         return jsonify({"error": "Error interno al procesar el pedido.", "details": str(e), "success": False}), 500
 
 
-@orders_bp.route('', methods=['GET'])
-@orders_bp.route('/', methods=['GET'])
+@orders_bp.route('', methods=['GET'], strict_slashes=False)
 @jwt_required()
 def list_orders():
     """

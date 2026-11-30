@@ -3537,6 +3537,64 @@ cart-drawer,
   color: var(--color-primary);
 }
 
+.success-actions-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-primary-azomalli,
+.btn-secondary-azomalli {
+  flex: 1 1 180px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  transition: var(--transition);
+}
+
+.btn-primary-azomalli {
+  background-color: var(--color-primary);
+  color: var(--bg-primary);
+  border: 1px solid var(--color-primary);
+}
+
+.btn-primary-azomalli:hover {
+  background-color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(156, 41, 29, 0.22);
+}
+
+.btn-primary-azomalli:focus-visible,
+.btn-secondary-azomalli:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.btn-secondary-azomalli {
+  background-color: var(--bg-primary);
+  color: var(--color-text-dark);
+  border: 1px solid var(--color-border-beige);
+}
+
+.btn-secondary-azomalli:hover {
+  background-color: var(--color-peach-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  transform: translateY(-1px);
+}
+
 /* ==========================================================================
    RESPONSIVE DESIGN PARA CARRITO Y CHECKOUT
    ========================================================================== */
@@ -5136,9 +5194,45 @@ cart-drawer,
 }
 
 .admin-session {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+}
+
+.admin-session-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 5px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  transition: var(--transition);
+}
+
+.admin-session-trigger:hover,
+.admin-session-trigger.is-active {
+  background-color: var(--bg-primary);
+  border-color: var(--color-border-beige);
+}
+
+.admin-session-trigger:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.admin-profile-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 260px;
+  background: var(--bg-primary);
+  border: 1px solid var(--color-border-beige);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  padding: 18px;
+  z-index: 1010;
+  animation: fadeInDrop 0.2s ease forwards;
 }
 
 .admin-user-title {

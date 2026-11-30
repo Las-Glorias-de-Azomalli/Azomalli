@@ -351,7 +351,7 @@ export function AdminProductEditPage({
       <div className="admin-page-container">
         <AdminSidebar currentSection="catalogo" onNavigate={handleNav} />
         <div className="admin-main-area">
-          <AdminTopBar breadcrumb="Panel de gestión / Catálogo" />
+          <AdminTopBar breadcrumb="Panel de gestión / Catálogo" onNavigate={onNavigate} />
           <main className="admin-content admin-loading-state">
             <div className="admin-spinner" />
             <p>Cargando información del producto...</p>
@@ -366,7 +366,7 @@ export function AdminProductEditPage({
       <AdminSidebar currentSection="catalogo" onNavigate={handleNav} />
 
       <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" />
+        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" onNavigate={onNavigate} />
 
         <main className="admin-content" id="admin-edit-product-content">
           {/* Encabezado */}

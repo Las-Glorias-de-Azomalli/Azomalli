@@ -51,11 +51,6 @@ export function HomePage({
 
   const handleSaveCustomization = (product, customization) => {
     addToCart(product, customization);
-    showToast(
-      customization?.cartItemId
-        ? `Personalización actualizada: ${product.nombre}`
-        : `Añadido al carrito: ${product.nombre}`
-    );
   };
 
   const handleAddToCart = (product) => {
@@ -63,7 +58,6 @@ export function HomePage({
       handleOpenCustomize(product);
     } else {
       addToCart(product);
-      showToast(`Añadido al carrito: ${product.nombre}`);
     }
   };
 

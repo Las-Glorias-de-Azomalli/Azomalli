@@ -142,9 +142,6 @@ export function CheckoutPage({
 
       if (result && result.success) {
         setOrderConfirmed(result.pedido || result);
-        if (onShowToast) {
-          onShowToast(result.message || '¡Pedido realizado con éxito!', 'success', 5000);
-        }
       }
     } catch (err) {
       if (onShowToast) {

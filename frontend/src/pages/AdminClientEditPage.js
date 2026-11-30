@@ -202,7 +202,7 @@ export function AdminClientEditPage({
       <AdminSidebar currentSection="clientes" onNavigate={handleNav} />
 
       <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Clientes / Editar" />
+        <AdminTopBar breadcrumb="Panel de gestión / Clientes / Editar" onNavigate={onNavigate} />
 
         <main className="admin-content" id="admin-edit-client-content">
           {/* Encabezado de página */}

@@ -98,7 +98,7 @@ describe('Pantalla AdminProductCreatePage (Figma 15:11113)', () => {
           categoria: 'DULCE'
         })
       );
-      expect(handleToast).toHaveBeenCalledWith(expect.stringContaining('creado exitosamente'));
+      expect(handleToast).not.toHaveBeenCalled();
       expect(handleNavigate).toHaveBeenCalledWith('/admin/productos');
     });
   });

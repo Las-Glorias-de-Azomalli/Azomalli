@@ -206,9 +206,6 @@ export function AdminProductCreatePage({
       };
 
       const created = await createProduct(payload);
-      if (onShowToast) {
-        onShowToast(`Producto creado exitosamente: ${created.nombre}`);
-      }
       if (onCreateSuccess) {
         onCreateSuccess(created);
       }
@@ -236,7 +233,7 @@ export function AdminProductCreatePage({
       <AdminSidebar currentSection="catalogo" onNavigate={handleNav} />
 
       <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" />
+        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" onNavigate={onNavigate} />
 
         <main className="admin-content" id="admin-create-product-content">
           {/* Encabezado */}
