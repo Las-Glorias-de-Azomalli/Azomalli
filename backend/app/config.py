@@ -39,3 +39,13 @@ class Config:
     # Configuración de JWT
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", os.getenv("SECRET_KEY", "jwt-dev-secret-key"))
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=2)
+
+    # Configuración de Cloudinary para subida de imágenes de productos
+    CLOUDINARY_URL = os.getenv("CLOUDINARY_URL", "")
+    CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
+    CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
+    CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
+    CLOUDINARY_FOLDER = os.getenv("CLOUDINARY_FOLDER", "azomalli/productos")
+
+    # Límite de tamaño de carga HTTP (6 MB para dar margen a overhead multipart sobre 5 MB)
+    MAX_CONTENT_LENGTH = 6 * 1024 * 1024

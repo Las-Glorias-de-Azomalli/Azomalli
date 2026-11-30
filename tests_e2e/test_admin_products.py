@@ -92,6 +92,22 @@ def test_e2e_admin_create_product_flow(page: Page):
     expect(page.locator(".admin-page-title")).to_have_text("Catálogo de panes")
     expect(page.locator(".admin-product-name", has_text="Panqué de Nuez Artesanal").first).to_be_visible(timeout=15000)
 
+    # Editar el producto recién creado (con imagen_url relativa /images/placeholder.svg) y guardar nuevo precio libre
+    created_row = page.locator(".admin-table-row", has_text="Panqué de Nuez Artesanal").first
+    created_row.locator(".btn-edit").click()
+    page.wait_for_url(re.compile(r"/admin/productos/editar/\d+"), timeout=15000)
+
+    # Verificar que no existe input type="url" y que el campo de imagen es adjuntar archivo
+    expect(page.locator('input[type="url"]')).to_have_count(0)
+    expect(page.locator('#input-edit-product-image[type="file"]')).to_have_count(1)
+
+    # Cambiar precio a un valor entero libre y guardar cambios
+    page.locator("#input-edit-product-price").fill("52")
+    page.locator("#btn-save-product").click()
+
+    page.wait_for_url(f"{FRONTEND_URL}/admin/productos", timeout=15000)
+    expect(page.locator(".admin-table-row", has_text="Panqué de Nuez Artesanal").first).to_contain_text("$52.00")
+
 
 def test_e2e_admin_edit_and_archive_product_flow(page: Page):
     """E2E-ADMIN-04: Editar y archivar producto (Figma 15:11272) con confirmación visible."""

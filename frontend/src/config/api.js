@@ -19,6 +19,7 @@ export const API_ENDPOINTS = {
     BY_ID: (id) => `${API_BASE_URL}/api/products/${id}`,
     CREATE: `${API_BASE_URL}/api/products`,
     UPDATE: (id) => `${API_BASE_URL}/api/products/${id}`,
+    UPLOAD_IMAGE: `${API_BASE_URL}/api/products/upload-image`,
     ARCHIVE: (id) => `${API_BASE_URL}/api/products/${id}/archive`,
     RESTORE: (id) => `${API_BASE_URL}/api/products/${id}/restore`,
     DELETE: (id) => `${API_BASE_URL}/api/products/${id}`,

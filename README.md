@@ -96,7 +96,7 @@ Crea tu archivo `.env` en la raíz copiando de `.env.example` y define tus caden
 ```bash
 cp .env.example .env
 ```
-Asegúrate de colocar tu `DATABASE_URL` (conexión directa) y/o `DATABASE_URL_POOLED` de Neon en el archivo `.env`.
+Asegúrate de colocar tu `DATABASE_URL` (conexión directa) y/o `DATABASE_URL_POOLED` de Neon en el archivo `.env`, así como las credenciales de Cloudinary (`CLOUDINARY_URL` o bien `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`) para habilitar la subida de fotografías de productos desde el panel administrativo.
 
 ### 2. Iniciar todos los servicios
 Desde la raíz del proyecto ejecuta:

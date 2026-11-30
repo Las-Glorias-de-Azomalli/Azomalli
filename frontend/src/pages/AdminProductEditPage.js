@@ -1,8 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
-import { fetchProductById, updateProduct, archiveProduct, restoreProduct } from '../services/productService';
+import {
+  fetchProductById,
+  updateProduct,
+  archiveProduct,
+  restoreProduct,
+  uploadProductImage
+} from '../services/productService';
+
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 
 export function AdminProductEditPage({
   productId,
@@ -51,7 +61,19 @@ export function AdminProductEditPage({
     frutosSecos: false
   });
   const [imagenUrl, setImagenUrl] = useState('');
+  const [selectedImageFile, setSelectedImageFile] = useState(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef(null);
   const [activo, setActivo] = useState(true);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(imagePreviewUrl);
+      }
+    };
+  }, [imagePreviewUrl]);
 
   useEffect(() => {
     if (!auth || isAuthLoading) return;
@@ -160,6 +182,44 @@ export function AdminProductEditPage({
     setAlergenos((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleImageFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const validType = ALLOWED_IMAGE_TYPES.includes(file.type) || ALLOWED_IMAGE_EXT.test(file.name || '');
+    if (!validType) {
+      setError('Formato de imagen no soportado. Selecciona un archivo JPG, PNG o WEBP.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      setError('La imagen excede el tamaño máximo permitido de 5 MB.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    setError(null);
+    if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    const nextPreview =
+      typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(file)
+        : '';
+    setSelectedImageFile(file);
+    setImagePreviewUrl(nextPreview);
+  };
+
+  const handleClearSelectedImage = () => {
+    if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setSelectedImageFile(null);
+    setImagePreviewUrl('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setError(null);
@@ -205,20 +265,33 @@ export function AdminProductEditPage({
 
     const isAvailable = disponible === 'Disponible';
 
-    const payload = {
-      nombre: nombre.trim(),
-      descripcion: descripcion.trim(),
-      precio_unitario: numPrecio,
-      categoria,
-      imagen_url: imagenUrl.trim() || undefined,
-      activo: isAvailable,
-      es_temporada: isTemporada,
-      es_personalizable: isPersonalizable,
-      sabor: saborObj
-    };
-
     try {
       setSubmitting(true);
+      let finalImagenUrl = imagenUrl.trim();
+
+      if (selectedImageFile) {
+        setUploadingImage(true);
+        try {
+          finalImagenUrl = await uploadProductImage(selectedImageFile);
+          setImagenUrl(finalImagenUrl);
+          handleClearSelectedImage();
+        } finally {
+          setUploadingImage(false);
+        }
+      }
+
+      const payload = {
+        nombre: nombre.trim(),
+        descripcion: descripcion.trim(),
+        precio_unitario: numPrecio,
+        categoria,
+        imagen_url: finalImagenUrl || undefined,
+        activo: isAvailable,
+        es_temporada: isTemporada,
+        es_personalizable: isPersonalizable,
+        sabor: saborObj
+      };
+
       const targetId = product?.producto_id || productId;
       const updated = await updateProduct(targetId, payload);
       setProduct(updated);
@@ -385,8 +458,9 @@ export function AdminProductEditPage({
                     </label>
                     <input
                       type="number"
-                      step="0.01"
+                      step="any"
                       min="0.01"
+                      inputMode="decimal"
                       id="input-edit-product-price"
                       className="admin-input"
                       value={precio}
@@ -595,7 +669,13 @@ export function AdminProductEditPage({
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
-                    <span>{submitting ? 'Guardando...' : 'Guardar cambios'}</span>
+                    <span>
+                      {uploadingImage
+                        ? 'Subiendo imagen...'
+                        : submitting
+                        ? 'Guardando...'
+                        : 'Guardar cambios'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -609,7 +689,7 @@ export function AdminProductEditPage({
 
                 <div className="admin-photo-container">
                   <img
-                    src={imagenUrl.trim() || '/images/placeholder.svg'}
+                    src={imagePreviewUrl || imagenUrl.trim() || '/images/placeholder.svg'}
                     alt={nombre}
                     className="admin-preview-image"
                     onError={(e) => {
@@ -621,17 +701,49 @@ export function AdminProductEditPage({
 
                 <div className="admin-form-group">
                   <label htmlFor="input-edit-product-image" className="admin-label">
-                    Cambiar fotografía (URL)
+                    Cambiar fotografía
                   </label>
-                  <input
-                    type="url"
-                    id="input-edit-product-image"
-                    className="admin-input"
-                    value={imagenUrl}
-                    onChange={(e) => setImagenUrl(e.target.value)}
-                  />
+                  <div className="admin-file-upload-controls">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      id="input-edit-product-image"
+                      className="admin-file-input"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleImageFileChange}
+                      disabled={submitting || uploadingImage}
+                    />
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn-secondary admin-file-upload-trigger"
+                      onClick={() => fileInputRef.current && fileInputRef.current.click()}
+                      disabled={submitting || uploadingImage}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                      </svg>
+                      <span>{selectedImageFile ? 'Cambiar archivo' : 'Seleccionar imagen'}</span>
+                    </button>
+                    {selectedImageFile && (
+                      <button
+                        type="button"
+                        className="admin-file-clear-btn"
+                        onClick={handleClearSelectedImage}
+                        disabled={submitting || uploadingImage}
+                      >
+                        Quitar
+                      </button>
+                    )}
+                  </div>
+                  {selectedImageFile && (
+                    <span className="admin-file-selected-name" data-testid="selected-edit-image-name">
+                      Archivo seleccionado: {selectedImageFile.name}
+                    </span>
+                  )}
                   <span className="admin-input-hint">
-                    JPG o PNG, máximo 5 MB. Mantén una imagen clara y cálida de tu pan.
+                    JPG, PNG o WEBP, máximo 5 MB. Se subirá a Cloudinary al guardar los cambios.
                   </span>
                 </div>
               </div>

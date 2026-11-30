@@ -32,6 +32,9 @@ describe('Pantalla AdminProductEditPage (Figma 15:11272)', () => {
       isAuthenticated: true
     });
     jest.spyOn(ProductServiceModule, 'fetchProductById').mockResolvedValue(MOCK_PRODUCT);
+    jest.spyOn(ProductServiceModule, 'uploadProductImage').mockResolvedValue(
+      'https://res.cloudinary.com/demo/image/upload/v1/azomalli/productos/concha_nueva.jpg'
+    );
     jest.spyOn(ProductServiceModule, 'updateProduct').mockResolvedValue({
       ...MOCK_PRODUCT,
       nombre: 'Conchas Tradicionales',
@@ -113,6 +116,77 @@ describe('Pantalla AdminProductEditPage (Figma 15:11272)', () => {
     await waitFor(() => {
       expect(ProductServiceModule.archiveProduct).toHaveBeenCalledWith(1);
       expect(handleToast).toHaveBeenCalledWith(expect.stringContaining('archivado'));
+      expect(handleNavigate).toHaveBeenCalledWith('/admin/productos');
+    });
+  });
+
+  test('Permite guardar cambios de un producto con imagen_url relativa (/images/placeholder.svg) y ajustar precio libremente', async () => {
+    const productWithPlaceholder = {
+      ...MOCK_PRODUCT,
+      producto_id: 8,
+      nombre: 'Concha especial',
+      precio_unitario: 68.01,
+      imagen_url: '/images/placeholder.svg'
+    };
+    const handleNavigate = jest.fn();
+
+    render(
+      <AdminProductEditPage
+        initialProduct={productWithPlaceholder}
+        productId={8}
+        onNavigate={handleNavigate}
+      />
+    );
+
+    // No debe haber ningún input type="url" que bloquee la validación HTML5
+    expect(document.querySelector('input[type="url"]')).toBeNull();
+
+    const priceInput = screen.getByLabelText(/Precio por pieza/i);
+    expect(priceInput).toHaveAttribute('step', 'any');
+    fireEvent.change(priceInput, { target: { value: '68' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }));
+
+    await waitFor(() => {
+      expect(ProductServiceModule.uploadProductImage).not.toHaveBeenCalled();
+      expect(ProductServiceModule.updateProduct).toHaveBeenCalledWith(
+        8,
+        expect.objectContaining({
+          nombre: 'Concha especial',
+          precio_unitario: 68,
+          imagen_url: '/images/placeholder.svg'
+        })
+      );
+      expect(handleNavigate).toHaveBeenCalledWith('/admin/productos');
+    });
+  });
+
+  test('Sube una nueva fotografía a Cloudinary al adjuntar un archivo y guardar cambios', async () => {
+    const handleNavigate = jest.fn();
+    render(
+      <AdminProductEditPage
+        initialProduct={MOCK_PRODUCT}
+        productId={1}
+        onNavigate={handleNavigate}
+      />
+    );
+
+    const imageFile = new File(['fake-jpg-content'], 'concha_nueva.jpg', { type: 'image/jpeg' });
+    const fileInput = screen.getByLabelText(/Cambiar fotografía/i);
+    fireEvent.change(fileInput, { target: { files: [imageFile] } });
+
+    expect(screen.getByTestId('selected-edit-image-name')).toHaveTextContent('concha_nueva.jpg');
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }));
+
+    await waitFor(() => {
+      expect(ProductServiceModule.uploadProductImage).toHaveBeenCalledWith(imageFile);
+      expect(ProductServiceModule.updateProduct).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          imagen_url: 'https://res.cloudinary.com/demo/image/upload/v1/azomalli/productos/concha_nueva.jpg'
+        })
+      );
       expect(handleNavigate).toHaveBeenCalledWith('/admin/productos');
     });
   });

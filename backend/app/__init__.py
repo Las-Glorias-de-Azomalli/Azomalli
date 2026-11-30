@@ -1,7 +1,8 @@
-from flask import Flask
+from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from app.config import Config
 from app.database import db
@@ -42,5 +43,12 @@ def create_app(config_object=None):
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(orders_bp, url_prefix='/api/orders')
     app.register_blueprint(clients_bp, url_prefix='/api/clients')
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def handle_file_too_large(_err):
+        return jsonify({
+            "success": False,
+            "error": "La imagen excede el tamaño máximo permitido de 5 MB."
+        }), 413
 
     return app

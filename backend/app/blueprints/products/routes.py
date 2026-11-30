@@ -3,6 +3,11 @@
 from flask import request, jsonify, Blueprint
 from flask_jwt_extended import verify_jwt_in_request, get_jwt
 from app.models.enums import RolDeUsuario
+from app.cloudinary_service import (
+    upload_product_image as upload_product_image_service,
+    CloudinaryConfigError,
+    ImageValidationError,
+)
 from app.services import (
     get_products as fetch_products_service,
     get_product_by_id as get_product_by_id_service,
@@ -125,6 +130,66 @@ def get_product(producto_id):
         return jsonify({
             "success": False,
             "error": "Error al consultar el producto en la base de datos",
+            "details": str(err)
+        }), 500
+
+
+@products_bp.route('/upload-image', methods=['POST'])
+def upload_product_image():
+    """
+    Subir fotografía de un producto a Cloudinary.
+    Recibe un archivo multipart/form-data en el campo 'image' (JPG, PNG o WEBP, máximo 5 MB)
+    y devuelve la URL segura alojada en Cloudinary.
+    ---
+    tags:
+      - Catálogo de Productos
+    consumes:
+      - multipart/form-data
+    parameters:
+      - name: image
+        in: formData
+        type: file
+        required: true
+        description: Archivo de imagen (JPG, PNG o WEBP, máximo 5 MB).
+    responses:
+      200:
+        description: Imagen subida exitosamente a Cloudinary
+      400:
+        description: Archivo faltante o formato/tamaño inválido
+      403:
+        description: Permisos insuficientes (requiere ADMINISTRADOR)
+      503:
+        description: Cloudinary no está configurado en el backend
+      500:
+        description: Error interno al subir la imagen
+    """
+    forbidden = _check_admin_if_jwt_present()
+    if forbidden:
+        return forbidden
+
+    image_file = request.files.get('image') or request.files.get('file')
+    try:
+        uploaded = upload_product_image_service(image_file)
+        return jsonify({
+            "success": True,
+            "url": uploaded["url"],
+            "imagen_url": uploaded["url"],
+            "public_id": uploaded.get("public_id")
+        }), 200
+    except ImageValidationError as err:
+        return jsonify({
+            "success": False,
+            "error": str(err)
+        }), 400
+    except CloudinaryConfigError as err:
+        return jsonify({
+            "success": False,
+            "error": str(err)
+        }), 503
+    except Exception as err:
+        return jsonify({
+            "success": False,
+            "error": "Error al subir la imagen a Cloudinary.",
             "details": str(err)
         }), 500
 

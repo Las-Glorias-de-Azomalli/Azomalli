@@ -66,6 +66,42 @@ export async function fetchProductById(id, { includeArchived = true } = {}) {
 }
 
 /**
+ * Sube una fotografía de producto al backend (Cloudinary) y retorna su URL segura.
+ *
+ * @param {File} imageFile - Archivo de imagen (JPG, PNG o WEBP, máximo 5 MB)
+ * @param {string} [token]
+ * @returns {Promise<string>} URL pública segura alojada en Cloudinary
+ */
+export async function uploadProductImage(imageFile, token = null) {
+  const headers = getAuthHeaders(token, false);
+  const formData = new FormData();
+  formData.append('image', imageFile);
+
+  const response = await fetch(API_ENDPOINTS.PRODUCTS.UPLOAD_IMAGE, {
+    method: 'POST',
+    headers,
+    body: formData
+  });
+
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || `Error al subir la fotografía (${response.status})`);
+  }
+
+  const uploadedUrl = data.url || data.imagen_url;
+  if (!uploadedUrl) {
+    throw new Error('El servidor no devolvió la URL de la fotografía subida.');
+  }
+  return uploadedUrl;
+}
+
+/**
  * Crea un nuevo producto en el catálogo.
  * 
  * @param {Object} productData

@@ -1,4 +1,6 @@
 import datetime
+import io
+from unittest.mock import patch
 import pytest
 from app.models.producto import Producto
 from app.models.persona import Persona
@@ -325,3 +327,133 @@ def test_admin_role_authorization_for_product_crud(client, db_session):
     # Administrador sí puede archivar (200)
     res_arch_allowed = client.post(f'/api/products/{prod_id}/archive', headers=admin_headers)
     assert res_arch_allowed.status_code == 200
+
+
+def test_update_product_with_relative_image_url_and_free_price(client, db_session):
+    """Verifica que un producto con imagen_url relativa (/images/placeholder.svg) pueda editarse con cualquier precio."""
+    created = client.post('/api/products', json={
+        "nombre": "Concha especial",
+        "descripcion": "Concha artesanal recién horneada.",
+        "precio_unitario": 68.01,
+        "categoria": "DULCE"
+    })
+    assert created.status_code == 201
+    prod = created.get_json()["product"]
+    assert prod["imagen_url"] == "/images/placeholder.svg"
+
+    res_update = client.put(f'/api/products/{prod["producto_id"]}', json={
+        "nombre": "Concha especial",
+        "descripcion": "Concha artesanal recién horneada.",
+        "precio_unitario": 68.00,
+        "categoria": "DULCE",
+        "imagen_url": "/images/placeholder.svg"
+    })
+    assert res_update.status_code == 200
+    updated = res_update.get_json()["product"]
+    assert updated["precio_unitario"] == 68.0
+    assert updated["imagen_url"] == "/images/placeholder.svg"
+
+
+def test_upload_product_image_validation_and_cloudinary_flow(client, app, db_session):
+    """Verifica validación, autorización, error de configuración (503) y subida exitosa a Cloudinary."""
+    valid_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+    # 1. Sin archivo adjunto -> 400
+    res_missing = client.post('/api/products/upload-image', data={}, content_type='multipart/form-data')
+    assert res_missing.status_code == 400
+
+    # 2. Formato no soportado (.txt) -> 400
+    res_bad_ext = client.post(
+        '/api/products/upload-image',
+        data={'image': (io.BytesIO(b'texto plano'), 'notas.txt')},
+        content_type='multipart/form-data'
+    )
+    assert res_bad_ext.status_code == 400
+
+    # 3. Extensión .png pero firma binaria inválida -> 400
+    res_bad_bytes = client.post(
+        '/api/products/upload-image',
+        data={'image': (io.BytesIO(b'no es una imagen real'), 'falso.png')},
+        content_type='multipart/form-data'
+    )
+    assert res_bad_bytes.status_code == 400
+
+    # 4. Sin credenciales de Cloudinary configuradas -> 503
+    prev_cfg = {
+        k: app.config.get(k)
+        for k in ("CLOUDINARY_URL", "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET")
+    }
+    try:
+        app.config["CLOUDINARY_URL"] = ""
+        app.config["CLOUDINARY_CLOUD_NAME"] = ""
+        app.config["CLOUDINARY_API_KEY"] = ""
+        app.config["CLOUDINARY_API_SECRET"] = ""
+
+        res_unconfigured = client.post(
+            '/api/products/upload-image',
+            data={'image': (io.BytesIO(valid_png), 'concha.png')},
+            content_type='multipart/form-data'
+        )
+        assert res_unconfigured.status_code == 503
+
+        # 5. Subida exitosa a Cloudinary cuando está configurado -> 200
+        app.config["CLOUDINARY_CLOUD_NAME"] = "azomalli_cloud"
+        app.config["CLOUDINARY_API_KEY"] = "123456"
+        app.config["CLOUDINARY_API_SECRET"] = "secret_xyz"
+
+        mock_cloudinary = type("MockCloudinary", (), {})()
+        mock_uploader = type("MockUploader", (), {})()
+
+        with patch('app.cloudinary_service.cloudinary', mock_cloudinary):
+            with patch.object(
+                mock_uploader,
+                'upload',
+                create=True,
+                return_value={
+                    "secure_url": "https://res.cloudinary.com/azomalli_cloud/image/upload/v1/azomalli/productos/concha.png",
+                    "public_id": "azomalli/productos/concha"
+                }
+            ) as mock_upload_fn:
+                mock_cloudinary.uploader = mock_uploader
+                res_ok = client.post(
+                    '/api/products/upload-image',
+                    data={'image': (io.BytesIO(valid_png), 'concha.png')},
+                    content_type='multipart/form-data'
+                )
+
+        assert res_ok.status_code == 200
+        body = res_ok.get_json()
+        assert body["success"] is True
+        assert body["url"] == "https://res.cloudinary.com/azomalli_cloud/image/upload/v1/azomalli/productos/concha.png"
+        assert body["imagen_url"] == body["url"]
+        assert mock_upload_fn.called
+    finally:
+        app.config.update(prev_cfg)
+
+
+def test_upload_product_image_forbidden_for_client_role(client, db_session):
+    """Verifica que un usuario con rol CLIENTE no pueda subir imágenes de productos (403)."""
+    p_client = Persona(nombre="Cliente", primer_apellido="Upload", fecha_registro=datetime.date.today())
+    db_session.add(p_client)
+    db_session.flush()
+
+    c_client = Cuenta(
+        email="cliente_upload@azomalli.com",
+        telefono="9215556666",
+        rol=RolDeUsuario.CLIENTE,
+        persona_id=p_client.persona_id
+    )
+    c_client.set_password("Cliente123!")
+    db_session.add(c_client)
+    db_session.commit()
+
+    client_token, _ = authenticate_user("cliente_upload@azomalli.com", "Cliente123!")
+    valid_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+    res = client.post(
+        '/api/products/upload-image',
+        data={'image': (io.BytesIO(valid_png), 'concha.png')},
+        content_type='multipart/form-data',
+        headers={"Authorization": f"Bearer {client_token}"}
+    )
+    assert res.status_code == 403
