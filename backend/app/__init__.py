@@ -37,12 +37,14 @@ def create_app(config_object=None):
     from app.blueprints.auth.routes import auth_bp
     from app.blueprints.orders.routes import orders_bp
     from app.blueprints.clients.routes import clients_bp
+    from app.blueprints.admin.routes import admin_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(products_bp, url_prefix='/api/products')
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(orders_bp, url_prefix='/api/orders')
     app.register_blueprint(clients_bp, url_prefix='/api/clients')
+    app.register_blueprint(admin_bp, url_prefix='/api/admin')
 
     @app.errorhandler(RequestEntityTooLarge)
     def handle_file_too_large(_err):

@@ -449,6 +449,178 @@ def update_order_status(pedido_id, nuevo_estado):
     return pedido.to_dict()
 
 
+# ── Dashboard de Administración ───────────────────────────────────────
+
+DASHBOARD_DIAS_POR_DEFECTO = 7
+DASHBOARD_MAX_DIAS = 92
+
+
+def _parse_iso_date(value, field_name):
+    """Convierte 'YYYY-MM-DD' en date o lanza ValueError con un mensaje claro."""
+    try:
+        return datetime.date.fromisoformat(str(value).strip())
+    except (TypeError, ValueError):
+        raise ValueError(f"El parámetro '{field_name}' debe tener formato YYYY-MM-DD.")
+
+
+def parse_dashboard_range(desde=None, hasta=None, today=None):
+    """
+    Resuelve el rango del dashboard.
+    Por defecto: los últimos 7 días terminando hoy. Valida formato, orden y tamaño máximo.
+    """
+    today = today or datetime.date.today()
+    fecha_hasta = _parse_iso_date(hasta, "hasta") if hasta else today
+    fecha_desde = (
+        _parse_iso_date(desde, "desde")
+        if desde
+        else fecha_hasta - datetime.timedelta(days=DASHBOARD_DIAS_POR_DEFECTO - 1)
+    )
+
+    if fecha_desde > fecha_hasta:
+        raise ValueError("La fecha 'desde' no puede ser posterior a 'hasta'.")
+    if (fecha_hasta - fecha_desde).days + 1 > DASHBOARD_MAX_DIAS:
+        raise ValueError(f"El rango no puede exceder {DASHBOARD_MAX_DIAS} días.")
+
+    return fecha_desde, fecha_hasta
+
+
+def _estado_str(estado):
+    return estado.value if hasattr(estado, "value") else str(estado)
+
+
+def get_admin_dashboard(desde=None, hasta=None, today=None):
+    """
+    Construye los datos del dashboard administrativo para el rango [desde, hasta]
+    tomando como referencia la fecha en que se recibió el pedido (fecha_pedido).
+
+    Importe, pedidos, piezas, clientes compradores y top de productos excluyen CANCELADO.
+    "En curso" = PENDIENTE + LISTO_PARA_RECOGER.
+    """
+    fecha_desde, fecha_hasta = parse_dashboard_range(desde, hasta, today=today)
+
+    en_rango = (Pedido.fecha_pedido >= fecha_desde, Pedido.fecha_pedido <= fecha_hasta)
+    no_cancelado = Pedido.estado != EstadoPedido.CANCELADO
+
+    # Ventas agrupadas por día (sin cancelados)
+    filas_dia = (
+        db.session.query(
+            Pedido.fecha_pedido,
+            func.coalesce(func.sum(Pedido.monto_total), 0),
+            func.count(Pedido.pedido_id),
+        )
+        .filter(*en_rango, no_cancelado)
+        .group_by(Pedido.fecha_pedido)
+        .all()
+    )
+    ventas_map = {fecha: (float(importe or 0), int(n or 0)) for fecha, importe, n in filas_dia}
+
+    ventas_por_dia = []
+    dia = fecha_desde
+    while dia <= fecha_hasta:
+        importe, n = ventas_map.get(dia, (0.0, 0))
+        ventas_por_dia.append({"fecha": dia.isoformat(), "importe": round(importe, 2), "pedidos": n})
+        dia += datetime.timedelta(days=1)
+
+    importe_total = round(sum(v["importe"] for v in ventas_por_dia), 2)
+    pedidos_total = sum(v["pedidos"] for v in ventas_por_dia)
+
+    # Conteo por estado (todos los estados del rango)
+    conteo_estados = {e.value: 0 for e in EstadoPedido}
+    for estado, n in (
+        db.session.query(Pedido.estado, func.count(Pedido.pedido_id))
+        .filter(*en_rango)
+        .group_by(Pedido.estado)
+        .all()
+    ):
+        conteo_estados[_estado_str(estado)] = int(n)
+
+    piezas_total = (
+        db.session.query(func.coalesce(func.sum(DetallePedido.cantidad), 0))
+        .join(Pedido, DetallePedido.Pedido_pedido_id == Pedido.pedido_id)
+        .filter(*en_rango, no_cancelado)
+        .scalar()
+    )
+
+    clientes_compradores = (
+        db.session.query(func.count(func.distinct(Pedido.cuenta_id)))
+        .filter(*en_rango, no_cancelado)
+        .scalar()
+    )
+
+    # Productos más pedidos (por piezas; desempate por importe)
+    piezas_col = func.sum(DetallePedido.cantidad)
+    importe_col = func.sum(DetallePedido.cantidad * DetallePedido.precio_unitario)
+    productos_q = (
+        db.session.query(
+            Producto.producto_id,
+            Producto.nombre,
+            Producto.imagen_url,
+            piezas_col.label("piezas"),
+            importe_col.label("importe"),
+        )
+        .join(DetallePedido, DetallePedido.Producto_producto_id == Producto.producto_id)
+        .join(Pedido, DetallePedido.Pedido_pedido_id == Pedido.pedido_id)
+        .filter(*en_rango, no_cancelado)
+        .group_by(Producto.producto_id, Producto.nombre, Producto.imagen_url)
+    )
+    productos_distintos = productos_q.count()
+    top_productos = [
+        {
+            "producto_id": pid,
+            "nombre": nombre,
+            "imagen_url": imagen_url,
+            "piezas": int(piezas or 0),
+            "importe": round(float(importe or 0), 2),
+        }
+        for pid, nombre, imagen_url, piezas, importe in (
+            productos_q
+            .order_by(piezas_col.desc(), importe_col.desc(), Producto.producto_id.asc())
+            .limit(3)
+            .all()
+        )
+    ]
+
+    # Pedidos más recientes del rango (cualquier estado)
+    recientes = (
+        Pedido.query
+        .filter(*en_rango)
+        .order_by(Pedido.fecha_pedido.desc(), Pedido.pedido_id.desc())
+        .limit(5)
+        .all()
+    )
+    pedidos_recientes = []
+    for p in recientes:
+        d = p.to_dict()
+        pedidos_recientes.append({
+            key: d[key]
+            for key in (
+                "pedido_id", "codigo_pedido", "cliente_nombre", "fecha_pedido",
+                "fecha_entrega", "estado", "monto_total", "total_piezas",
+            )
+        })
+
+    en_preparacion = conteo_estados[EstadoPedido.PENDIENTE.value]
+    listos = conteo_estados[EstadoPedido.LISTO_PARA_RECOGER.value]
+
+    return {
+        "rango": {"desde": fecha_desde.isoformat(), "hasta": fecha_hasta.isoformat()},
+        "kpis": {
+            "importe": importe_total,
+            "pedidos": pedidos_total,
+            "piezas": int(piezas_total or 0),
+            "cancelados": conteo_estados[EstadoPedido.CANCELADO.value],
+            "en_curso": en_preparacion + listos,
+            "en_preparacion": en_preparacion,
+            "listos_para_recoger": listos,
+            "clientes_compradores": int(clientes_compradores or 0),
+            "productos_distintos": int(productos_distintos or 0),
+        },
+        "ventas_por_dia": ventas_por_dia,
+        "top_productos": top_productos,
+        "pedidos_recientes": pedidos_recientes,
+    }
+
+
 # ── Módulo de Clientes (Administración) ───────────────────────────────
 
 _EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")

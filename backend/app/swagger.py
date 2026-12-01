@@ -43,6 +43,10 @@ SWAGGER_TEMPLATE = {
         {
             "name": "Pedidos",
             "description": "Endpoints para creación y consulta de pedidos y detalles de encargo."
+        },
+        {
+            "name": "Administración",
+            "description": "Endpoints del panel administrativo: dashboard con KPIs, ventas por día y pedidos recientes."
         }
     ],
     "definitions": {
