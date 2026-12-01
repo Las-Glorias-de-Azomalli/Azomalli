@@ -12,6 +12,7 @@ class CategoriaProducto(str, enum.Enum):
 class EstadoPedido(str, enum.Enum):
     """Estado actual de un pedido."""
     PENDIENTE = "PENDIENTE"
+    LISTO_PARA_RECOGER = "LISTO_PARA_RECOGER"
     ENTREGADO = "ENTREGADO"
     CANCELADO = "CANCELADO"
 

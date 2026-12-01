@@ -180,6 +180,13 @@ export function getStatusInfo(status) {
       isInProgress: true
     };
   }
+  if (s === 'LISTO_PARA_RECOGER') {
+    return {
+      label: 'Listo para recoger',
+      badgeClass: 'status-badge-ready',
+      isInProgress: true
+    };
+  }
   if (s === 'ENTREGADO') {
     return {
       label: 'Entregado',

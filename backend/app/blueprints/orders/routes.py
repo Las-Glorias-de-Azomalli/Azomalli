@@ -134,7 +134,7 @@ def list_orders():
       - in: query
         name: estado
         type: string
-        description: Filtro opcional por estado (PENDIENTE, ENTREGADO, CANCELADO, EN_CURSO)
+        description: Filtro opcional por estado (PENDIENTE, LISTO_PARA_RECOGER, ENTREGADO, CANCELADO, EN_CURSO = PENDIENTE + LISTO_PARA_RECOGER)
     responses:
       200:
         description: Lista de pedidos.

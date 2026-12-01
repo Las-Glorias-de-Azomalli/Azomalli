@@ -54,7 +54,7 @@ El proyecto utiliza **PostgreSQL** como motor de base de datos, **SQLAlchemy** c
 ### ENUMs de PostgreSQL
 
 - `categoria_producto`: `DULCE`, `SALADO`
-- `estado_pedido`: `PENDIENTE`, `ENTREGADO`, `CANCELADO`
+- `estado_pedido`: `PENDIENTE`, `LISTO_PARA_RECOGER`, `ENTREGADO`, `CANCELADO`
 - `metodo_de_pago`: `EFECTIVO`, `TRANSFERENCIA`
 - `rol_de_usuario`: `CLIENTE`, `ADMINISTRADOR`
 

@@ -3727,6 +3727,11 @@ cart-drawer,
   color: var(--color-primary);
 }
 
+.status-badge-ready {
+  background-color: #F3E4C8;
+  color: #7A4B12;
+}
+
 .status-badge-delivered {
   background-color: #EAF0E6;
   color: #4A6650;
@@ -6409,6 +6414,11 @@ cart-drawer,
 .admin-client-order-pill.status-in-progress {
   background-color: #f6e2d0;
   color: #9c291d;
+}
+
+.admin-client-order-pill.status-ready {
+  background-color: #f3e4c8;
+  color: #7a4b12;
 }
 
 .admin-client-order-pill.status-delivered {

@@ -13,6 +13,10 @@ from app.models.detalle_pedido import DetallePedido
 from app.models.token_recuperacion import TokenRecuperacion
 from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago
 
+# Estados que se consideran "en curso" (aún no entregados ni cancelados)
+ESTADOS_EN_CURSO = (EstadoPedido.PENDIENTE, EstadoPedido.LISTO_PARA_RECOGER)
+_ESTADOS_EN_CURSO_VALUES = {e.value for e in ESTADOS_EN_CURSO}
+
 
 def get_products(filter_type=None, category=None, only_active=True, status=None, search=None):
     """
@@ -382,8 +386,8 @@ def get_orders_by_user(cuenta_id=None, estado=None, include_all=False):
         query = query.filter_by(cuenta_id=int(cuenta_id))
     if estado:
         estado_clean = str(estado).strip().upper()
-        if estado_clean in ("CURSO", "EN CURSO", "PENDIENTE", "EN_CURSO"):
-            query = query.filter(Pedido.estado == EstadoPedido.PENDIENTE)
+        if estado_clean in ("CURSO", "EN CURSO", "EN_CURSO"):
+            query = query.filter(Pedido.estado.in_(ESTADOS_EN_CURSO))
         elif hasattr(EstadoPedido, estado_clean):
             query = query.filter(Pedido.estado == EstadoPedido[estado_clean])
     pedidos = (
@@ -439,7 +443,7 @@ def _serialize_client(cuenta: Cuenta, include_orders: bool = True):
     pedidos_en_curso = sum(
         1
         for p in pedidos_ordenados
-        if (p.estado.value if hasattr(p.estado, "value") else str(p.estado)) == EstadoPedido.PENDIENTE.value
+        if (p.estado.value if hasattr(p.estado, "value") else str(p.estado)) in _ESTADOS_EN_CURSO_VALUES
     )
     importe_total = round(
         sum(
