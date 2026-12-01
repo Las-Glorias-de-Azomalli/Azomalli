@@ -102,3 +102,36 @@ export async function fetchOrderById(orderId, token = null) {
 
   return data.pedido;
 }
+
+/**
+ * Cambia el estado de un pedido (solo ADMINISTRADOR).
+ *
+ * @param {number|string} orderId
+ * @param {string} estado - 'PENDIENTE' | 'LISTO_PARA_RECOGER' | 'ENTREGADO' | 'CANCELADO'
+ * @param {string} [token]
+ * @returns {Promise<Object>} Pedido actualizado
+ */
+export async function updateOrderStatus(orderId, estado, token = null) {
+  const authToken = token || localStorage.getItem('azomalli_token');
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(API_ENDPOINTS.ORDERS.UPDATE_STATUS(orderId), {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ estado })
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || `Error al actualizar el estado del pedido (${response.status})`);
+  }
+
+  return data.pedido;
+}

@@ -407,6 +407,48 @@ def get_order_by_id(pedido_id, cuenta_id=None):
     return pedido.to_dict() if pedido else None
 
 
+# Estados desde los que ya no se permite cambiar (el pedido terminó su ciclo)
+ESTADOS_TERMINALES = (EstadoPedido.ENTREGADO, EstadoPedido.CANCELADO)
+
+
+class TransicionEstadoInvalida(Exception):
+    """El pedido está en un estado terminal y no admite el cambio solicitado."""
+
+
+def update_order_status(pedido_id, nuevo_estado):
+    """
+    Cambia el estado de un pedido (uso administrativo).
+
+    - Lanza ValueError si `nuevo_estado` no es un valor válido de EstadoPedido.
+    - Retorna None si el pedido no existe.
+    - Si el estado solicitado es el actual, retorna el pedido sin cambios.
+    - Lanza TransicionEstadoInvalida si el pedido está ENTREGADO o CANCELADO.
+    """
+    estado_clean = str(nuevo_estado or "").strip().upper()
+    try:
+        estado_enum = EstadoPedido(estado_clean)
+    except ValueError:
+        validos = ", ".join(e.value for e in EstadoPedido)
+        raise ValueError(f"Estado inválido: '{nuevo_estado}'. Valores permitidos: {validos}.")
+
+    pedido = db.session.get(Pedido, int(pedido_id))
+    if not pedido:
+        return None
+
+    estado_actual = EstadoPedido(pedido.estado.value if hasattr(pedido.estado, "value") else str(pedido.estado))
+    if estado_actual == estado_enum:
+        return pedido.to_dict()
+
+    if estado_actual in ESTADOS_TERMINALES:
+        raise TransicionEstadoInvalida(
+            f"El pedido AG-{pedido.pedido_id:04d} ya está {estado_actual.value} y no puede cambiar de estado."
+        )
+
+    pedido.estado = estado_enum
+    db.session.commit()
+    return pedido.to_dict()
+
+
 # ── Módulo de Clientes (Administración) ───────────────────────────────
 
 _EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
