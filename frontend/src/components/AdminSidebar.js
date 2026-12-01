@@ -16,9 +16,9 @@ export function AdminSidebar({ currentSection = 'catalogo', onNavigate }) {
       {/* Identidad */}
       <div className="admin-sidebar-identity">
         <a
-          href="/admin/productos"
+          href="/admin"
           className="admin-brand-link"
-          onClick={(e) => handleNav('/admin/productos', e)}
+          onClick={(e) => handleNav('/admin', e)}
         >
           <img
             src="/images/logo.png"
@@ -39,12 +39,10 @@ export function AdminSidebar({ currentSection = 'catalogo', onNavigate }) {
         <ul className="admin-nav-list">
           <li>
             <a
-              href="#dashboard"
+              href="/admin"
+              id="admin-nav-dashboard"
               className={`admin-nav-item ${currentSection === 'dashboard' ? 'is-active' : ''}`}
-              onClick={(e) => {
-                e.preventDefault();
-                handleNav('/admin/productos');
-              }}
+              onClick={(e) => handleNav('/admin', e)}
             >
               <svg className="admin-nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect width="7" height="9" x="3" y="3" rx="1" />

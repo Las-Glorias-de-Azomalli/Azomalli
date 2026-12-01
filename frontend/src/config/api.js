@@ -42,6 +42,11 @@ export const API_ENDPOINTS = {
     PROFILE: `${API_BASE_URL}/api/auth/profile`,
   },
 
+  // Panel de Administración
+  ADMIN: {
+    DASHBOARD: `${API_BASE_URL}/api/admin/dashboard`,
+  },
+
   // Cartera de Clientes (Administración)
   CLIENTS: {
     LIST: `${API_BASE_URL}/api/clients`,

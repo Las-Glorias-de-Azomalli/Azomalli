@@ -39,7 +39,7 @@ export function LoginPage({ cartCount = 0, onOpenCart, onNavigate, onShowToast }
       }
       // Redirigir al panel de administración si es usuario administrador, o al inicio si es cliente
       if (result?.cuenta?.rol === 'ADMINISTRADOR') {
-        navigateTo('/admin/productos');
+        navigateTo('/admin');
       } else {
         navigateTo('/');
       }

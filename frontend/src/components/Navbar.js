@@ -117,12 +117,12 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
 
           {user?.rol === 'ADMINISTRADOR' && (
             <a
-              href="/admin/productos"
+              href="/admin"
               className="nav-link"
               id="nav-admin-link"
               onClick={(e) => {
                 e.preventDefault();
-                navigateTo('/admin/productos');
+                navigateTo('/admin');
               }}
             >
               Administración
@@ -237,7 +237,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
                             id="nav-dropdown-admin-btn"
                             onClick={() => {
                               setDropdownOpen(false);
-                              navigateTo('/admin/productos');
+                              navigateTo('/admin');
                             }}
                           >
                             Panel de administración
