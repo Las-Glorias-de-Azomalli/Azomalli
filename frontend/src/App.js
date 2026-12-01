@@ -7,6 +7,7 @@ import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { OrderDetailPage } from './pages/OrderDetailPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminCatalogPage } from './pages/AdminCatalogPage';
 import { AdminProductCreatePage } from './pages/AdminProductCreatePage';
 import { AdminProductEditPage } from './pages/AdminProductEditPage';
@@ -211,6 +212,12 @@ function AppRouter() {
         );
 
       case '/admin':
+        return (
+          <AdminDashboardPage
+            onNavigate={navigateTo}
+          />
+        );
+
       case '/admin/productos':
       case '/admin/catalogo':
         return (

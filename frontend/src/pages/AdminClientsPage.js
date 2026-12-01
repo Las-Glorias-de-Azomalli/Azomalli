@@ -36,6 +36,7 @@ function formatPhone(phone) {
 function formatOrderStatus(estado) {
   const clean = String(estado || '').toUpperCase();
   if (clean === 'PENDIENTE') return { label: 'En preparación', className: 'status-in-progress' };
+  if (clean === 'LISTO_PARA_RECOGER') return { label: 'Listo para recoger', className: 'status-ready' };
   if (clean === 'ENTREGADO') return { label: 'Entregado', className: 'status-delivered' };
   if (clean === 'CANCELADO') return { label: 'Cancelado', className: 'status-cancelled' };
   return { label: estado || 'Registrado', className: 'status-archived' };
@@ -291,7 +292,7 @@ export function AdminClientsPage({
   } · Importes sin pedidos cancelados`;
 
   const pendingOrderForModal = clientToDeactivate?.pedidos?.find(
-    (p) => String(p.estado || '').toUpperCase() === 'PENDIENTE'
+    (p) => ['PENDIENTE', 'LISTO_PARA_RECOGER'].includes(String(p.estado || '').toUpperCase())
   );
 
   const selectedIsActive = selectedClient ? selectedClient.activo !== false : true;
@@ -863,7 +864,7 @@ export function AdminClientsPage({
                 </strong>
                 <p className="admin-modal-orders-text">
                   {pendingOrderForModal
-                    ? `El pedido ${pendingOrderForModal.codigo_pedido} seguirá en preparación y podrás gestionarlo desde Pedidos e historial.`
+                    ? `El pedido ${pendingOrderForModal.codigo_pedido} seguirá como "${formatOrderStatus(pendingOrderForModal.estado).label}" y podrás gestionarlo desde Pedidos e historial.`
                     : 'Podrás seguir consultando su historial desde Pedidos e historial.'}
                 </p>
               </div>

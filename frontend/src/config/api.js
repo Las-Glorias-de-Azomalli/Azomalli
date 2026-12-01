@@ -31,6 +31,7 @@ export const API_ENDPOINTS = {
     LIST: `${API_BASE_URL}/api/orders`,
     BY_ID: (id) => `${API_BASE_URL}/api/orders/${id}`,
     BY_USER: (userId) => `${API_BASE_URL}/api/orders/user/${userId}`,
+    UPDATE_STATUS: (id) => `${API_BASE_URL}/api/orders/${id}/status`,
   },
 
   // Autenticación y Cuentas
@@ -39,6 +40,11 @@ export const API_ENDPOINTS = {
     REGISTER: `${API_BASE_URL}/api/auth/register`,
     RECOVER_PASSWORD: `${API_BASE_URL}/api/auth/recover-password`,
     PROFILE: `${API_BASE_URL}/api/auth/profile`,
+  },
+
+  // Panel de Administración
+  ADMIN: {
+    DASHBOARD: `${API_BASE_URL}/api/admin/dashboard`,
   },
 
   // Cartera de Clientes (Administración)

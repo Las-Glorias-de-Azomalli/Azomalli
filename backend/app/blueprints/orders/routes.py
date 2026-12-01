@@ -3,7 +3,13 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from app.database import db
-from app.services import create_order, get_orders_by_user, get_order_by_id
+from app.services import (
+    create_order,
+    get_orders_by_user,
+    get_order_by_id,
+    update_order_status,
+    TransicionEstadoInvalida,
+)
 from app.models.cuenta import Cuenta
 from app.models.enums import RolDeUsuario
 
@@ -132,7 +138,7 @@ def list_orders():
       - in: query
         name: estado
         type: string
-        description: Filtro opcional por estado (PENDIENTE, ENTREGADO, CANCELADO, EN_CURSO)
+        description: Filtro opcional por estado (PENDIENTE, LISTO_PARA_RECOGER, ENTREGADO, CANCELADO, EN_CURSO = PENDIENTE + LISTO_PARA_RECOGER)
     responses:
       200:
         description: Lista de pedidos.
@@ -178,6 +184,74 @@ def get_order(pedido_id):
         return jsonify({"error": "No tienes permiso para consultar este pedido."}), 403
 
     return jsonify({"success": True, "pedido": order}), 200
+
+
+@orders_bp.route('/<int:pedido_id>/status', methods=['PATCH'])
+@jwt_required()
+def change_order_status(pedido_id):
+    """
+    Cambiar el estado de un pedido (solo ADMINISTRADOR).
+    Los pedidos ENTREGADO o CANCELADO ya no pueden cambiar de estado.
+    ---
+    tags:
+      - Pedidos
+    security:
+      - BearerAuth: []
+    parameters:
+      - in: path
+        name: pedido_id
+        type: integer
+        required: true
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required:
+            - estado
+          properties:
+            estado:
+              type: string
+              enum: [PENDIENTE, LISTO_PARA_RECOGER, ENTREGADO, CANCELADO]
+              example: "LISTO_PARA_RECOGER"
+    responses:
+      200:
+        description: Estado actualizado (o sin cambios si ya tenía ese estado).
+      400:
+        description: Estado faltante o inválido.
+      401:
+        description: No autorizado.
+      403:
+        description: Permisos insuficientes (requiere ADMINISTRADOR).
+      404:
+        description: Pedido no encontrado.
+      409:
+        description: El pedido está ENTREGADO o CANCELADO y no admite cambios.
+    """
+    current_cuenta_id = get_jwt_identity()
+    claims = get_jwt()
+    if not _is_admin_user(current_cuenta_id, claims):
+        return jsonify({
+            "success": False,
+            "error": "Acceso denegado: se requieren permisos de administrador"
+        }), 403
+
+    data = request.get_json(silent=True) or {}
+    nuevo_estado = data.get('estado')
+    if not nuevo_estado:
+        return jsonify({"success": False, "error": "El campo 'estado' es obligatorio."}), 400
+
+    try:
+        pedido = update_order_status(pedido_id, nuevo_estado)
+    except TransicionEstadoInvalida as e:
+        return jsonify({"success": False, "error": str(e)}), 409
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    if pedido is None:
+        return jsonify({"success": False, "error": "Pedido no encontrado"}), 404
+
+    return jsonify({"success": True, "pedido": pedido}), 200
 
 
 @orders_bp.route('/user/<int:user_id>', methods=['GET'])
