@@ -304,29 +304,40 @@ export function OrdersPage({
     }
 
     let isMounted = true;
-    async function loadOrders() {
+    async function loadOrders(silent = false) {
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         const data = await fetchUserOrders(token);
         if (isMounted) {
           const loaded = Array.isArray(data) ? data : [];
           setOrders(loaded);
-          if (loaded.length > 0) {
+          if (!silent && loaded.length > 0) {
             setCalendarDate(getInitialCalendarDate(loaded));
           }
         }
       } catch {
-        if (isMounted) {
+        if (isMounted && !silent) {
           setOrders([]);
         }
       } finally {
-        if (isMounted) setLoading(false);
+        if (isMounted && !silent) setLoading(false);
       }
     }
 
-    loadOrders();
+    loadOrders(false);
+
+    const handleRefresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadOrders(true);
+    };
+
+    window.addEventListener('focus', handleRefresh);
+    document.addEventListener('visibilitychange', handleRefresh);
+
     return () => {
       isMounted = false;
+      window.removeEventListener('focus', handleRefresh);
+      document.removeEventListener('visibilitychange', handleRefresh);
     };
   }, [token, isAuthenticated, initialOrders]);
 

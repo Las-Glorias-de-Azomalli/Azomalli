@@ -7,11 +7,13 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://frontend:3000")
 
 
 def _login_as_admin(page: Page):
-    """Inicia sesión con la cuenta de administrador sembrada (admin@azomalli.com)."""
+    """Inicia sesión con la cuenta de administrador sembrada (admin@azomalli.com) y navega al catálogo."""
     page.goto(f"{FRONTEND_URL}/login")
     page.locator("#login-email").fill("admin@azomalli.com")
     page.locator("#login-password").fill("Admin123!")
     page.locator("#login-submit-btn").click()
+    page.wait_for_url(re.compile(r"/admin"), timeout=15000)
+    page.locator("#admin-nav-catalogo").click()
     page.wait_for_url(f"{FRONTEND_URL}/admin/productos", timeout=15000)
 
 

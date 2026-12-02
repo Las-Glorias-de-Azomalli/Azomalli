@@ -7575,3 +7575,168 @@ cart-drawer,
     padding: 16px;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GESTIÓN ADMINISTRATIVA DE PEDIDOS (/admin/pedidos y detalle admin)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.admin-orders-metrics-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-orders-toolbar {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-orders-error-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-orders-table {
+  min-width: 820px;
+}
+
+.admin-orders-code-cell,
+.admin-orders-customer-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-orders-customer-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-dark, #3c2821);
+}
+
+.admin-orders-customer-meta {
+  font-size: 12px;
+  color: var(--color-text-muted, #79685c);
+}
+
+.admin-orders-status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.admin-orders-status-select {
+  appearance: auto;
+  min-width: 164px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-beige, #e5c9b1);
+  border-radius: 6px;
+  background-color: #fffdf8;
+  color: var(--color-text-dark, #3c2821);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-orders-status-select:hover:not(:disabled) {
+  border-color: var(--color-primary, #9c291d);
+}
+
+.admin-orders-status-select:focus {
+  outline: none;
+  border-color: var(--color-primary, #9c291d);
+  box-shadow: 0 0 0 2px rgba(156, 41, 29, 0.14);
+}
+
+.admin-orders-status-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.admin-orders-terminal-note {
+  font-size: 11px;
+  color: var(--color-text-muted, #79685c);
+}
+
+/* Panel de cambio de estado en Detalle de pedido (solo ADMINISTRADOR) */
+.admin-order-detail-status-card {
+  background-color: #fffdf8;
+  border: 1px solid var(--color-border-beige, #e5c9b1);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-order-detail-status-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-order-detail-status-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--color-text-dark, #3c2821);
+}
+
+.admin-order-detail-status-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #79685c);
+}
+
+.admin-order-detail-status-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-order-detail-terminal-msg {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-muted, #79685c);
+}
+
+.admin-order-detail-status-feedback {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.admin-order-detail-status-feedback.is-success {
+  background-color: #eaf0e6;
+  color: #3a5640;
+}
+
+.admin-order-detail-status-feedback.is-error {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+@media (max-width: 1100px) {
+  .admin-orders-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-orders-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-order-detail-status-card {
+    padding: 16px;
+  }
+}

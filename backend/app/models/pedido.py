@@ -39,8 +39,10 @@ class Pedido(db.Model):
         """Serializa el pedido y sus líneas de detalle a JSON."""
         cliente_nombre = None
         cliente_email = None
+        cliente_telefono = None
         if self.cuenta:
             cliente_email = self.cuenta.email
+            cliente_telefono = self.cuenta.telefono
             if self.cuenta.persona:
                 cliente_nombre = f"{self.cuenta.persona.nombre} {self.cuenta.persona.primer_apellido or ''}".strip()
             if not cliente_nombre:
@@ -54,6 +56,7 @@ class Pedido(db.Model):
             "cuenta_id": self.cuenta_id,
             "cliente_nombre": cliente_nombre,
             "cliente_email": cliente_email,
+            "cliente_telefono": cliente_telefono,
             "fecha_pedido": self.fecha_pedido.isoformat() if self.fecha_pedido else None,
             "fecha_entrega": self.fecha_entrega.isoformat() if self.fecha_entrega else None,
             "lugar_entrega": self.lugar_entrega,

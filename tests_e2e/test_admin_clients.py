@@ -12,7 +12,7 @@ def _login_as_admin(page: Page):
     page.locator("#login-email").fill("admin@azomalli.com")
     page.locator("#login-password").fill("Admin123!")
     page.locator("#login-submit-btn").click()
-    page.wait_for_url(f"{FRONTEND_URL}/admin/productos", timeout=15000)
+    page.wait_for_url(re.compile(r"/admin"), timeout=15000)
 
 
 def test_e2e_admin_clients_directory_and_profile(page: Page):

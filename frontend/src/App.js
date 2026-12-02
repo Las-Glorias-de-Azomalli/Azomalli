@@ -8,6 +8,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { OrderDetailPage } from './pages/OrderDetailPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminOrdersPage } from './pages/AdminOrdersPage';
 import { AdminCatalogPage } from './pages/AdminCatalogPage';
 import { AdminProductCreatePage } from './pages/AdminProductCreatePage';
 import { AdminProductEditPage } from './pages/AdminProductEditPage';
@@ -218,6 +219,14 @@ function AppRouter() {
           />
         );
 
+      case '/admin/pedidos':
+        return (
+          <AdminOrdersPage
+            onNavigate={navigateTo}
+            onShowToast={showToast}
+          />
+        );
+
       case '/admin/productos':
       case '/admin/catalogo':
         return (
@@ -296,6 +305,21 @@ function AppRouter() {
           );
         }
 
+        if (currentPath.startsWith('/admin/pedidos/')) {
+          const parts = currentPath.split('/');
+          const adminOrderId = parts[parts.length - 1];
+          return (
+            <OrderDetailPage
+              orderId={adminOrderId}
+              isAdminView={true}
+              cartCount={totalCount}
+              onOpenCart={openCart}
+              onNavigate={navigateTo}
+              onShowToast={showToast}
+            />
+          );
+        }
+
         if (currentPath.startsWith('/pedidos/') || currentPath.startsWith('/orders/')) {
           if (!isAuthenticated) {
             return (
@@ -315,6 +339,7 @@ function AppRouter() {
               cartCount={totalCount}
               onOpenCart={openCart}
               onNavigate={navigateTo}
+              onShowToast={showToast}
             />
           );
         }

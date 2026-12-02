@@ -1,42 +1,80 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Navbar } from '../components/Navbar';
+import { AdminSidebar } from '../components/AdminSidebar';
+import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
-import { fetchOrderById } from '../services/orderService';
+import { fetchOrderById, updateOrderStatus } from '../services/orderService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
+import { ORDER_STATUS_OPTIONS, TERMINAL_ORDER_STATUSES } from './AdminOrdersPage';
+
+function getStatusBannerCaption(estado) {
+  const s = String(estado || '').toUpperCase();
+  if (s === 'LISTO_PARA_RECOGER') {
+    return 'Tu pedido ya está listo para recoger en panadería.';
+  }
+  if (s === 'ENTREGADO') {
+    return 'Este pedido ya fue entregado. ¡Gracias por tu preferencia!';
+  }
+  if (s === 'CANCELADO') {
+    return 'Este pedido fue cancelado.';
+  }
+  return 'Tu pedido está siendo preparado con cariño en nuestro obrador.';
+}
 
 export function OrderDetailPage({
   orderId,
   cartCount = 0,
   onOpenCart,
-  onNavigate
+  onNavigate,
+  isAdminView = false,
+  onShowToast
 }) {
   const { user, token, isAuthenticated } = useAuth();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedStatus, setSelectedStatus] = useState('');
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [statusFeedback, setStatusFeedback] = useState(null); // { type: 'success' | 'error', text: string }
+  const [confirmTerminalStatus, setConfirmTerminalStatus] = useState(null);
+
+  const isAdmin = Boolean(user?.rol === 'ADMINISTRADOR');
+  const useAdminShell = Boolean(isAdminView && isAdmin);
+
+  const handleNav = useCallback(
+    (path) => {
+      if (onNavigate) {
+        onNavigate(path);
+      } else {
+        window.history.pushState({}, '', path);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }
+    },
+    [onNavigate]
+  );
 
   useEffect(() => {
     if (!isAuthenticated) {
-      if (onNavigate) {
-        onNavigate('/login');
-      } else {
-        window.history.pushState({}, '', '/login');
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      }
+      handleNav('/login');
     }
-  }, [isAuthenticated, onNavigate]);
+  }, [isAuthenticated, handleNav]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
     let isMounted = true;
-    async function loadOrder() {
-      try {
-        setLoading(true);
-        setError(null);
+    const numericId = parseInt(String(orderId || '').replace(/\D/g, ''), 10);
 
-        const numericId = parseInt(String(orderId || '').replace(/\D/g, ''), 10);
+    async function loadOrder(silent = false) {
+      try {
+        if (!silent) {
+          setLoading(true);
+          setError(null);
+        }
+
         if (!numericId) {
-          setError('Identificador de pedido no válido.');
+          if (!silent && isMounted) {
+            setError('Identificador de pedido no válido.');
+          }
           return;
         }
 
@@ -44,24 +82,81 @@ export function OrderDetailPage({
         if (isMounted) {
           if (apiOrder) {
             setOrder(apiOrder);
-          } else {
+            setSelectedStatus(String(apiOrder.estado || '').toUpperCase());
+          } else if (!silent) {
             setError('Pedido no encontrado.');
           }
         }
       } catch (err) {
-        if (isMounted) {
+        if (isMounted && !silent) {
           setError(err.message || 'Error al cargar el pedido.');
         }
       } finally {
-        if (isMounted) setLoading(false);
+        if (isMounted && !silent) setLoading(false);
       }
     }
 
-    loadOrder();
+    loadOrder(false);
+
+    const handleRefresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadOrder(true);
+    };
+
+    window.addEventListener('focus', handleRefresh);
+    document.addEventListener('visibilitychange', handleRefresh);
+
     return () => {
       isMounted = false;
+      window.removeEventListener('focus', handleRefresh);
+      document.removeEventListener('visibilitychange', handleRefresh);
     };
   }, [orderId, token, isAuthenticated]);
+
+  const executeStatusUpdate = async (targetStatus) => {
+    if (!order) return;
+    const code = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
+    const label = getStatusInfo(targetStatus).label;
+
+    try {
+      setUpdatingStatus(true);
+      setStatusFeedback(null);
+      const updated = await updateOrderStatus(order.pedido_id, targetStatus, token);
+      const merged = updated ? { ...order, ...updated } : { ...order, estado: targetStatus };
+      setOrder(merged);
+      setSelectedStatus(String(merged.estado || targetStatus).toUpperCase());
+      setStatusFeedback({
+        type: 'success',
+        text: `Estado actualizado a "${label}". El cambio ya se refleja en el perfil del cliente.`
+      });
+      if (onShowToast) {
+        onShowToast(`Estado del pedido ${code} actualizado a ${label}`);
+      }
+    } catch (err) {
+      const msg = err.message || 'No se pudo actualizar el estado del pedido.';
+      setStatusFeedback({ type: 'error', text: msg });
+      if (onShowToast) {
+        onShowToast(msg);
+      }
+    } finally {
+      setUpdatingStatus(false);
+      setConfirmTerminalStatus(null);
+    }
+  };
+
+  const handleRequestStatusUpdate = () => {
+    if (!order || !selectedStatus) return;
+    const currentUpper = String(order.estado || '').toUpperCase();
+    const nextUpper = String(selectedStatus).toUpperCase();
+    if (nextUpper === currentUpper) return;
+
+    if (TERMINAL_ORDER_STATUSES.has(nextUpper)) {
+      setConfirmTerminalStatus(nextUpper);
+      return;
+    }
+
+    executeStatusUpdate(nextUpper);
+  };
 
   const items = useMemo(() => {
     if (!order || !order.detalles) return [];
@@ -81,117 +176,217 @@ export function OrderDetailPage({
   }
 
   if (loading) {
+    const loadingMain = (
+      <main className="order-detail-main">
+        <div className="order-detail-container loading-state">
+          <div className="order-detail-loading-box">
+            <div className="order-detail-spinner" />
+            <p className="order-detail-loading-text">Cargando detalles del pedido...</p>
+            <span className="order-detail-loading-subtext">
+              Consultando la información más reciente de tu encargo...
+            </span>
+          </div>
+
+          <div className="order-detail-skeleton-wrapper" aria-hidden="true">
+            <div className="skeleton-line skeleton-back-btn" />
+            <div className="skeleton-line skeleton-title" />
+            <div className="skeleton-card skeleton-banner" />
+            <div className="skeleton-card skeleton-info" />
+            <div className="skeleton-card skeleton-items" />
+          </div>
+        </div>
+      </main>
+    );
+
+    if (useAdminShell) {
+      return (
+        <div className="admin-page-container">
+          <AdminSidebar currentSection="pedidos" onNavigate={handleNav} />
+          <div className="admin-main-area">
+            <AdminTopBar breadcrumb="Panel de gestión / Pedidos e historial / Detalle" onNavigate={handleNav} />
+            {loadingMain}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="azomalli-app order-detail-view">
         <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
-        <main className="order-detail-main">
-          <div className="order-detail-container loading-state">
-            <div className="order-detail-loading-box">
-              <div className="order-detail-spinner" />
-              <p className="order-detail-loading-text">Cargando detalles del pedido...</p>
-              <span className="order-detail-loading-subtext">
-                Consultando la información más reciente de tu encargo...
-              </span>
-            </div>
-
-            <div className="order-detail-skeleton-wrapper" aria-hidden="true">
-              <div className="skeleton-line skeleton-back-btn" />
-              <div className="skeleton-line skeleton-title" />
-              <div className="skeleton-card skeleton-banner" />
-              <div className="skeleton-card skeleton-info" />
-              <div className="skeleton-card skeleton-items" />
-            </div>
-          </div>
-        </main>
+        {loadingMain}
       </div>
     );
   }
 
   if (error || !order) {
+    const backPath = useAdminShell ? '/admin/pedidos' : '/pedidos';
+    const backLabel = useAdminShell ? 'Volver a Pedidos e historial' : 'Volver a Mis pedidos';
+    const notFoundMain = (
+      <main className="order-detail-main">
+        <div className="order-detail-container not-found-state">
+          <h2>Pedido no encontrado</h2>
+          <p>{error || 'No se encontró la información del pedido solicitado.'}</p>
+          <button
+            type="button"
+            className="btn-back-to-orders"
+            onClick={() => handleNav(backPath)}
+          >
+            {backLabel}
+          </button>
+        </div>
+      </main>
+    );
+
+    if (useAdminShell) {
+      return (
+        <div className="admin-page-container">
+          <AdminSidebar currentSection="pedidos" onNavigate={handleNav} />
+          <div className="admin-main-area">
+            <AdminTopBar breadcrumb="Panel de gestión / Pedidos e historial / Detalle" onNavigate={handleNav} />
+            {notFoundMain}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="azomalli-app order-detail-view">
         <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
-        <main className="order-detail-main">
-          <div className="order-detail-container not-found-state">
-            <h2>Pedido no encontrado</h2>
-            <p>{error || 'No se encontró la información del pedido solicitado.'}</p>
-            <button
-              type="button"
-              className="btn-back-to-orders"
-              onClick={() => onNavigate && onNavigate('/pedidos')}
-            >
-              Volver a Mis pedidos
-            </button>
-          </div>
-        </main>
+        {notFoundMain}
       </div>
     );
   }
 
-  const st = getStatusInfo(order.estado);
+  const currentStatusUpper = String(order.estado || '').toUpperCase();
+  const isTerminalStatus = TERMINAL_ORDER_STATUSES.has(currentStatusUpper);
+  const st = getStatusInfo(currentStatusUpper);
   const formattedCode = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
   const buyerName =
     order.cliente_nombre ||
     (user ? user.nombre || user.email : 'Cliente');
+  const backPath = useAdminShell ? '/admin/pedidos' : '/pedidos';
+  const backLabel = useAdminShell ? 'Volver a Pedidos e historial' : 'Volver a Mis pedidos';
 
-  return (
-    <div className="azomalli-app order-detail-view">
-      <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+  const detailMainContent = (
+    <main className="order-detail-main">
+      <div className="order-detail-container">
+        {/* Enlace Volver (Figma 81:1847) */}
+        <button
+          type="button"
+          className="btn-back-to-orders"
+          id="back-to-orders-btn"
+          onClick={() => handleNav(backPath)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>{backLabel}</span>
+        </button>
 
-      <main className="order-detail-main">
-        <div className="order-detail-container">
-          {/* Enlace Volver a Mis pedidos (Figma 81:1847) */}
-          <button
-            type="button"
-            className="btn-back-to-orders"
-            id="back-to-orders-btn"
-            onClick={() => onNavigate && onNavigate('/pedidos')}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="19" y1="12" x2="5" y2="12"></line>
-              <polyline points="12 19 5 12 12 5"></polyline>
+        {/* Encabezado del pedido (Figma 81:1850) */}
+        <div className="order-detail-header">
+          <div className="order-header-texts">
+            <span className="order-detail-eyebrow">CADA DETALLE, HECHO CON CARIÑO</span>
+            <h1 className="order-detail-title">Pedido {formattedCode}</h1>
+            <p className="order-detail-subtitle">
+              Tu selección y los detalles de entrega, en un solo lugar.
+            </p>
+          </div>
+
+          <div className="order-header-status-badge">
+            <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+          </div>
+        </div>
+
+        {/* Estado de preparación / Banner de seguimiento (Figma 81:1857) */}
+        <div className="order-status-banner-card">
+          <div className="chef-icon-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 13.8a4.5 4.5 0 1 1 8.2-2.6 4.5 4.5 0 0 1 7.8 3.8A4.5 4.5 0 0 1 18 19H6a4 4 0 0 1 0-8c.3 0 .7 0 1 .1"></path>
+              <line x1="6" y1="19" x2="18" y2="19"></line>
             </svg>
-            <span>Volver a Mis pedidos</span>
-          </button>
-
-          {/* Encabezado del pedido (Figma 81:1850) */}
-          <div className="order-detail-header">
-            <div className="order-header-texts">
-              <span className="order-detail-eyebrow">CADA DETALLE, HECHO CON CARIÑO</span>
-              <h1 className="order-detail-title">Pedido {formattedCode}</h1>
-              <p className="order-detail-subtitle">
-                Tu selección y los detalles de entrega, en un solo lugar.
-              </p>
-            </div>
-
-            <div className="order-header-status-badge">
-              <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
-            </div>
           </div>
 
-          {/* Estado de preparación / Banner de seguimiento (Figma 81:1857) */}
-          <div className="order-status-banner-card">
-            <div className="chef-icon-circle">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 13.8a4.5 4.5 0 1 1 8.2-2.6 4.5 4.5 0 0 1 7.8 3.8A4.5 4.5 0 0 1 18 19H6a4 4 0 0 1 0-8c.3 0 .7 0 1 .1"></path>
-                <line x1="6" y1="19" x2="18" y2="19"></line>
-              </svg>
-            </div>
-
-            <div className="status-banner-info">
-              <h2 className="status-banner-headline">{st.label}</h2>
-              <p className="status-banner-caption">
-                Así aparece este pedido en tu historial.
-              </p>
-            </div>
-
-            <div className="status-banner-date-box">
-              <span className="registered-delivery-label">ENTREGA REGISTRADA</span>
-              <strong className="registered-delivery-date">
-                {formatOrderDate(order.fecha_entrega)}
-              </strong>
-            </div>
+          <div className="status-banner-info">
+            <h2 className="status-banner-headline">{st.label}</h2>
+            <p className="status-banner-caption">
+              {getStatusBannerCaption(currentStatusUpper)}
+            </p>
           </div>
+
+          <div className="status-banner-date-box">
+            <span className="registered-delivery-label">ENTREGA REGISTRADA</span>
+            <strong className="registered-delivery-date">
+              {formatOrderDate(order.fecha_entrega)}
+            </strong>
+          </div>
+        </div>
+
+        {/* Gestión de estado para ADMINISTRADOR */}
+        {isAdmin && (
+          <section
+            className="admin-order-detail-status-card"
+            id="admin-order-status-control"
+            aria-label="Gestión de estado del pedido"
+          >
+            <div className="admin-order-detail-status-header">
+              <div>
+                <h3 className="admin-order-detail-status-title">Actualizar estado del pedido</h3>
+                <p className="admin-order-detail-status-desc">
+                  Los cambios se guardan inmediatamente y se reflejan en el perfil del cliente.
+                </p>
+              </div>
+              {!isTerminalStatus ? (
+                <div className="admin-order-detail-status-controls">
+                  <select
+                    id="detail-order-status-select"
+                    className="admin-orders-status-select"
+                    aria-label="Nuevo estado del pedido"
+                    value={selectedStatus || currentStatusUpper}
+                    disabled={updatingStatus}
+                    onChange={(e) => setSelectedStatus(e.target.value)}
+                  >
+                    {ORDER_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    id="btn-update-order-status"
+                    className="admin-btn admin-btn-primary"
+                    disabled={
+                      updatingStatus ||
+                      !selectedStatus ||
+                      selectedStatus === currentStatusUpper
+                    }
+                    onClick={handleRequestStatusUpdate}
+                  >
+                    {updatingStatus ? 'Actualizando...' : 'Actualizar estado'}
+                  </button>
+                </div>
+              ) : (
+                <p className="admin-order-detail-terminal-msg" id="detail-order-terminal-msg">
+                  Este pedido está finalizado y no admite cambios de estado.
+                </p>
+              )}
+            </div>
+
+            {statusFeedback && (
+              <p
+                id="detail-status-feedback"
+                role={statusFeedback.type === 'error' ? 'alert' : 'status'}
+                className={`admin-order-detail-status-feedback ${
+                  statusFeedback.type === 'error' ? 'is-error' : 'is-success'
+                }`}
+              >
+                {statusFeedback.text}
+              </p>
+            )}
+          </section>
+        )}
 
           {/* Información general (Figma 81:1866) */}
           <div className="order-info-card">
@@ -370,11 +565,81 @@ export function OrderDetailPage({
           </div>
         </div>
       </main>
+  );
 
+  const confirmModal = confirmTerminalStatus ? (
+    <div
+      className="admin-modal-backdrop"
+      id="detail-confirm-status-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="detail-confirm-status-modal-title"
+    >
+      <div className="admin-modal-card" id="detail-confirm-status-modal">
+        <span className="admin-modal-eyebrow">CONFIRMAR CAMBIO DE ESTADO</span>
+        <h2 className="admin-modal-title" id="detail-confirm-status-modal-title">
+          ¿Marcar pedido {formattedCode} como {getStatusInfo(confirmTerminalStatus).label}?
+        </h2>
+        <p className="admin-modal-desc">
+          Los pedidos marcados como <strong>Entregado</strong> o{' '}
+          <strong>Cancelado</strong> quedan finalizados y no podrán volver a cambiar de estado.
+        </p>
+
+        <div className="admin-modal-actions">
+          <button
+            type="button"
+            className="admin-btn admin-btn-secondary admin-modal-btn"
+            id="btn-detail-cancel-status"
+            disabled={updatingStatus}
+            onClick={() => setConfirmTerminalStatus(null)}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="admin-btn admin-btn-primary admin-modal-btn"
+            id="btn-detail-confirm-status"
+            disabled={updatingStatus}
+            onClick={() => executeStatusUpdate(confirmTerminalStatus)}
+          >
+            {updatingStatus ? 'Actualizando...' : 'Confirmar cambio'}
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  if (useAdminShell) {
+    return (
+      <div className="admin-page-container">
+        <AdminSidebar currentSection="pedidos" onNavigate={handleNav} />
+        <div className="admin-main-area">
+          <AdminTopBar
+            breadcrumb={`Panel de gestión / Pedidos e historial / ${formattedCode}`}
+            onNavigate={handleNav}
+          />
+          {detailMainContent}
+          <footer className="admin-footer">
+            <span className="admin-footer-craft">
+              Las Glorias de Azomalli · Gestión artesanal
+            </span>
+            <span className="admin-footer-currency">MXN</span>
+          </footer>
+        </div>
+        {confirmModal}
+      </div>
+    );
+  }
+
+  return (
+    <div className="azomalli-app order-detail-view">
+      <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+      {detailMainContent}
       <footer className="order-detail-footer">
         <span className="footer-title">De nuestras manos a tu mesa.</span>
         <span className="footer-credits">Las Glorias de Azomalli · MXN</span>
       </footer>
+      {confirmModal}
     </div>
   );
 }

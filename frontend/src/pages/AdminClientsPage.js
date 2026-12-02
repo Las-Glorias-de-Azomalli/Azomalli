@@ -731,7 +731,7 @@ export function AdminClientsPage({
                               key={order.pedido_id}
                               type="button"
                               className="admin-client-order-card"
-                              onClick={() => handleNav(`/pedidos/${order.pedido_id}`)}
+                              onClick={() => handleNav(`/admin/pedidos/${order.pedido_id}`)}
                             >
                               <div className="admin-client-order-top">
                                 <span className="admin-client-order-code">
@@ -761,7 +761,7 @@ export function AdminClientsPage({
                         type="button"
                         className="admin-btn admin-btn-secondary admin-client-history-btn"
                         id="btn-view-order-history"
-                        onClick={() => handleNav('/pedidos')}
+                        onClick={() => handleNav('/admin/pedidos')}
                       >
                         <span>Ver historial de pedidos</span>
                         <svg
@@ -809,7 +809,7 @@ export function AdminClientsPage({
                     type="button"
                     className="admin-btn admin-btn-secondary"
                     id="btn-go-to-orders-history"
-                    onClick={() => handleNav('/pedidos')}
+                    onClick={() => handleNav('/admin/pedidos')}
                   >
                     Ir a pedidos e historial
                   </button>

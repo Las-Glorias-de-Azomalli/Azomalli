@@ -139,4 +139,90 @@ describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
     expect(screen.getByText('Pedido no encontrado en backend')).toBeInTheDocument();
     expect(screen.queryByText('AG-1048')).not.toBeInTheDocument();
   });
+
+  test('Cliente no ve controles administrativos y visualiza estado LISTO_PARA_RECOGER', async () => {
+    jest.spyOn(OrderServiceModule, 'fetchOrderById').mockResolvedValue({
+      ...DEMO_ORDERS[0],
+      estado: 'LISTO_PARA_RECOGER'
+    });
+
+    render(<OrderDetailPage orderId={1048} />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Listo para recoger').length).toBeGreaterThanOrEqual(1);
+    });
+
+    expect(
+      screen.getByText('Tu pedido ya está listo para recoger en panadería.')
+    ).toBeInTheDocument();
+    expect(document.getElementById('admin-order-status-control')).not.toBeInTheDocument();
+  });
+
+  test('Administrador puede actualizar el estado desde el detalle y confirma estados terminales', async () => {
+    jest.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: { nombre: 'Administradora', rol: 'ADMINISTRADOR', email: 'admin@azomalli.com' },
+      token: 'fake-admin-jwt',
+      isAuthenticated: true
+    });
+    jest.spyOn(OrderServiceModule, 'fetchOrderById').mockResolvedValue({
+      ...DEMO_ORDERS[0],
+      estado: 'PENDIENTE'
+    });
+    jest.spyOn(OrderServiceModule, 'updateOrderStatus').mockImplementation(async (id, estado) => ({
+      ...DEMO_ORDERS[0],
+      pedido_id: Number(id),
+      estado
+    }));
+
+    const handleToast = jest.fn();
+    const handleNavigate = jest.fn();
+    render(
+      <OrderDetailPage
+        orderId={1048}
+        isAdminView={true}
+        onNavigate={handleNavigate}
+        onShowToast={handleToast}
+      />
+    );
+
+    await waitFor(() => {
+      expect(document.getElementById('admin-order-status-control')).toBeInTheDocument();
+    });
+
+    // Cambiar a LISTO_PARA_RECOGER (no terminal)
+    const select = screen.getByLabelText('Nuevo estado del pedido');
+    fireEvent.change(select, { target: { value: 'LISTO_PARA_RECOGER' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+
+    await waitFor(() => {
+      expect(OrderServiceModule.updateOrderStatus).toHaveBeenCalledWith(
+        1048,
+        'LISTO_PARA_RECOGER',
+        'fake-admin-jwt'
+      );
+      expect(screen.getAllByText('Listo para recoger').length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Cambiar a ENTREGADO (terminal -> requiere confirmación en modal)
+    fireEvent.change(select, { target: { value: 'ENTREGADO' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambio' }));
+
+    await waitFor(() => {
+      expect(OrderServiceModule.updateOrderStatus).toHaveBeenCalledWith(
+        1048,
+        'ENTREGADO',
+        'fake-admin-jwt'
+      );
+      expect(
+        screen.getByText('Este pedido está finalizado y no admite cambios de estado.')
+      ).toBeInTheDocument();
+    });
+
+    // Botón volver en modo admin lleva a /admin/pedidos
+    fireEvent.click(screen.getByRole('button', { name: /Volver a Pedidos e historial/i }));
+    expect(handleNavigate).toHaveBeenCalledWith('/admin/pedidos');
+  });
 });

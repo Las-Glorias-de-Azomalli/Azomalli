@@ -46,7 +46,8 @@ Azomalli/
 │   ├── AdminProductEditPage.test.js   # Pantalla: Editar y archivar producto (Figma 15:11272)
 │   ├── AdminClientsPage.test.js       # Pantalla: Cartera de clientes (Figma 15:11664, 228:383, 228:571, 228:947)
 │   ├── AdminClientCreatePage.test.js  # Pantalla: Agregar cliente (Figma 228:7)
-│   └── AdminClientEditPage.test.js    # Pantalla: Editar cliente (Figma 228:195)
+│   ├── AdminClientEditPage.test.js    # Pantalla: Editar cliente (Figma 228:195)
+│   └── AdminOrdersPage.test.js        # Pantalla: Gestión administrativa de pedidos y actualización de estado
 │
 └── tests_e2e/                  # 🔹 Pruebas End-to-End (Playwright en Chromium Headless + Docker)
     ├── Dockerfile              # Runner oficial Playwright Python de Microsoft
@@ -56,7 +57,8 @@ Azomalli/
     ├── test_login.py           # Flujos de inicio de sesión, Mi Perfil en navbar y logout
     ├── test_order_flow.py      # Flujo completo de personalización, carrito, agendar pedido, Mis pedidos y Detalle
     ├── test_admin_products.py  # Flujos de gestión administrativa: catálogo, agregar, editar y archivar producto
-    └── test_admin_clients.py   # Flujos de gestión administrativa: directorio de clientes, crear, editar, desactivar y activar cuenta
+    ├── test_admin_clients.py   # Flujos de gestión administrativa: directorio de clientes, crear, editar, desactivar y activar cuenta
+    └── test_admin_orders.py    # Flujo completo: actualización de estado por administrador y reflejo en el perfil del cliente
 ```
 
 ---

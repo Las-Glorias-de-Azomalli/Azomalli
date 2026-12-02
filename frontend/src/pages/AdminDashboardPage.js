@@ -519,7 +519,7 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
                     type="button"
                     className="admin-btn admin-btn-secondary"
                     id="btn-view-history"
-                    onClick={() => handleNav('/pedidos')}
+                    onClick={() => handleNav('/admin/pedidos')}
                   >
                     <span>Ver historial</span>
                     <ArrowUpRight />
@@ -563,7 +563,7 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
                                   type="button"
                                   className="admin-dashboard-row-link"
                                   aria-label={`Ver pedido ${code}`}
-                                  onClick={() => handleNav(`/pedidos/${o.pedido_id}`)}
+                                  onClick={() => handleNav(`/admin/pedidos/${o.pedido_id}`)}
                                 >
                                   <ArrowUpRight />
                                 </button>

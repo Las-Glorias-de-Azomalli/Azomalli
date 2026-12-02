@@ -301,3 +301,227 @@ def test_list_orders_filtering_and_security(client, db_session):
     res_admin_detail = client.get(f'/api/orders/{ped1.pedido_id}', headers=h_admin)
     assert res_admin_detail.status_code == 200
     assert res_admin_detail.get_json()["pedido"]["pedido_id"] == ped1.pedido_id
+
+
+def _create_account(db_session, email, telefono, rol, nombre="Test", primer_apellido="User"):
+    """Helper para crear Persona y Cuenta y retornar la cuenta y headers JWT."""
+    persona = Persona(nombre=nombre, primer_apellido=primer_apellido, fecha_registro=datetime.date.today())
+    db_session.add(persona)
+    db_session.flush()
+
+    cuenta = Cuenta(
+        email=email,
+        telefono=telefono,
+        rol=rol,
+        persona_id=persona.persona_id,
+    )
+    cuenta.set_password("Pass123!")
+    db_session.add(cuenta)
+    db_session.commit()
+
+    token, _ = authenticate_user(email, "Pass123!")
+    return cuenta, {"Authorization": f"Bearer {token}"}
+
+
+def test_update_order_status_requires_auth_and_admin(client, db_session):
+    """Verifica que PATCH /api/orders/<id>/status exija autenticación (401) y rol ADMINISTRADOR (403)."""
+    c_cli, h_cli = _create_account(
+        db_session, "cli_status_auth@azomalli.com", "9211000001", RolDeUsuario.CLIENTE, "Cliente", "Auth"
+    )
+    pedido = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=datetime.date.today(),
+        fecha_entrega=datetime.date.today() + datetime.timedelta(days=2),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=120.00,
+    )
+    db_session.add(pedido)
+    db_session.commit()
+
+    # Sin token -> 401
+    res_unauth = client.patch(f'/api/orders/{pedido.pedido_id}/status', json={"estado": "LISTO_PARA_RECOGER"})
+    assert res_unauth.status_code == 401
+
+    # Con token de CLIENTE -> 403
+    res_forbidden = client.patch(
+        f'/api/orders/{pedido.pedido_id}/status',
+        json={"estado": "LISTO_PARA_RECOGER"},
+        headers=h_cli,
+    )
+    assert res_forbidden.status_code == 403
+
+
+def test_update_order_status_valid_transitions_and_client_reflection(client, db_session):
+    """
+    Verifica que el administrador pueda actualizar el estado de un pedido y que el cambio
+    se refleje inmediatamente cuando el cliente consulta sus pedidos y el detalle.
+    """
+    c_cli, h_cli = _create_account(
+        db_session, "cli_status_flow@azomalli.com", "9212223344", RolDeUsuario.CLIENTE, "Sofía", "Méndez"
+    )
+    _, h_admin = _create_account(
+        db_session, "admin_status_flow@azomalli.com", "9219998877", RolDeUsuario.ADMINISTRADOR, "Admin", "Flujo"
+    )
+
+    ped_a = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=datetime.date.today(),
+        fecha_entrega=datetime.date.today() + datetime.timedelta(days=3),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=185.00,
+    )
+    ped_b = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=datetime.date.today(),
+        fecha_entrega=datetime.date.today() + datetime.timedelta(days=4),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=90.00,
+    )
+    db_session.add_all([ped_a, ped_b])
+    db_session.commit()
+
+    # 1. Admin cambia ped_a: PENDIENTE -> LISTO_PARA_RECOGER
+    res_ready = client.patch(
+        f'/api/orders/{ped_a.pedido_id}/status',
+        json={"estado": "LISTO_PARA_RECOGER"},
+        headers=h_admin,
+    )
+    assert res_ready.status_code == 200
+    body_ready = res_ready.get_json()
+    assert body_ready["success"] is True
+    assert body_ready["pedido"]["estado"] == "LISTO_PARA_RECOGER"
+    assert body_ready["pedido"]["cliente_telefono"] == "9212223344"
+
+    # Cliente consulta su lista y detalle y ve LISTO_PARA_RECOGER
+    res_cli_detail = client.get(f'/api/orders/{ped_a.pedido_id}', headers=h_cli)
+    assert res_cli_detail.status_code == 200
+    assert res_cli_detail.get_json()["pedido"]["estado"] == "LISTO_PARA_RECOGER"
+
+    res_cli_ready = client.get('/api/orders?estado=LISTO_PARA_RECOGER', headers=h_cli)
+    assert res_cli_ready.status_code == 200
+    ready_ids = {o["pedido_id"] for o in res_cli_ready.get_json()["orders"]}
+    assert ped_a.pedido_id in ready_ids
+    assert ped_b.pedido_id not in ready_ids
+
+    res_cli_in_progress = client.get('/api/orders?estado=EN_CURSO', headers=h_cli)
+    assert res_cli_in_progress.status_code == 200
+    in_progress_ids = {o["pedido_id"] for o in res_cli_in_progress.get_json()["orders"]}
+    assert ped_a.pedido_id in in_progress_ids
+    assert ped_b.pedido_id in in_progress_ids
+
+    # 2. Admin cambia ped_a: LISTO_PARA_RECOGER -> ENTREGADO
+    res_delivered = client.patch(
+        f'/api/orders/{ped_a.pedido_id}/status',
+        json={"estado": "ENTREGADO"},
+        headers=h_admin,
+    )
+    assert res_delivered.status_code == 200
+    assert res_delivered.get_json()["pedido"]["estado"] == "ENTREGADO"
+
+    # Cliente ve ENTREGADO y ya no aparece en EN_CURSO
+    res_cli_detail_2 = client.get(f'/api/orders/{ped_a.pedido_id}', headers=h_cli)
+    assert res_cli_detail_2.status_code == 200
+    assert res_cli_detail_2.get_json()["pedido"]["estado"] == "ENTREGADO"
+
+    res_cli_in_progress_2 = client.get('/api/orders?estado=EN_CURSO', headers=h_cli)
+    assert res_cli_in_progress_2.status_code == 200
+    in_progress_ids_2 = {o["pedido_id"] for o in res_cli_in_progress_2.get_json()["orders"]}
+    assert ped_a.pedido_id not in in_progress_ids_2
+    assert ped_b.pedido_id in in_progress_ids_2
+
+    # 3. Admin cancela ped_b: PENDIENTE -> CANCELADO
+    res_cancel = client.patch(
+        f'/api/orders/{ped_b.pedido_id}/status',
+        json={"estado": "CANCELADO"},
+        headers=h_admin,
+    )
+    assert res_cancel.status_code == 200
+    assert res_cancel.get_json()["pedido"]["estado"] == "CANCELADO"
+
+    res_cli_list = client.get('/api/orders', headers=h_cli)
+    assert res_cli_list.status_code == 200
+    estados_por_id = {o["pedido_id"]: o["estado"] for o in res_cli_list.get_json()["orders"]}
+    assert estados_por_id[ped_a.pedido_id] == "ENTREGADO"
+    assert estados_por_id[ped_b.pedido_id] == "CANCELADO"
+
+
+def test_update_order_status_terminal_and_validation_errors(client, db_session):
+    """Verifica validaciones (400), no encontrado (404), idempotencia (200) y bloqueo de estados terminales (409)."""
+    c_cli, _ = _create_account(
+        db_session, "cli_status_val@azomalli.com", "9214445566", RolDeUsuario.CLIENTE, "Carlos", "Val"
+    )
+    _, h_admin = _create_account(
+        db_session, "admin_status_val@azomalli.com", "9217778899", RolDeUsuario.ADMINISTRADOR, "Admin", "Val"
+    )
+
+    ped_delivered = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=datetime.date.today(),
+        fecha_entrega=datetime.date.today(),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.ENTREGADO,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=150.00,
+    )
+    ped_cancelled = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=datetime.date.today(),
+        fecha_entrega=datetime.date.today(),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.CANCELADO,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=75.00,
+    )
+    db_session.add_all([ped_delivered, ped_cancelled])
+    db_session.commit()
+
+    # 400: falta campo estado
+    res_missing = client.patch(f'/api/orders/{ped_delivered.pedido_id}/status', json={}, headers=h_admin)
+    assert res_missing.status_code == 400
+
+    # 400: estado inválido
+    res_invalid = client.patch(
+        f'/api/orders/{ped_delivered.pedido_id}/status',
+        json={"estado": "EN_CAMINO"},
+        headers=h_admin,
+    )
+    assert res_invalid.status_code == 400
+
+    # 404: pedido inexistente
+    res_not_found = client.patch(
+        '/api/orders/999999/status',
+        json={"estado": "LISTO_PARA_RECOGER"},
+        headers=h_admin,
+    )
+    assert res_not_found.status_code == 404
+
+    # 200: idempotente al enviar el mismo estado actual (incluso en terminal)
+    res_same = client.patch(
+        f'/api/orders/{ped_delivered.pedido_id}/status',
+        json={"estado": "ENTREGADO"},
+        headers=h_admin,
+    )
+    assert res_same.status_code == 200
+    assert res_same.get_json()["pedido"]["estado"] == "ENTREGADO"
+
+    # 409: intentar cambiar desde ENTREGADO
+    res_conflict_del = client.patch(
+        f'/api/orders/{ped_delivered.pedido_id}/status',
+        json={"estado": "PENDIENTE"},
+        headers=h_admin,
+    )
+    assert res_conflict_del.status_code == 409
+
+    # 409: intentar cambiar desde CANCELADO
+    res_conflict_can = client.patch(
+        f'/api/orders/{ped_cancelled.pedido_id}/status',
+        json={"estado": "LISTO_PARA_RECOGER"},
+        headers=h_admin,
+    )
+    assert res_conflict_can.status_code == 409
