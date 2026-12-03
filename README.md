@@ -24,6 +24,7 @@ Plataforma de comercio electrónico para la panadería artesanal **"Las Glorias 
 ### Contenedorización e Infraestructura
 * **Docker & Docker Compose**: Orquestación de servicios (`backend`, `frontend`) con variables de entorno para conexión a **Neon Database**. Para pruebas E2E automatizadas, se orquesta un contenedor efímero aislado de PostgreSQL.
 * **Cloudinary**: Distribución optimizada de imágenes del catálogo mediante URLs públicas HTTPS.
+* **Meta WhatsApp Cloud API**: Envío automático de notificaciones transaccionales (plantillas *Utility*) al WhatsApp del cliente cuando un administrador actualiza el estado de un pedido.
 
 ---
 
@@ -39,6 +40,8 @@ Azomalli/
 │   ├── app/
 │   │   ├── blueprints/        # Endpoints (api y health check)
 │   │   ├── models/            # Modelos SQLAlchemy (Producto, Pedido, Cuenta, etc.)
+│   │   ├── cloudinary_service.py # Validación y subida de imágenes a Cloudinary
+│   │   ├── whatsapp_service.py   # Notificaciones transaccionales vía Meta WhatsApp Cloud API
 │   │   ├── config.py          # Configuración y variables de entorno
 │   │   ├── database.py        # Instancia de SQLAlchemy (db)
 │   │   └── services.py        # Consultas a PostgreSQL y lógica de negocio
@@ -80,7 +83,7 @@ Para evitar tener que buscar y reemplazar rutas en múltiples componentes y hook
 
 2. **Servicios Modulares ([`frontend/src/services/`](frontend/src/services/))**:
    - [`productService.js`](frontend/src/services/productService.js): Centraliza `fetchProducts()` y `fetchProductById()`.
-   - [`orderService.js`](frontend/src/services/orderService.js): Centraliza `createOrder()`.
+   - [`orderService.js`](frontend/src/services/orderService.js): Centraliza `createOrder()`, `fetchUserOrders()`, `fetchOrderById()` y `updateOrderStatus()` (incluyendo el estado de notificación por WhatsApp).
 
 > **¿Cómo cambiar el servidor o la versión de la API?**
 > Solo necesitas cambiar la variable `REACT_APP_API_BASE_URL` en tu archivo `.env` o editar la constante en [`frontend/src/config/api.js`](frontend/src/config/api.js). Ningún hook o componente requerirá modificaciones manuales.
@@ -96,7 +99,7 @@ Crea tu archivo `.env` en la raíz copiando de `.env.example` y define tus caden
 ```bash
 cp .env.example .env
 ```
-Asegúrate de colocar tu `DATABASE_URL` (conexión directa) y/o `DATABASE_URL_POOLED` de Neon en el archivo `.env`, así como las credenciales de Cloudinary (`CLOUDINARY_URL` o bien `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`) para habilitar la subida de fotografías de productos desde el panel administrativo.
+Asegúrate de colocar tu `DATABASE_URL` (conexión directa) y/o `DATABASE_URL_POOLED` de Neon en el archivo `.env`, las credenciales de Cloudinary (`CLOUDINARY_URL` o bien `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`) para habilitar la subida de fotografías de productos, y opcionalmente las credenciales de **Meta WhatsApp Cloud API** (`WHATSAPP_*`) para enviar avisos automáticos al actualizar el estado de pedidos.
 
 ### 2. Iniciar todos los servicios
 Desde la raíz del proyecto ejecuta:
@@ -162,6 +165,15 @@ DATABASE_URL=postgresql+psycopg://tu_usuario:tu_contraseña@localhost:5432/Azoma
 SECRET_KEY=clave_secreta_local
 FLASK_APP=run.py
 FLASK_DEBUG=1
+
+# Opcional: Meta WhatsApp Cloud API (ver sección siguiente)
+WHATSAPP_ACCESS_TOKEN=
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_API_VERSION=v21.0
+WHATSAPP_TEMPLATE_ORDER_STATUS=pedido_estado_actualizado
+WHATSAPP_TEMPLATE_LANG=es_MX
+WHATSAPP_DEFAULT_COUNTRY_CODE=52
+WHATSAPP_TIMEOUT_SECONDS=5
 ```
 
 Ejecuta migraciones, poblamiento de prueba e inicia el servidor:
@@ -179,6 +191,45 @@ npm install
 npm start
 ```
 La aplicación abrirá automáticamente en [http://localhost:3000](http://localhost:3000).
+
+---
+
+## 💬 Notificaciones Automáticas por WhatsApp (Meta Cloud API)
+
+Cuando un administrador actualiza el estado de un pedido (`PATCH /api/orders/<pedido_id>/status`) y existe una transición efectiva (estado anterior ≠ estado nuevo), el backend invoca el servicio desacoplado [`backend/app/whatsapp_service.py`](backend/app/whatsapp_service.py) para enviar una plantilla transaccional (**Utility**) al teléfono registrado del cliente (`Cuenta.telefono`).
+
+### Características de la integración
+* **Conexión directa a Meta Graph API:** `POST https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages` (sin intermediarios ni renta mensual).
+* **Tolerante a fallos:** Utiliza timeout configurable (5 s por defecto) y nunca bloquea ni revierte el guardado del pedido en PostgreSQL si WhatsApp no está configurado o la API externa falla.
+* **Retroalimentación transparente:** El endpoint devuelve `whatsapp_notification: { "sent": bool, "reason": str | None }` junto con `pedido`, y el panel administrativo (`AdminOrdersPage` y `OrderDetailPage`) informa si el mensaje se envió o el motivo real por el que no se envió (sin simular envíos).
+* **Normalización de teléfonos:** Convierte automáticamente teléfonos locales de 10 dígitos al formato internacional E.164 sin `+` anteponiendo `WHATSAPP_DEFAULT_COUNTRY_CODE` (ej. `9211234567` → `529211234567`).
+
+### Plantilla *Utility* configurada
+Texto aprobado en Meta Business Manager:
+> `Hola {{1}}, tu pedido {{2}} de Las Glorias de Azomalli cambió de estado a: {{3}}. Fecha de entrega: {{4}}. ¡Te esperamos!`
+
+Mapeo de parámetros enviados en `template.components[0].parameters`:
+* `{{1}}`: Nombre del cliente (`cliente_nombre`).
+* `{{2}}`: Código del pedido (`AG-XXXX`).
+* `{{3}}`: Estado legible (`En preparación`, `Listo para recoger`, `Entregado` o `Cancelado`).
+* `{{4}}`: Fecha de entrega formateada en español (ej. `04 oct 2026`).
+
+### Variables de entorno (`WHATSAPP_*`)
+
+| Variable | Descripción | Valor por defecto |
+| :--- | :--- | :--- |
+| `WHATSAPP_ACCESS_TOKEN` | Token de acceso de Meta (temporal en pruebas o permanente de *System User* en producción) | *(vacío)* |
+| `WHATSAPP_PHONE_NUMBER_ID` | ID del número de teléfono configurado en Meta (prueba o producción) | *(vacío)* |
+| `WHATSAPP_API_VERSION` | Versión de Meta Graph API | `v21.0` |
+| `WHATSAPP_TEMPLATE_ORDER_STATUS` | Nombre exacto de la plantilla aprobada en Meta | `pedido_estado_actualizado` |
+| `WHATSAPP_TEMPLATE_LANG` | Código de idioma de la plantilla aprobada (ej. `es_MX` o `es`) | `es_MX` |
+| `WHATSAPP_DEFAULT_COUNTRY_CODE` | Código de país para teléfonos locales de 10 dígitos | `52` |
+| `WHATSAPP_TIMEOUT_SECONDS` | Tiempo máximo de espera (en segundos) para la petición HTTP a Meta | `5` |
+
+### Entorno de pruebas (Sandbox) vs. Producción
+El código es idéntico en ambos entornos; solo cambia la configuración en Meta y las variables en `.env`:
+* **Pruebas (Sandbox de Meta, $0):** Usa el token temporal y el `WHATSAPP_PHONE_NUMBER_ID` del número de prueba. Los teléfonos destinatarios deben agregarse y verificarse en la lista de destinatarios permitidos en Meta (de lo contrario la API responderá con código `131030`). Si Meta exige el prefijo legado para un número mexicano en sandbox, puedes ajustar `WHATSAPP_DEFAULT_COUNTRY_CODE=521` sin modificar código.
+* **Producción:** Reemplaza `WHATSAPP_ACCESS_TOKEN` por un token permanente de *System User* (con permiso `whatsapp_business_messaging`), actualiza `WHATSAPP_PHONE_NUMBER_ID` al número real del negocio, cambia la aplicación de Meta a modo **Live** y activa un método de pago en Meta Business Suite.
 
 ---
 

@@ -219,4 +219,51 @@ describe('Pantalla AdminOrdersPage (/admin/pedidos)', () => {
     expect(handleNavigate).toHaveBeenCalledWith('/');
     expect(screen.queryByText('Pedidos e historial')).not.toBeInTheDocument();
   });
+
+  test('Informa en banner y toast cuando la notificación de WhatsApp se envía correctamente', async () => {
+    jest.spyOn(OrderServiceModule, 'updateOrderStatus').mockResolvedValue({
+      pedido: { ...SAMPLE_ORDERS[0], estado: 'LISTO_PARA_RECOGER' },
+      whatsapp_notification: { sent: true, reason: null }
+    });
+
+    const handleToast = jest.fn();
+    render(<AdminOrdersPage initialOrders={SAMPLE_ORDERS} onShowToast={handleToast} />);
+
+    fireEvent.change(screen.getByLabelText('Cambiar estado del pedido AG-0201'), {
+      target: { value: 'LISTO_PARA_RECOGER' }
+    });
+
+    await waitFor(() => {
+      expect(document.getElementById('orders-success-banner')).toHaveTextContent(
+        'Se envió aviso por WhatsApp al cliente.'
+      );
+    });
+    expect(handleToast).toHaveBeenCalledWith(
+      'Estado del pedido AG-0201 actualizado a Listo para recoger · WhatsApp enviado'
+    );
+  });
+
+  test('Informa el motivo real cuando WhatsApp no está configurado o falla sin simular envío', async () => {
+    const reason = 'Notificaciones de WhatsApp no configuradas en el servidor.';
+    jest.spyOn(OrderServiceModule, 'updateOrderStatus').mockResolvedValue({
+      pedido: { ...SAMPLE_ORDERS[0], estado: 'LISTO_PARA_RECOGER' },
+      whatsapp_notification: { sent: false, reason }
+    });
+
+    const handleToast = jest.fn();
+    render(<AdminOrdersPage initialOrders={SAMPLE_ORDERS} onShowToast={handleToast} />);
+
+    fireEvent.change(screen.getByLabelText('Cambiar estado del pedido AG-0201'), {
+      target: { value: 'LISTO_PARA_RECOGER' }
+    });
+
+    await waitFor(() => {
+      expect(document.getElementById('orders-success-banner')).toHaveTextContent(
+        `No se envió aviso por WhatsApp: ${reason}`
+      );
+    });
+    expect(handleToast).toHaveBeenCalledWith(
+      `Estado del pedido AG-0201 actualizado a Listo para recoger · WhatsApp no enviado (${reason})`
+    );
+  });
 });

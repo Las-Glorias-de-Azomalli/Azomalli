@@ -1,4 +1,6 @@
 import datetime
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 import pytest
 from app.models.persona import Persona
 from app.models.cuenta import Cuenta
@@ -525,3 +527,116 @@ def test_update_order_status_terminal_and_validation_errors(client, db_session):
         headers=h_admin,
     )
     assert res_conflict_can.status_code == 409
+
+
+def test_update_order_status_whatsapp_integration_and_fault_tolerance(client, app, db_session):
+    """
+    Verifica la integración de WhatsApp en PATCH /api/orders/<id>/status:
+    1. Si WhatsApp no está configurado, guarda el estado y retorna whatsapp_notification con motivo.
+    2. Dispara el envío de WhatsApp únicamente cuando existe transición real de estado (no en idempotente).
+    3. Si falla la API externa de WhatsApp (HTTP 500 o timeout), el cambio en BD se conserva y responde 200.
+    """
+    c_cli, h_cli = _create_account(
+        db_session, "cli_wa@azomalli.com", "9215554433", RolDeUsuario.CLIENTE, "Lucía", "Torres"
+    )
+    _, h_admin = _create_account(
+        db_session, "admin_wa@azomalli.com", "9218887766", RolDeUsuario.ADMINISTRADOR, "Admin", "WA"
+    )
+
+    ped_1 = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=datetime.date.today(),
+        fecha_entrega=datetime.date(2026, 12, 10),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=210.00,
+    )
+    ped_2 = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=datetime.date.today(),
+        fecha_entrega=datetime.date(2026, 12, 11),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=145.00,
+    )
+    db_session.add_all([ped_1, ped_2])
+    db_session.commit()
+
+    # 1. Sin configuración de WhatsApp -> guarda el estado y reporta whatsapp_notification.sent = False
+    res_unconf = client.patch(
+        f'/api/orders/{ped_1.pedido_id}/status',
+        json={"estado": "LISTO_PARA_RECOGER"},
+        headers=h_admin,
+    )
+    assert res_unconf.status_code == 200
+    body_unconf = res_unconf.get_json()
+    assert body_unconf["pedido"]["estado"] == "LISTO_PARA_RECOGER"
+    assert body_unconf["whatsapp_notification"]["sent"] is False
+    assert body_unconf["whatsapp_notification"]["reason"]
+
+    # 2. Petición idempotente (mismo estado) -> NO invoca send_order_status_whatsapp
+    with patch('app.blueprints.orders.routes.send_order_status_whatsapp') as mock_send:
+        res_same = client.patch(
+            f'/api/orders/{ped_1.pedido_id}/status',
+            json={"estado": "LISTO_PARA_RECOGER"},
+            headers=h_admin,
+        )
+    assert res_same.status_code == 200
+    mock_send.assert_not_called()
+    assert res_same.get_json()["whatsapp_notification"]["sent"] is False
+
+    # 3. Transición real con envío exitoso -> invoca send_order_status_whatsapp y reporta sent = True
+    with patch(
+        'app.blueprints.orders.routes.send_order_status_whatsapp',
+        return_value={"sent": True, "reason": None},
+    ) as mock_send_ok:
+        res_ok = client.patch(
+            f'/api/orders/{ped_1.pedido_id}/status',
+            json={"estado": "ENTREGADO"},
+            headers=h_admin,
+        )
+    assert res_ok.status_code == 200
+    mock_send_ok.assert_called_once()
+    called_pedido = mock_send_ok.call_args[0][0]
+    assert called_pedido["cliente_telefono"] == "9215554433"
+    assert called_pedido["estado"] == "ENTREGADO"
+    assert res_ok.get_json()["whatsapp_notification"] == {"sent": True, "reason": None}
+
+    # 4. Transición bloqueada (409 desde ENTREGADO) -> NO invoca WhatsApp
+    with patch('app.blueprints.orders.routes.send_order_status_whatsapp') as mock_send_blocked:
+        res_blocked = client.patch(
+            f'/api/orders/{ped_1.pedido_id}/status',
+            json={"estado": "PENDIENTE"},
+            headers=h_admin,
+        )
+    assert res_blocked.status_code == 409
+    mock_send_blocked.assert_not_called()
+
+    # 5. Falla HTTP real del servicio WhatsApp -> pedido SÍ se guarda y el cliente ve el nuevo estado
+    prev_token = app.config.get("WHATSAPP_ACCESS_TOKEN")
+    prev_phone = app.config.get("WHATSAPP_PHONE_NUMBER_ID")
+    try:
+        app.config["WHATSAPP_ACCESS_TOKEN"] = "EAAG_test_token"
+        app.config["WHATSAPP_PHONE_NUMBER_ID"] = "9876543210"
+        fake_requests = SimpleNamespace(post=MagicMock(side_effect=TimeoutError("timeout")))
+        with patch('app.whatsapp_service.requests', fake_requests):
+            res_fail_wa = client.patch(
+                f'/api/orders/{ped_2.pedido_id}/status',
+                json={"estado": "LISTO_PARA_RECOGER"},
+                headers=h_admin,
+            )
+        assert res_fail_wa.status_code == 200
+        body_fail_wa = res_fail_wa.get_json()
+        assert body_fail_wa["pedido"]["estado"] == "LISTO_PARA_RECOGER"
+        assert body_fail_wa["whatsapp_notification"]["sent"] is False
+        assert "tiempo de espera" in body_fail_wa["whatsapp_notification"]["reason"].lower()
+
+        # Verificar persistencia en la vista del cliente
+        res_cli = client.get(f'/api/orders/{ped_2.pedido_id}', headers=h_cli)
+        assert res_cli.status_code == 200
+        assert res_cli.get_json()["pedido"]["estado"] == "LISTO_PARA_RECOGER"
+    finally:
+        app.config["WHATSAPP_ACCESS_TOKEN"] = prev_token
+        app.config["WHATSAPP_PHONE_NUMBER_ID"] = prev_phone

@@ -47,5 +47,17 @@ class Config:
     CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
     CLOUDINARY_FOLDER = os.getenv("CLOUDINARY_FOLDER", "azomalli/productos")
 
+    # Configuración de WhatsApp Cloud API (Meta)
+    WHATSAPP_ACCESS_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
+    WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
+    WHATSAPP_API_VERSION = os.getenv("WHATSAPP_API_VERSION", "v21.0")
+    WHATSAPP_TEMPLATE_ORDER_STATUS = os.getenv(
+        "WHATSAPP_TEMPLATE_ORDER_STATUS",
+        "pedido_estado_actualizado",
+    )
+    WHATSAPP_TEMPLATE_LANG = os.getenv("WHATSAPP_TEMPLATE_LANG", "es_MX")
+    WHATSAPP_DEFAULT_COUNTRY_CODE = os.getenv("WHATSAPP_DEFAULT_COUNTRY_CODE", "52")
+    WHATSAPP_TIMEOUT_SECONDS = os.getenv("WHATSAPP_TIMEOUT_SECONDS", "5")
+
     # Límite de tamaño de carga HTTP (6 MB para dar margen a overhead multipart sobre 5 MB)
     MAX_CONTENT_LENGTH = 6 * 1024 * 1024

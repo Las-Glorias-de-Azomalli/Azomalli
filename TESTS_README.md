@@ -27,7 +27,8 @@ Azomalli/
 │   ├── test_models.py          # Unitarias: Enums, Hashing Bcrypt, Cuenta, Producto, Pedido y DetallePedido
 │   ├── test_api_products.py    # Integración: Endpoints /api/products, filtros y CRUD (crear, editar, archivar, reactivar)
 │   ├── test_api_auth.py        # Integración: Flujo de registro, login y tokens JWT
-│   ├── test_api_orders.py      # Integración: Endpoints /api/orders, flujo efectivo y JSONB
+│   ├── test_api_orders.py      # Integración: Endpoints /api/orders, flujo efectivo, JSONB y notificaciones WhatsApp
+│   ├── test_whatsapp_service.py # Unitarias: Servicio WhatsApp Cloud API (normalización E.164, payload plantilla y tolerancia a fallos)
 │   └── test_api_clients.py     # Integración: Endpoints /api/clients, CRUD, búsqueda/filtros y ciclo desactivar/activar cuenta
 │
 ├── frontend/src/__tests__/     # 🔹 Pruebas de Frontend (React / Jest + RTL)

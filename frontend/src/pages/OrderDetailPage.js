@@ -3,7 +3,11 @@ import { Navbar } from '../components/Navbar';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
-import { fetchOrderById, updateOrderStatus } from '../services/orderService';
+import {
+  fetchOrderById,
+  updateOrderStatus,
+  formatWhatsAppNotificationSummary
+} from '../services/orderService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
 import { ORDER_STATUS_OPTIONS, TERMINAL_ORDER_STATUSES } from './AdminOrdersPage';
 
@@ -121,16 +125,20 @@ export function OrderDetailPage({
     try {
       setUpdatingStatus(true);
       setStatusFeedback(null);
-      const updated = await updateOrderStatus(order.pedido_id, targetStatus, token);
+      const result = await updateOrderStatus(order.pedido_id, targetStatus, token);
+      const updated = result && result.pedido ? result.pedido : result;
+      const whatsappNotification = result?.whatsapp_notification || null;
       const merged = updated ? { ...order, ...updated } : { ...order, estado: targetStatus };
+      const { bannerSuffix, toastSuffix } = formatWhatsAppNotificationSummary(whatsappNotification);
+
       setOrder(merged);
       setSelectedStatus(String(merged.estado || targetStatus).toUpperCase());
       setStatusFeedback({
         type: 'success',
-        text: `Estado actualizado a "${label}". El cambio ya se refleja en el perfil del cliente.`
+        text: `Estado actualizado a "${label}". El cambio ya se refleja en el perfil del cliente.${bannerSuffix}`
       });
       if (onShowToast) {
-        onShowToast(`Estado del pedido ${code} actualizado a ${label}`);
+        onShowToast(`Estado del pedido ${code} actualizado a ${label}${toastSuffix}`);
       }
     } catch (err) {
       const msg = err.message || 'No se pudo actualizar el estado del pedido.';

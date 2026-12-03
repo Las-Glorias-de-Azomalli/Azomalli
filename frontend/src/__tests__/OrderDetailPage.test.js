@@ -225,4 +225,58 @@ describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Volver a Pedidos e historial/i }));
     expect(handleNavigate).toHaveBeenCalledWith('/admin/pedidos');
   });
+
+  test('Muestra estado real de notificación por WhatsApp al actualizar desde el detalle', async () => {
+    jest.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: { nombre: 'Administradora', rol: 'ADMINISTRADOR', email: 'admin@azomalli.com' },
+      token: 'fake-admin-jwt',
+      isAuthenticated: true
+    });
+    jest.spyOn(OrderServiceModule, 'fetchOrderById').mockResolvedValue({
+      ...DEMO_ORDERS[0],
+      estado: 'PENDIENTE'
+    });
+    jest.spyOn(OrderServiceModule, 'updateOrderStatus').mockResolvedValueOnce({
+      pedido: { ...DEMO_ORDERS[0], estado: 'LISTO_PARA_RECOGER' },
+      whatsapp_notification: { sent: true, reason: null }
+    }).mockResolvedValueOnce({
+      pedido: { ...DEMO_ORDERS[0], estado: 'ENTREGADO' },
+      whatsapp_notification: {
+        sent: false,
+        reason: 'El teléfono del cliente no está en la lista de destinatarios permitidos en el entorno de prueba de Meta (código 131030).'
+      }
+    });
+
+    const handleToast = jest.fn();
+    render(<OrderDetailPage orderId={1048} isAdminView={true} onShowToast={handleToast} />);
+
+    await waitFor(() => {
+      expect(document.getElementById('admin-order-status-control')).toBeInTheDocument();
+    });
+
+    const select = screen.getByLabelText('Nuevo estado del pedido');
+    fireEvent.change(select, { target: { value: 'LISTO_PARA_RECOGER' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+
+    await waitFor(() => {
+      expect(document.getElementById('detail-status-feedback')).toHaveTextContent(
+        'Se envió aviso por WhatsApp al cliente.'
+      );
+    });
+    expect(handleToast).toHaveBeenCalledWith(
+      'Estado del pedido AG-1048 actualizado a Listo para recoger · WhatsApp enviado'
+    );
+
+    // Segundo cambio (terminal) con rechazo sandbox 131030
+    fireEvent.change(select, { target: { value: 'ENTREGADO' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambio' }));
+
+    await waitFor(() => {
+      expect(document.getElementById('detail-status-feedback')).toHaveTextContent(
+        'No se envió aviso por WhatsApp:'
+      );
+      expect(document.getElementById('detail-status-feedback')).toHaveTextContent('131030');
+    });
+  });
 });

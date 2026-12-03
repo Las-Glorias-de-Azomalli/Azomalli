@@ -11,7 +11,9 @@ from app.services import (
     TransicionEstadoInvalida,
 )
 from app.models.cuenta import Cuenta
+from app.models.pedido import Pedido
 from app.models.enums import RolDeUsuario
+from app.whatsapp_service import send_order_status_whatsapp
 
 orders_bp = Blueprint('orders', __name__)
 
@@ -241,6 +243,17 @@ def change_order_status(pedido_id):
     if not nuevo_estado:
         return jsonify({"success": False, "error": "El campo 'estado' es obligatorio."}), 400
 
+    pedido_previo = db.session.get(Pedido, int(pedido_id))
+    estado_anterior = (
+        (
+            pedido_previo.estado.value
+            if hasattr(pedido_previo.estado, "value")
+            else str(pedido_previo.estado)
+        )
+        if pedido_previo
+        else None
+    )
+
     try:
         pedido = update_order_status(pedido_id, nuevo_estado)
     except TransicionEstadoInvalida as e:
@@ -251,7 +264,26 @@ def change_order_status(pedido_id):
     if pedido is None:
         return jsonify({"success": False, "error": "Pedido no encontrado"}), 404
 
-    return jsonify({"success": True, "pedido": pedido}), 200
+    estado_cambio = estado_anterior is not None and estado_anterior != pedido["estado"]
+    if estado_cambio:
+        try:
+            whatsapp_notification = send_order_status_whatsapp(pedido)
+        except Exception:
+            whatsapp_notification = {
+                "sent": False,
+                "reason": "Error inesperado al enviar la notificación de WhatsApp.",
+            }
+    else:
+        whatsapp_notification = {
+            "sent": False,
+            "reason": "El pedido ya se encontraba en ese estado.",
+        }
+
+    return jsonify({
+        "success": True,
+        "pedido": pedido,
+        "whatsapp_notification": whatsapp_notification,
+    }), 200
 
 
 @orders_bp.route('/user/<int:user_id>', methods=['GET'])

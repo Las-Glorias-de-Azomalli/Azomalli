@@ -2,7 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
-import { fetchUserOrders, updateOrderStatus } from '../services/orderService';
+import {
+  fetchUserOrders,
+  updateOrderStatus,
+  formatWhatsAppNotificationSummary
+} from '../services/orderService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
 
 export const ORDER_STATUS_OPTIONS = [
@@ -152,8 +156,11 @@ export function AdminOrdersPage({
     try {
       setUpdatingOrderId(order.pedido_id);
       setError('');
-      const updated = await updateOrderStatus(order.pedido_id, nextStatus, token);
+      const result = await updateOrderStatus(order.pedido_id, nextStatus, token);
+      const updated = result && result.pedido ? result.pedido : result;
+      const whatsappNotification = result?.whatsapp_notification || null;
       const merged = updated ? { ...order, ...updated } : { ...order, estado: nextStatus };
+      const { bannerSuffix, toastSuffix } = formatWhatsAppNotificationSummary(whatsappNotification);
 
       setOrders((prev) =>
         prev.map((item) => (item.pedido_id === order.pedido_id ? merged : item))
@@ -161,11 +168,11 @@ export function AdminOrdersPage({
 
       setBanner({
         title: `Estado del pedido ${code} actualizado`,
-        detail: `El pedido ahora se encuentra en "${nextLabel}" y el cambio ya es visible para el cliente.`
+        detail: `El pedido ahora se encuentra en "${nextLabel}" y el cambio ya es visible para el cliente.${bannerSuffix}`
       });
 
       if (onShowToast) {
-        onShowToast(`Estado del pedido ${code} actualizado a ${nextLabel}`);
+        onShowToast(`Estado del pedido ${code} actualizado a ${nextLabel}${toastSuffix}`);
       }
     } catch (err) {
       const message = err.message || 'Error al actualizar el estado del pedido.';

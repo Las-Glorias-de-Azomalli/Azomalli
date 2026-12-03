@@ -26,6 +26,9 @@ def app():
         "SECRET_KEY": "test-super-secret-key-32bytes-secure!",
         "JWT_SECRET_KEY": "test-jwt-secret-key-super-secure-32bytes-min!",
         "SQLALCHEMY_DATABASE_URI": db_uri,
+        # Aislar pruebas de credenciales reales de WhatsApp en .env
+        "WHATSAPP_ACCESS_TOKEN": "",
+        "WHATSAPP_PHONE_NUMBER_ID": "",
     }
 
     if db_uri.startswith("sqlite"):
