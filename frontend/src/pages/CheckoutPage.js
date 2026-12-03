@@ -252,13 +252,37 @@ export function CheckoutPage({
             </div>
           </div>
 
-          {/* Presentación del checkout */}
-          <div className="checkout-presentation">
-            <span className="checkout-eyebrow">FINALIZAR PEDIDO</span>
-            <h1 className="checkout-title">Un día para disfrutarlo.</h1>
-            <p className="checkout-subtitle">
-              Elige el día en que deseas tener tu pedido listo y revisa los últimos detalles.
-            </p>
+          {/* Presentación Bento del checkout + Fecha elegida */}
+          <div className="checkout-bento-top">
+            <div className="checkout-presentation">
+              <span className="checkout-eyebrow">FINALIZAR PEDIDO</span>
+              <h1 className="checkout-title">Un día para disfrutarlo.</h1>
+              <p className="checkout-subtitle">
+                Elige el día en que deseas tener tu pedido listo y revisa los últimos detalles.
+              </p>
+            </div>
+
+            {/* Tarjeta Bento de Fecha Elegida */}
+            <div className="selected-date-card" id="selected-date-card">
+              <div className="date-icon-box">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                  <polyline points="9 16 11 18 15 14"></polyline>
+                </svg>
+              </div>
+
+              <div className="selected-date-info">
+                <span className="selected-date-eyebrow">FECHA DE ENTREGA ELEGIDA</span>
+                <h3 className="selected-date-display" id="selected-date-display">
+                  {formatDateSpanish(selectedDate)}
+                </h3>
+              </div>
+
+              <span className="pickup-badge">Recogida</span>
+            </div>
           </div>
 
           {/* Distribución en dos columnas */}
@@ -364,28 +388,6 @@ export function CheckoutPage({
                     <span className="legend-text">Seleccionado</span>
                   </div>
                 </div>
-              </div>
-
-              {/* Tarjeta de Fecha Elegida */}
-              <div className="selected-date-card" id="selected-date-card">
-                <div className="date-icon-box">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                    <polyline points="9 16 11 18 15 14"></polyline>
-                  </svg>
-                </div>
-
-                <div className="selected-date-info">
-                  <span className="selected-date-eyebrow">FECHA DE ENTREGA ELEGIDA</span>
-                  <h3 className="selected-date-display" id="selected-date-display">
-                    {formatDateSpanish(selectedDate)}
-                  </h3>
-                </div>
-
-                <span className="pickup-badge">Recogida</span>
               </div>
 
               {/* Lugar y Pago */}

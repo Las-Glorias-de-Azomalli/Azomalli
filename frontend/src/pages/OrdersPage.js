@@ -449,28 +449,48 @@ export function OrdersPage({
 
       <main className="orders-main-wrapper">
         <div className="orders-container">
-          {/* Encabezado de página (Figma 81:34) */}
-          <div className="orders-page-header">
-            <div className="orders-title-group">
-              <span className="orders-eyebrow">DE NUESTRAS MANOS A TU MESA</span>
-              <h1 className="orders-headline">Mis pedidos</h1>
-              <p className="orders-lead">
-                Consulta tu historial y descubre cómo va tu próximo antojo.
-              </p>
+          {/* Encabezado Bento + KPIs de pedidos */}
+          <div className="orders-bento-top">
+            <div className="orders-page-header">
+              <div className="orders-title-group">
+                <span className="orders-eyebrow">DE NUESTRAS MANOS A TU MESA</span>
+                <h1 className="orders-headline">Mis pedidos</h1>
+                <p className="orders-lead">
+                  Consulta tu historial y descubre cómo va tu próximo antojo.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="btn-explore-catalog"
+                id="btn-explore-catalog"
+                onClick={() => onNavigate && onNavigate('/catalogo')}
+              >
+                <span>Explorar catálogo</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="7" y1="17" x2="17" y2="7"></line>
+                  <polyline points="7 7 17 7 17 17"></polyline>
+                </svg>
+              </button>
             </div>
 
-            <button
-              type="button"
-              className="btn-explore-catalog"
-              id="btn-explore-catalog"
-              onClick={() => onNavigate && onNavigate('/catalogo')}
-            >
-              <span>Explorar catálogo</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="7" y1="17" x2="17" y2="7"></line>
-                <polyline points="7 7 17 7 17 17"></polyline>
-              </svg>
-            </button>
+            <div className="orders-bento-kpis" aria-label="Resumen de pedidos">
+              <div className="orders-kpi-tile">
+                <span className="orders-kpi-label">Historial</span>
+                <strong className="orders-kpi-value">{totalOrdersCount}</strong>
+                <span className="orders-kpi-hint">
+                  {totalOrdersCount === 1 ? 'pedido registrado' : 'pedidos registrados'}
+                </span>
+              </div>
+
+              <div className="orders-kpi-tile orders-kpi-tile--soft">
+                <span className="orders-kpi-label">Activos</span>
+                <strong className="orders-kpi-value">{inProgressCount}</strong>
+                <span className="orders-kpi-hint">
+                  {inProgressCount === 1 ? 'encargo pendiente' : 'encargos pendientes'}
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Historial y seguimiento (Figma 81:43) */}

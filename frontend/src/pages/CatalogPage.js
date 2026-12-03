@@ -155,24 +155,58 @@ export function CatalogPage({
 
       <main className="catalog-page-main" id="catalog-page-main">
         <div className="catalog-page-container">
-          {/* Encabezado del Catálogo */}
-          <section className="catalog-page-header">
-            <div className="catalog-page-header-copy">
-              <span className="eyebrow-accent">CATÁLOGO ARTESANAL</span>
-              <h1 className="catalog-page-title">Nuestro catálogo de panes</h1>
-              <p className="catalog-page-subtitle">
-                Explora toda nuestra variedad recién horneada, filtra por categoría o temporada y
-                agrega tus favoritos al carrito.
-              </p>
-            </div>
-
-            {!loading && !error && (
-              <div className="catalog-page-count-pill" id="catalog-results-summary">
-                Mostrando {displayedProducts.length} de {products.length}{' '}
-                {products.length === 1 ? 'producto' : 'productos'}
+          {/* Encabezado Bento del Catálogo */}
+          <div className="catalog-bento-top">
+            <section className="catalog-page-header">
+              <div className="catalog-page-header-copy">
+                <span className="eyebrow-accent">CATÁLOGO ARTESANAL</span>
+                <h1 className="catalog-page-title">Nuestro catálogo de panes</h1>
+                <p className="catalog-page-subtitle">
+                  Explora toda nuestra variedad recién horneada, filtra por categoría o temporada y
+                  agrega tus favoritos al carrito.
+                </p>
               </div>
-            )}
-          </section>
+            </section>
+
+            <aside className="catalog-bento-stats-tile" aria-label="Resumen del catálogo">
+              <div className="catalog-bento-stats-top">
+                <span className="catalog-bento-stats-label">Resumen</span>
+                {!loading && !error && (
+                  <div className="catalog-page-count-pill" id="catalog-results-summary">
+                    Mostrando {displayedProducts.length} de {products.length}{' '}
+                    {products.length === 1 ? 'producto' : 'productos'}
+                  </div>
+                )}
+              </div>
+
+              <div className="catalog-bento-mini-grid">
+                <button
+                  type="button"
+                  className={`catalog-bento-mini-cell ${activeFilter === 'DULCE' ? 'is-selected' : ''}`}
+                  onClick={() => setActiveFilter(activeFilter === 'DULCE' ? 'TODOS' : 'DULCE')}
+                >
+                  <span className="catalog-mini-value">{counts.DULCE}</span>
+                  <span className="catalog-mini-label">Dulces</span>
+                </button>
+                <button
+                  type="button"
+                  className={`catalog-bento-mini-cell ${activeFilter === 'SALADO' ? 'is-selected' : ''}`}
+                  onClick={() => setActiveFilter(activeFilter === 'SALADO' ? 'TODOS' : 'SALADO')}
+                >
+                  <span className="catalog-mini-value">{counts.SALADO}</span>
+                  <span className="catalog-mini-label">Salados</span>
+                </button>
+                <button
+                  type="button"
+                  className={`catalog-bento-mini-cell ${activeFilter === 'TEMPORADA' ? 'is-selected' : ''}`}
+                  onClick={() => setActiveFilter(activeFilter === 'TEMPORADA' ? 'TODOS' : 'TEMPORADA')}
+                >
+                  <span className="catalog-mini-value">{counts.TEMPORADA}</span>
+                  <span className="catalog-mini-label">Temporada</span>
+                </button>
+              </div>
+            </aside>
+          </div>
 
           {/* Barra de herramientas: filtros + buscador + orden */}
           <section className="catalog-page-toolbar" aria-label="Filtros del catálogo">

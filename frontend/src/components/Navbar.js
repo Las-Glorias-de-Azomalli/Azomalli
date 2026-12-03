@@ -105,7 +105,12 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
 
           <a
             href="#pedidos"
-            className="nav-link"
+            className={`nav-link ${
+              typeof window !== 'undefined' &&
+              (window.location.pathname.startsWith('/pedidos') || window.location.pathname.startsWith('/orders'))
+                ? 'is-active'
+                : ''
+            }`}
             id="nav-pedidos-link"
             onClick={(e) => {
               e.preventDefault();
@@ -118,7 +123,11 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
           {user?.rol === 'ADMINISTRADOR' && (
             <a
               href="/admin/productos"
-              className="nav-link"
+              className={`nav-link ${
+                typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+                  ? 'is-active'
+                  : ''
+              }`}
               id="nav-admin-link"
               onClick={(e) => {
                 e.preventDefault();

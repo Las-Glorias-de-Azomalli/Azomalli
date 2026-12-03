@@ -1,0 +1,1958 @@
+/* ==========================================================================
+   SISTEMA BENTO GRID MINIMALISTA — LAS GLORIAS DE AZOMALLI
+   Estilo unificado para todo el frontend (Catálogo, Login, Carrito, Checkout,
+   Pedidos, Detalle de Pedido y Panel de Administración).
+   Estética: superficies limpias, bordes finos, rejilla modular 12 columnas,
+   jerarquía tipográfica serena y acento terracota contenido.
+   ========================================================================== */
+
+:root {
+  --bento-canvas: #fbf7ef;
+  --bento-surface: #ffffff;
+  --bento-surface-soft: #f6f0e6;
+  --bento-surface-tint: #faf3ea;
+  --bento-border: rgba(60, 40, 33, 0.085);
+  --bento-border-strong: rgba(60, 40, 33, 0.15);
+  --bento-border-accent: rgba(156, 41, 29, 0.22);
+  --bento-radius-lg: 20px;
+  --bento-radius-md: 14px;
+  --bento-radius-sm: 10px;
+  --bento-gap: 16px;
+  --bento-shadow-hover: 0 6px 20px rgba(60, 40, 33, 0.05);
+  --bento-shadow-float: 0 12px 32px rgba(60, 40, 33, 0.09);
+}
+
+/* ==========================================================================
+   1. CHROME COMPARTIDO MINIMALISTA (NAVBAR, FOOTER, DRAWER, MODAL, PRODUCTCARD)
+   ========================================================================== */
+
+.navbar-wrapper {
+  background-color: rgba(251, 247, 239, 0.9);
+  border-bottom: 1px solid var(--bento-border);
+  backdrop-filter: blur(12px);
+}
+
+.navbar-container {
+  height: 82px;
+  padding: 0 40px;
+  max-width: 1400px;
+}
+
+.brand-logo {
+  width: 58px;
+  height: 44px;
+}
+
+.brand-name {
+  font-size: 21px;
+  color: var(--color-text-dark);
+  letter-spacing: -0.015em;
+}
+
+.nav-links {
+  gap: 8px;
+}
+
+.nav-link {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+
+.nav-link::after {
+  display: none;
+}
+
+.nav-link:hover {
+  color: var(--color-text-dark);
+  background-color: var(--bento-surface-soft);
+}
+
+.nav-link.is-active {
+  color: var(--color-primary);
+  background-color: var(--bento-surface-tint);
+  font-weight: 600;
+}
+
+.nav-profile-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--bento-border);
+  background: var(--bento-surface);
+}
+
+.nav-profile-btn:hover,
+.nav-profile-btn.is-active {
+  background: var(--bento-surface);
+  border-color: var(--bento-border-strong);
+  box-shadow: var(--bento-shadow-hover);
+}
+
+.nav-profile-dropdown {
+  border-radius: 18px;
+  border: 1px solid var(--bento-border);
+  box-shadow: var(--bento-shadow-float);
+  background: var(--bento-surface);
+}
+
+.cart-btn {
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  transition: var(--transition);
+}
+
+.cart-btn:hover {
+  border-color: var(--bento-border-accent);
+  background: var(--bento-surface);
+  box-shadow: var(--bento-shadow-hover);
+}
+
+/* Footer minimalista */
+.footer-wrapper {
+  background-color: var(--bento-surface-soft);
+  border-top: 1px solid var(--bento-border);
+  color: var(--color-text-dark);
+}
+
+.footer-container {
+  max-width: 1360px;
+  padding: 36px 40px 28px;
+}
+
+.footer-bottom {
+  border-top: 1px solid var(--bento-border);
+  padding-top: 20px;
+}
+
+.footer-title,
+.footer-copy,
+.footer-subtitle,
+.footer-link {
+  color: var(--color-text-dark);
+}
+
+.footer-subtitle,
+.footer-copy {
+  color: var(--color-text-muted);
+}
+
+/* Cart Drawer minimalista */
+.drawer-panel {
+  border-radius: 24px 0 0 24px;
+  background-color: var(--bento-surface);
+  border-left: 1px solid var(--bento-border);
+  box-shadow: var(--bento-shadow-float);
+}
+
+.drawer-header {
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.drawer-footer {
+  background-color: var(--bento-canvas);
+  border-top: 1px solid var(--bento-border);
+}
+
+.drawer-body .cart-item {
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  background-color: var(--bento-canvas);
+  padding: 12px;
+}
+
+.drawer-checkout-btn {
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+/* Modal de personalización minimalista */
+.custom-modal-panel {
+  border-radius: 24px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-surface);
+  box-shadow: var(--bento-shadow-float);
+}
+
+.custom-modal-header {
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.custom-product-summary {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.custom-image-wrapper {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.custom-modal-divider {
+  background-color: var(--bento-border);
+}
+
+.custom-pill-btn {
+  border-radius: 999px;
+  border: 1px solid var(--bento-border);
+  background: var(--bento-surface);
+}
+
+.custom-pill-btn.active {
+  border-color: var(--color-primary);
+  background: var(--bento-surface-tint);
+}
+
+.custom-notes-textarea {
+  border-radius: 12px;
+  border: 1px solid var(--bento-border);
+  background: var(--bento-canvas);
+}
+
+.custom-modal-footer {
+  border-top: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+}
+
+.custom-btn-cancel,
+.custom-btn-submit {
+  border-radius: 12px;
+}
+
+/* ProductCard Bento minimalista (fuera de HomePage) */
+.catalog-page-view .product-card-wrapper {
+  height: 100%;
+}
+
+.catalog-page-view .product-card-container {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 14px;
+  gap: 14px;
+  box-shadow: none;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.catalog-page-view .product-card-container:hover {
+  transform: translateY(-2px);
+  border-color: var(--bento-border-accent);
+  box-shadow: var(--bento-shadow-hover);
+}
+
+.catalog-page-view .product-image-box {
+  height: 224px;
+  border-radius: var(--bento-radius-md);
+  background-color: var(--bento-surface-soft);
+}
+
+.catalog-page-view .product-price-badge {
+  border-radius: 999px;
+  padding: 4px 12px;
+  top: 10px;
+  right: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--bento-border);
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-page-view .product-details {
+  padding: 4px 6px 4px;
+  gap: 8px;
+}
+
+.catalog-page-view .product-name {
+  font-size: 21px;
+  color: var(--color-text-dark);
+}
+
+.catalog-page-view .product-tag {
+  background-color: var(--bento-surface-soft);
+  color: var(--color-text-muted);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.catalog-page-view .btn-add-cart {
+  border-radius: 12px;
+  height: 42px;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   2. CATÁLOGO PÚBLICO (/catalogo) — BENTO GRID MINIMALISTA
+   ========================================================================== */
+
+.catalog-page-view {
+  background-color: var(--bento-canvas);
+}
+
+.catalog-page-main {
+  padding: 28px 40px 64px;
+}
+
+.catalog-page-container {
+  max-width: 1320px;
+  gap: var(--bento-gap);
+}
+
+.catalog-bento-top {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: stretch;
+}
+
+.catalog-page-header {
+  grid-column: span 8;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.catalog-page-title {
+  font-size: clamp(30px, 3.2vw, 42px);
+  color: var(--color-text-dark);
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+.catalog-page-subtitle {
+  font-size: 14.5px;
+  line-height: 1.6;
+  max-width: 580px;
+}
+
+.catalog-bento-stats-tile {
+  grid-column: span 4;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.catalog-bento-stats-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.catalog-bento-stats-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.catalog-page-count-pill {
+  padding: 5px 12px;
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  color: var(--color-text-dark);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-bento-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.catalog-bento-mini-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 12px;
+  border-radius: var(--bento-radius-md);
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  text-align: left;
+  transition: var(--transition);
+}
+
+.catalog-bento-mini-cell:hover {
+  border-color: var(--bento-border-accent);
+  background-color: var(--bento-surface-tint);
+}
+
+.catalog-bento-mini-cell.is-selected {
+  border-color: var(--color-primary);
+  background-color: var(--bento-surface-tint);
+}
+
+.catalog-mini-value {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 1.05;
+  color: var(--color-text-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-mini-label {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.catalog-page-toolbar {
+  padding: 14px 18px;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  gap: 14px;
+}
+
+.catalog-page-tabs {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.catalog-page-pill {
+  border: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.catalog-page-pill:hover {
+  color: var(--color-text-dark);
+  background: rgba(60, 40, 33, 0.04);
+}
+
+.catalog-page-pill.active {
+  background-color: var(--color-primary);
+  color: var(--bento-surface);
+  font-weight: 600;
+}
+
+.catalog-pill-count {
+  background-color: rgba(60, 40, 33, 0.07);
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-search-input,
+.catalog-sort-select {
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+  font-size: 13.5px;
+}
+
+.catalog-search-input:focus,
+.catalog-sort-select:focus {
+  background-color: var(--bento-surface);
+  border-color: var(--color-primary);
+}
+
+.catalog-seasonal-banner {
+  background-color: var(--bento-surface-tint);
+  border: 1px solid var(--bento-border-accent);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 28px;
+}
+
+.catalog-seasonal-title {
+  color: var(--color-text-dark);
+  font-size: 24px;
+}
+
+.catalog-seasonal-reset-btn {
+  border-radius: 999px;
+  border: 1px solid var(--bento-border-accent);
+  background-color: var(--bento-surface);
+  padding: 9px 18px;
+}
+
+.catalog-page-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bento-gap);
+}
+
+.catalog-state-box,
+.catalog-empty-state-card {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 56px 32px;
+}
+
+.catalog-empty-title {
+  color: var(--color-text-dark);
+}
+
+/* ==========================================================================
+   3. INICIO DE SESIÓN (/login) — BENTO GRID MINIMALISTA
+   ========================================================================== */
+
+.login-page-wrapper {
+  background-color: var(--bento-canvas);
+}
+
+.login-main-container {
+  padding: 28px 40px 44px;
+  max-width: 1120px;
+}
+
+.login-card-layout {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: stretch;
+}
+
+.login-bento-left {
+  grid-column: span 5;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--bento-gap);
+}
+
+.login-visual-card {
+  width: 100%;
+  height: auto;
+  min-height: 360px;
+  border-radius: var(--bento-radius-lg);
+  border: 1px solid var(--bento-border);
+  box-shadow: none;
+}
+
+.login-visual-overlay {
+  height: 60%;
+  background: linear-gradient(180deg, rgba(60, 40, 33, 0) 0%, rgba(44, 28, 22, 0.78) 100%);
+}
+
+.login-stamp-badge {
+  top: 18px;
+  right: 18px;
+  width: auto;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  flex-direction: row;
+  gap: 6px;
+  background-color: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--bento-border);
+  box-shadow: none;
+}
+
+.stamp-percent {
+  font-size: 15px;
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+
+.stamp-label {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+}
+
+.login-visual-welcome {
+  bottom: 24px;
+  left: 24px;
+  right: 24px;
+  gap: 6px;
+}
+
+.welcome-headline {
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.welcome-subline {
+  font-size: 13.5px;
+  color: rgba(251, 247, 239, 0.88);
+}
+
+.login-bento-perks {
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.login-perk-cell {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.login-perk-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.login-perk-sub {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  line-height: 1.35;
+}
+
+.login-form-card {
+  grid-column: span 7;
+  width: 100%;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 36px 40px;
+  gap: 20px;
+  justify-content: center;
+}
+
+.login-title {
+  font-size: clamp(32px, 3vw, 40px);
+  color: var(--color-text-dark);
+  letter-spacing: -0.02em;
+}
+
+.login-form .form-input {
+  border-radius: 12px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+  height: 46px;
+}
+
+.login-form .form-input:focus {
+  background-color: var(--bento-surface);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(156, 41, 29, 0.08);
+}
+
+.btn-login-action {
+  border-radius: 12px;
+  height: 48px;
+  box-shadow: none;
+}
+
+.btn-login-action:hover:not(:disabled) {
+  box-shadow: var(--bento-shadow-hover);
+}
+
+.login-divider {
+  background-color: var(--bento-border);
+}
+
+.login-security-note {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.login-footer-bar {
+  background-color: var(--bento-canvas);
+  border-top: 1px solid var(--bento-border);
+  padding: 18px 40px;
+}
+
+/* ==========================================================================
+   4. CARRITO (/cart) — BENTO GRID MINIMALISTA
+   ========================================================================== */
+
+.cart-page-view {
+  background-color: var(--bento-canvas);
+}
+
+.cart-page-main {
+  padding: 28px 40px 64px;
+}
+
+.cart-page-container {
+  max-width: 1320px;
+  gap: var(--bento-gap);
+}
+
+.cart-bento-top {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: stretch;
+}
+
+.cart-page-header {
+  grid-column: span 8;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 26px 30px;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cart-page-title {
+  font-size: clamp(30px, 3vw, 38px);
+  color: var(--color-text-dark);
+  letter-spacing: -0.02em;
+}
+
+.cart-bento-action-tile {
+  grid-column: span 4;
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.cart-bento-pickup-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cart-bento-pickup-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.cart-bento-pickup-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-dark);
+}
+
+.cart-continue-shopping-btn {
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 12px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-surface);
+  color: var(--color-text-dark);
+  height: 42px;
+}
+
+.cart-continue-shopping-btn:hover {
+  background-color: var(--bento-surface);
+  border-color: var(--bento-border-accent);
+  color: var(--color-primary);
+}
+
+.cart-layout-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: start;
+}
+
+.cart-items-section {
+  grid-column: span 8;
+  gap: var(--bento-gap);
+}
+
+.cart-items-bento-card {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 20px 26px 8px;
+}
+
+.cart-table-header {
+  border-bottom: 1px solid var(--bento-border);
+  padding: 4px 0 14px;
+  color: var(--color-text-muted);
+}
+
+.cart-empty-box {
+  background-color: var(--bento-canvas);
+  border: 1px dashed var(--bento-border-strong);
+  border-radius: var(--bento-radius-md);
+  margin: 16px 0 18px;
+}
+
+.cart-item-card {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.cart-item-card:last-child {
+  border-bottom: none;
+}
+
+.cart-pan-thumb {
+  width: 84px;
+  height: 78px;
+  border-radius: var(--bento-radius-md);
+}
+
+.cart-qty-pill {
+  border-radius: 999px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+}
+
+.cart-pan-subtotal {
+  font-variant-numeric: tabular-nums;
+}
+
+.cart-customization-box {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  padding: 14px 16px;
+}
+
+.cart-artisan-note {
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  padding: 14px 18px;
+}
+
+.cart-summary-panel {
+  grid-column: span 4;
+  position: sticky;
+  top: 98px;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 26px;
+  box-shadow: none;
+}
+
+.summary-title {
+  color: var(--color-text-dark);
+}
+
+.summary-value,
+.total-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-divider {
+  background-color: var(--bento-border);
+}
+
+.btn-continue-order {
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.cart-closing-banner {
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 28px;
+}
+
+.closing-tag {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: 999px;
+}
+
+.cart-page-footer,
+.checkout-page-footer,
+.orders-page-footer,
+.order-detail-footer {
+  background-color: var(--bento-canvas);
+  border-top: 1px solid var(--bento-border);
+  padding: 18px 40px;
+}
+
+/* ==========================================================================
+   5. CHECKOUT (/checkout) — BENTO GRID MINIMALISTA
+   ========================================================================== */
+
+.checkout-page-view,
+.checkout-success-view {
+  background-color: var(--bento-canvas);
+}
+
+.checkout-main-content {
+  padding: 24px 40px 64px;
+}
+
+.checkout-container {
+  max-width: 1320px;
+  gap: var(--bento-gap);
+}
+
+.checkout-nav-progress {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  padding: 12px 20px;
+}
+
+.checkout-bento-top {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: stretch;
+}
+
+.checkout-presentation {
+  grid-column: span 7;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 26px 30px;
+}
+
+.checkout-title {
+  font-size: clamp(28px, 3vw, 38px);
+  color: var(--color-text-dark);
+  letter-spacing: -0.02em;
+}
+
+.checkout-bento-top .selected-date-card {
+  grid-column: span 5;
+  background-color: var(--bento-surface-tint);
+  border: 1px solid var(--bento-border-accent);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 24px;
+  box-shadow: none;
+  align-items: center;
+}
+
+.date-icon-box {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: 12px;
+}
+
+.pickup-badge {
+  border-radius: 999px;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border-accent);
+}
+
+.checkout-grid-layout {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: start;
+}
+
+.checkout-left-col {
+  grid-column: span 7;
+  gap: var(--bento-gap);
+}
+
+.checkout-calendar-card {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 24px 26px;
+  box-shadow: none;
+}
+
+.btn-month-nav {
+  border-radius: 10px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+}
+
+.calendar-day-cell {
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.delivery-and-payment-box {
+  background: transparent;
+  border: none;
+  padding: 0;
+  gap: var(--bento-gap);
+}
+
+.delivery-payment-grid {
+  gap: var(--bento-gap);
+}
+
+.delivery-payment-grid .field-group {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 20px 22px;
+}
+
+.field-card-option {
+  border-radius: 12px;
+  border: 1px solid var(--bento-border-accent);
+  background-color: var(--bento-canvas);
+}
+
+.order-creation-metadata-row {
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  padding: 12px 18px;
+  border-top: 1px solid var(--bento-border);
+}
+
+.checkout-summary-panel {
+  grid-column: span 5;
+  position: sticky;
+  top: 98px;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 26px;
+  box-shadow: none;
+}
+
+.checkout-summary-title {
+  color: var(--color-text-dark);
+}
+
+.checkout-item-thumb {
+  border-radius: 10px;
+}
+
+.preserved-customization-box {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: 12px;
+}
+
+.btn-confirm-order {
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+/* Vista de confirmación exitosa — Bento minimalista */
+.checkout-success-card {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: 24px;
+  box-shadow: none;
+  padding: 40px;
+  max-width: 660px;
+}
+
+.success-icon-badge {
+  background-color: var(--bento-surface-tint);
+  border: 1px solid var(--bento-border-accent);
+}
+
+.success-details-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.success-details-box .success-row {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.success-actions-row button {
+  border-radius: 12px;
+}
+
+/* ==========================================================================
+   6. MIS PEDIDOS (/pedidos) — BENTO GRID MINIMALISTA
+   ========================================================================== */
+
+.orders-page-view {
+  background-color: var(--bento-canvas);
+}
+
+.orders-main-wrapper {
+  padding: 28px 40px 64px;
+}
+
+.orders-container {
+  max-width: 1320px;
+  gap: var(--bento-gap);
+}
+
+.orders-bento-top {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: stretch;
+}
+
+.orders-page-header {
+  grid-column: span 7;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 26px 30px;
+  margin-bottom: 0;
+  align-items: flex-end;
+}
+
+.orders-headline {
+  font-size: clamp(30px, 3vw, 38px);
+  color: var(--color-text-dark);
+  letter-spacing: -0.02em;
+}
+
+.btn-explore-catalog {
+  border-radius: 999px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+  color: var(--color-text-dark);
+  padding: 10px 18px;
+  height: auto;
+}
+
+.btn-explore-catalog:hover {
+  border-color: var(--bento-border-accent);
+  color: var(--color-primary);
+  background-color: var(--bento-surface-tint);
+}
+
+.orders-bento-kpis {
+  grid-column: span 5;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bento-gap);
+}
+
+.orders-kpi-tile {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.orders-kpi-tile--soft {
+  background-color: var(--bento-surface-soft);
+}
+
+.orders-kpi-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.orders-kpi-value {
+  font-family: var(--font-serif);
+  font-size: 36px;
+  line-height: 1;
+  color: var(--color-text-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.orders-kpi-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.orders-controls-section {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 16px 22px;
+  gap: 10px;
+}
+
+.orders-pill-group {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+.orders-pill-btn {
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.orders-pill-btn.is-active {
+  background-color: var(--color-primary);
+  color: var(--bento-surface);
+  box-shadow: none;
+}
+
+.orders-table-card,
+.calendar-panel-card {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.orders-table-header-row {
+  background-color: var(--bento-canvas);
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.orders-table-row {
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.orders-table-row:last-child {
+  border-bottom: none;
+}
+
+.orders-table-row:hover {
+  background-color: var(--bento-canvas);
+}
+
+.order-total-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-view-order-detail {
+  border-radius: 999px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+  padding: 6px 14px;
+  font-size: 12.5px;
+}
+
+.btn-view-order-detail:hover {
+  border-color: var(--color-primary);
+  background-color: var(--bento-surface-tint);
+  color: var(--color-primary);
+}
+
+.calendar-panel-card .calendar-card-header {
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.btn-calendar-arrow {
+  border-radius: 10px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+}
+
+.calendar-cell {
+  border-color: var(--bento-border);
+}
+
+.order-day-card {
+  border-radius: 12px;
+  border: 1px solid var(--bento-border);
+  box-shadow: none;
+}
+
+.complementary-history-section {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 24px 26px;
+}
+
+.complementary-order-card {
+  border-radius: var(--bento-radius-md);
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   7. DETALLE DE PEDIDO (/pedidos/:id) — BENTO GRID MINIMALISTA
+   ========================================================================== */
+
+.order-detail-view {
+  background-color: var(--bento-canvas);
+}
+
+.order-detail-main {
+  padding: 24px 40px 64px;
+}
+
+.order-detail-container {
+  max-width: 1240px;
+  gap: var(--bento-gap);
+}
+
+.btn-back-to-orders {
+  align-self: flex-start;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: 999px;
+  padding: 8px 16px;
+}
+
+.btn-back-to-orders:hover {
+  border-color: var(--bento-border-accent);
+  color: var(--color-primary);
+}
+
+.order-detail-bento-top {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: stretch;
+}
+
+.order-detail-header {
+  grid-column: span 7;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 26px 30px;
+  margin-bottom: 0;
+}
+
+.order-detail-title {
+  font-size: clamp(28px, 3vw, 36px);
+  color: var(--color-text-dark);
+}
+
+.order-status-banner-card {
+  grid-column: span 5;
+  background-color: var(--bento-surface-tint);
+  border: 1px solid var(--bento-border-accent);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 24px;
+  box-shadow: none;
+  margin-bottom: 0;
+}
+
+.chef-icon-circle {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+}
+
+.order-info-card {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 24px 28px;
+  box-shadow: none;
+}
+
+.order-info-card .info-card-separator {
+  display: none;
+}
+
+.order-info-card .order-info-grid-row {
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.order-info-card .info-cell {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  padding: 14px 16px;
+}
+
+.order-items-section {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 24px 28px;
+}
+
+.order-items-section .items-table-header {
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.order-item-card {
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  background-color: var(--bento-surface);
+  box-shadow: none;
+}
+
+.order-item-card .item-photo {
+  border-radius: 12px;
+}
+
+.item-customization-box {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: 12px;
+}
+
+.order-closing-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  align-items: stretch;
+}
+
+.closing-quote-card {
+  grid-column: span 7;
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 26px 28px;
+}
+
+.closing-total-card {
+  grid-column: span 5;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 24px 26px;
+  box-shadow: none;
+}
+
+.total-card-separator {
+  background-color: var(--bento-border);
+}
+
+/* ==========================================================================
+   8. PANEL DE ADMINISTRACIÓN — BENTO GRID MINIMALISTA
+   (Catálogo Admin, Crear/Editar Producto, Clientes Admin, Crear/Editar Cliente)
+   ========================================================================== */
+
+.admin-page-container {
+  background-color: var(--bento-canvas);
+  padding: var(--bento-gap);
+  gap: var(--bento-gap);
+  align-items: flex-start;
+}
+
+.admin-sidebar {
+  width: 248px;
+  min-width: 248px;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 16px;
+  position: sticky;
+  top: var(--bento-gap);
+  min-height: calc(100vh - 32px);
+}
+
+.admin-brand-title {
+  color: var(--color-text-dark);
+}
+
+.admin-editorial-badge {
+  background-color: var(--bento-surface-tint);
+  color: var(--color-primary);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.admin-sidebar-divider {
+  border-top-color: var(--bento-border);
+  margin: 16px 0;
+}
+
+.admin-nav-item {
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--color-text-muted);
+}
+
+.admin-nav-item:hover {
+  background-color: var(--bento-canvas);
+  color: var(--color-text-dark);
+}
+
+.admin-nav-item.is-active {
+  background-color: var(--bento-surface-tint);
+  color: var(--color-primary);
+  border: 1px solid var(--bento-border-accent);
+}
+
+.admin-view-store-link {
+  border-radius: 12px;
+  padding: 10px 12px;
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  color: var(--color-text-dark);
+}
+
+.admin-view-store-link:hover {
+  border-color: var(--bento-border-accent);
+  color: var(--color-primary);
+}
+
+.admin-main-area {
+  background-color: transparent;
+  gap: var(--bento-gap);
+}
+
+.admin-topbar {
+  height: 58px;
+  padding: 0 22px;
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: 16px;
+}
+
+.admin-avatar {
+  background-color: var(--color-text-dark);
+  width: 34px;
+  height: 34px;
+  font-size: 13px;
+}
+
+.admin-content {
+  padding: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bento-gap);
+}
+
+.admin-page-header {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 24px 28px;
+  margin-bottom: 0;
+  align-items: center;
+}
+
+.admin-page-title {
+  font-size: clamp(26px, 2.4vw, 32px);
+  color: var(--color-text-dark);
+  letter-spacing: -0.015em;
+}
+
+.admin-btn {
+  border-radius: 12px;
+  padding: 10px 18px;
+  font-size: 13.5px;
+}
+
+.admin-btn-primary {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--bento-surface);
+}
+
+.admin-btn-primary:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.admin-btn-secondary {
+  background-color: var(--bento-canvas);
+  border-color: var(--bento-border);
+  color: var(--color-text-dark);
+}
+
+.admin-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bento-surface-soft);
+  border-color: var(--bento-border-strong);
+}
+
+/* Métricas Bento (Admin Catálogo) */
+.admin-metrics-grid {
+  gap: var(--bento-gap);
+  margin-bottom: 0;
+}
+
+.admin-metric-card {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 24px;
+  box-shadow: none;
+}
+
+.admin-metric-card:nth-child(2) {
+  background-color: var(--bento-surface-soft);
+}
+
+.admin-metric-number {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-dark);
+}
+
+/* Toolbars Bento (Admin Catálogo y Clientes) */
+.admin-toolbar,
+.admin-clients-toolbar {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 14px 18px;
+  margin-bottom: 0;
+}
+
+.admin-status-tabs {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+.admin-tab-btn {
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.admin-tab-btn.is-active {
+  background-color: var(--color-primary);
+  color: var(--bento-surface);
+  box-shadow: none;
+}
+
+.admin-search-input,
+.admin-select {
+  border-radius: 12px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+}
+
+.admin-search-input:focus,
+.admin-select:focus {
+  background-color: var(--bento-surface);
+  border-color: var(--color-primary);
+}
+
+/* Tablas Bento */
+.admin-table-panel {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  box-shadow: none;
+  overflow: hidden;
+  margin-bottom: 0;
+}
+
+.admin-table thead th {
+  background-color: var(--bento-canvas);
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.admin-table tbody td {
+  border-bottom: 1px solid var(--bento-border);
+}
+
+.admin-product-thumb {
+  border-radius: 12px;
+}
+
+.admin-btn-action {
+  border-radius: 999px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+}
+
+.admin-table-footer {
+  background-color: var(--bento-canvas);
+  border-top: 1px solid var(--bento-border);
+}
+
+/* Tarjetas de guía y privacidad */
+.admin-guide-card,
+.admin-privacy-card {
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 20px 24px;
+  margin-top: 0;
+  box-shadow: none;
+}
+
+.admin-guide-icon-wrap,
+.admin-privacy-icon {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: 12px;
+}
+
+/* Formularios Bento (Crear/Editar Producto y Cliente) */
+.admin-form-preview-grid,
+.admin-client-form-grid {
+  gap: var(--bento-gap);
+}
+
+.admin-form-column,
+.admin-preview-column,
+.admin-client-guide-column,
+.admin-clients-list-col {
+  gap: var(--bento-gap);
+}
+
+.admin-form-panel,
+.admin-preview-panel,
+.admin-form-actions-panel,
+.admin-archive-confirm-panel,
+.admin-client-profile-panel {
+  background-color: var(--bento-surface);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 24px 26px;
+  box-shadow: none;
+  margin-bottom: 0;
+}
+
+.admin-client-guide-highlight,
+.admin-client-privacy-note {
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-lg);
+  padding: 22px 24px;
+  box-shadow: none;
+}
+
+.admin-archive-confirm-panel {
+  background-color: var(--bento-surface-tint);
+  border: 1px solid var(--bento-border-accent);
+}
+
+.admin-panel-title {
+  color: var(--color-text-dark);
+}
+
+.admin-input,
+.admin-textarea,
+.admin-select-input {
+  border-radius: 12px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+}
+
+.admin-input:focus,
+.admin-textarea:focus,
+.admin-select-input:focus {
+  background-color: var(--bento-surface);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(156, 41, 29, 0.08);
+}
+
+.admin-photo-container {
+  border-radius: var(--bento-radius-md);
+  border: 1px solid var(--bento-border);
+  overflow: hidden;
+}
+
+.admin-live-card {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+}
+
+.admin-preview-info-box {
+  background-color: var(--bento-surface-soft);
+  border: 1px solid var(--bento-border);
+  border-radius: 12px;
+}
+
+/* Directorio + Perfil de Clientes (Bento Asimétrico) */
+.admin-clients-layout {
+  gap: var(--bento-gap);
+}
+
+.admin-client-row.is-selected {
+  background-color: var(--bento-surface-tint);
+}
+
+.admin-client-profile-panel {
+  position: sticky;
+  top: var(--bento-gap);
+}
+
+.admin-client-metrics-row {
+  gap: 10px;
+}
+
+.admin-client-metric {
+  background-color: var(--bento-canvas);
+  border: 1px solid var(--bento-border);
+  border-radius: var(--bento-radius-md);
+  padding: 14px 16px;
+}
+
+.admin-client-metric-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-dark);
+}
+
+.admin-client-order-card {
+  border-radius: 12px;
+  border: 1px solid var(--bento-border);
+  background-color: var(--bento-canvas);
+}
+
+.admin-client-order-card:hover {
+  border-color: var(--bento-border-accent);
+  background-color: var(--bento-surface-tint);
+}
+
+.admin-success-banner,
+.admin-alert-error {
+  border-radius: var(--bento-radius-md);
+  margin-bottom: 0;
+}
+
+.admin-modal-card {
+  border-radius: 22px;
+  border: 1px solid var(--bento-border);
+  box-shadow: var(--bento-shadow-float);
+}
+
+.admin-footer {
+  background-color: transparent;
+  border-top: 1px solid var(--bento-border);
+  padding: 14px 8px 4px;
+}
+
+/* ==========================================================================
+   9. RESPONSIVE — BENTO GRID MINIMALISTA
+   ========================================================================== */
+
+@media (max-width: 1120px) {
+  .catalog-bento-top,
+  .login-card-layout,
+  .cart-bento-top,
+  .cart-layout-grid,
+  .checkout-bento-top,
+  .checkout-grid-layout,
+  .orders-bento-top,
+  .order-detail-bento-top,
+  .order-closing-row {
+    grid-template-columns: 1fr;
+    gap: var(--bento-gap);
+  }
+
+  .catalog-page-header,
+  .catalog-bento-stats-tile,
+  .cart-page-header,
+  .cart-bento-action-tile,
+  .cart-items-section,
+  .cart-summary-panel,
+  .checkout-presentation,
+  .checkout-bento-top .selected-date-card,
+  .checkout-left-col,
+  .checkout-summary-panel,
+  .orders-page-header,
+  .orders-bento-kpis,
+  .order-detail-header,
+  .order-status-banner-card,
+  .closing-quote-card,
+  .closing-total-card,
+  .login-bento-left,
+  .login-form-card {
+    grid-column: 1 / -1;
+  }
+
+  .cart-summary-panel,
+  .checkout-summary-panel,
+  .admin-client-profile-panel {
+    position: static;
+  }
+
+  .catalog-page-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .login-visual-card {
+    max-width: none;
+    height: auto;
+    min-height: 260px;
+    border-radius: var(--bento-radius-lg);
+  }
+}
+
+@media (max-width: 900px) {
+  .navbar-container {
+    padding: 0 20px;
+    height: 74px;
+  }
+
+  .catalog-page-main,
+  .login-main-container,
+  .cart-page-main,
+  .checkout-main-content,
+  .orders-main-wrapper,
+  .order-detail-main {
+    padding: 20px 18px 48px;
+  }
+
+  .admin-page-container {
+    flex-direction: column;
+    padding: 12px;
+  }
+
+  .admin-sidebar {
+    width: 100%;
+    min-width: 0;
+    position: static;
+    min-height: auto;
+  }
+
+  .admin-main-area {
+    width: 100%;
+  }
+
+  .catalog-page-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .login-form-card {
+    padding: 26px 22px;
+  }
+
+  .login-bento-perks,
+  .orders-bento-kpis,
+  .success-details-box {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-bento-mini-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-page-view .product-card-container,
+  .catalog-bento-mini-cell,
+  .nav-link,
+  .cart-btn {
+    transition: none;
+  }
+}

@@ -172,6 +172,11 @@ export function AdminClientsPage({
     [clients]
   );
 
+  const withOrdersCount = useMemo(
+    () => clients.filter((c) => (c.total_pedidos || 0) > 0).length,
+    [clients]
+  );
+
   const filteredClients = useMemo(() => {
     return clients.filter((c) => {
       const isClientActive = c.activo !== false;
@@ -322,6 +327,33 @@ export function AdminClientsPage({
               >
                 <span>Agregar cliente</span>
               </button>
+            </div>
+          </section>
+
+          {/* Resumen Bento de cartera */}
+          <section className="admin-metrics-grid" aria-label="Resumen de clientes">
+            <div className="admin-metric-card" id="metric-active-clients">
+              <div className="admin-metric-indicator">
+                <span className="admin-metric-number">{activeCount}</span>
+                <span className="admin-metric-label">Cuentas activas</span>
+              </div>
+              <p className="admin-metric-hint">Disponibles para realizar encargos</p>
+            </div>
+
+            <div className="admin-metric-card" id="metric-inactive-clients">
+              <div className="admin-metric-indicator">
+                <span className="admin-metric-number">{inactiveCount}</span>
+                <span className="admin-metric-label">Cuentas desactivadas</span>
+              </div>
+              <p className="admin-metric-hint">Historial preservado en el sistema</p>
+            </div>
+
+            <div className="admin-metric-card" id="metric-clients-with-orders">
+              <div className="admin-metric-indicator">
+                <span className="admin-metric-number">{withOrdersCount}</span>
+                <span className="admin-metric-label">Con compras</span>
+              </div>
+              <p className="admin-metric-hint">Clientes con al menos un pedido</p>
             </div>
           </section>
 

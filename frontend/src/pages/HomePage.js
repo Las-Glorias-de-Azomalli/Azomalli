@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Navbar } from '../components/Navbar';
-import { Hero } from '../components/Hero';
-import { BrandBanner } from '../components/BrandBanner';
-import { CatalogSection } from '../components/CatalogSection';
+import { HomeBentoHero } from '../components/HomeBentoHero';
+import { HomeBentoCatalog } from '../components/HomeBentoCatalog';
 import { CartDrawer } from '../components/CartDrawer';
 import { Toast } from '../components/Toast';
 import { Footer } from '../components/Footer';
 import { ProductCustomizationModal } from '../components/ProductCustomizationModal';
+import '../assets/styles/home-bento.css';
 
 import { useProducts } from '../hooks/useProducts';
 
@@ -26,12 +26,27 @@ export function HomePage({
   removeToast = () => {}
 }) {
   const {
+    products,
     bestsellers,
     seasonal,
     filteredProducts,
     activeCategory,
-    setActiveCategory
+    setActiveCategory,
+    loading
   } = useProducts();
+
+  const { sweetCount, savoryCount } = useMemo(() => {
+    let sweet = 0;
+    let savory = 0;
+    products.forEach((item) => {
+      const cat = String(item?.categoria || '').toUpperCase();
+      if (cat === 'DULCE') sweet += 1;
+      if (cat === 'SALADO') savory += 1;
+    });
+    return { sweetCount: sweet, savoryCount: savory };
+  }, [products]);
+
+  const featuredProduct = bestsellers?.[0] || products?.[0] || null;
 
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false);
   const [selectedProductForCustomization, setSelectedProductForCustomization] = useState(null);
@@ -78,20 +93,29 @@ export function HomePage({
     <div className="azomalli-app">
       <Navbar cartCount={totalCount} onOpenCart={openCart} onNavigate={onNavigate} />
 
-      <main>
-        <Hero
+      <main className="home-bento-main">
+        <HomeBentoHero
+          featuredProduct={featuredProduct}
+          totalProducts={products.length}
+          sweetCount={sweetCount}
+          savoryCount={savoryCount}
+          seasonalCount={seasonal.length}
+          cartCount={totalCount}
+          onQuickSelectCategory={setActiveCategory}
           onViewCart={() => onNavigate && onNavigate('/cart')}
-          onOpenCart={openCart}
+          onNavigate={onNavigate}
+          onQuickAddFeatured={handleAddToCart}
         />
-        <BrandBanner />
-        <CatalogSection
+        <HomeBentoCatalog
           bestsellers={bestsellers}
           seasonal={seasonal}
           filteredProducts={filteredProducts}
           activeCategory={activeCategory}
+          loading={loading}
           onSelectCategory={setActiveCategory}
           onAddToCart={handleAddToCart}
           onCustomize={handleOpenCustomize}
+          onNavigate={onNavigate}
         />
       </main>
 

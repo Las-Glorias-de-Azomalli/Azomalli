@@ -56,29 +56,43 @@ export function LoginPage({ cartCount = 0, onOpenCart, onNavigate, onShowToast }
 
       <main className="login-main-container">
         <section className="login-card-layout">
-          {/* Tarjeta Visual: Invitación Artesanal (Figma 15:10381) */}
-          <div className="login-visual-card">
-            <img
-              src="/images/hero_conchas.png"
-              alt="Conchas recién horneadas artesanales"
-              className="login-visual-bg"
-            />
-            <div className="login-visual-overlay" />
+          {/* Columna Izquierda Bento: Fotografía + Beneficios */}
+          <div className="login-bento-left">
+            {/* Tarjeta Visual: Invitación Artesanal (Figma 15:10381) */}
+            <div className="login-visual-card">
+              <img
+                src="/images/hero_conchas.png"
+                alt="Conchas recién horneadas artesanales"
+                className="login-visual-bg"
+              />
+              <div className="login-visual-overlay" />
 
-            {/* Sello Casero Circular (Figma 15:10384) */}
-            <div className="login-stamp-badge">
-              <span className="stamp-percent">100%</span>
-              <span className="stamp-label">CASERO</span>
+              {/* Sello Casero (Figma 15:10384) */}
+              <div className="login-stamp-badge">
+                <span className="stamp-percent">100%</span>
+                <span className="stamp-label">CASERO</span>
+              </div>
+
+              {/* Mensaje de Bienvenida (Figma 15:10387) */}
+              <div className="login-visual-welcome">
+                <h2 className="welcome-headline">
+                  Qué gusto tenerte<br />de vuelta.
+                </h2>
+                <p className="welcome-subline">
+                  Hecho a mano. Para compartir. Para disfrutar.
+                </p>
+              </div>
             </div>
 
-            {/* Mensaje de Bienvenida (Figma 15:10387) */}
-            <div className="login-visual-welcome">
-              <h2 className="welcome-headline">
-                Qué gusto tenerte<br />de vuelta.
-              </h2>
-              <p className="welcome-subline">
-                Hecho a mano. Para compartir. Para disfrutar.
-              </p>
+            <div className="login-bento-perks" aria-label="Ventajas de tu cuenta">
+              <div className="login-perk-cell">
+                <span className="login-perk-title">Carrito guardado</span>
+                <span className="login-perk-sub">Retoma tu selección y personalizaciones cuando quieras.</span>
+              </div>
+              <div className="login-perk-cell">
+                <span className="login-perk-title">Pedidos al día</span>
+                <span className="login-perk-sub">Consulta fechas de entrega y estados en tiempo real.</span>
+              </div>
             </div>
           </div>
 

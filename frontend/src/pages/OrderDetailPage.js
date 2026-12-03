@@ -154,42 +154,44 @@ export function OrderDetailPage({
             <span>Volver a Mis pedidos</span>
           </button>
 
-          {/* Encabezado del pedido (Figma 81:1850) */}
-          <div className="order-detail-header">
-            <div className="order-header-texts">
-              <span className="order-detail-eyebrow">CADA DETALLE, HECHO CON CARIÑO</span>
-              <h1 className="order-detail-title">Pedido {formattedCode}</h1>
-              <p className="order-detail-subtitle">
-                Tu selección y los detalles de entrega, en un solo lugar.
-              </p>
+          {/* Encabezado Bento del pedido + Estado de preparación */}
+          <div className="order-detail-bento-top">
+            <div className="order-detail-header">
+              <div className="order-header-texts">
+                <span className="order-detail-eyebrow">CADA DETALLE, HECHO CON CARIÑO</span>
+                <h1 className="order-detail-title">Pedido {formattedCode}</h1>
+                <p className="order-detail-subtitle">
+                  Tu selección y los detalles de entrega, en un solo lugar.
+                </p>
+              </div>
+
+              <div className="order-header-status-badge">
+                <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+              </div>
             </div>
 
-            <div className="order-header-status-badge">
-              <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
-            </div>
-          </div>
+            {/* Estado de preparación / Banner de seguimiento (Figma 81:1857) */}
+            <div className="order-status-banner-card">
+              <div className="chef-icon-circle">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 13.8a4.5 4.5 0 1 1 8.2-2.6 4.5 4.5 0 0 1 7.8 3.8A4.5 4.5 0 0 1 18 19H6a4 4 0 0 1 0-8c.3 0 .7 0 1 .1"></path>
+                  <line x1="6" y1="19" x2="18" y2="19"></line>
+                </svg>
+              </div>
 
-          {/* Estado de preparación / Banner de seguimiento (Figma 81:1857) */}
-          <div className="order-status-banner-card">
-            <div className="chef-icon-circle">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 13.8a4.5 4.5 0 1 1 8.2-2.6 4.5 4.5 0 0 1 7.8 3.8A4.5 4.5 0 0 1 18 19H6a4 4 0 0 1 0-8c.3 0 .7 0 1 .1"></path>
-                <line x1="6" y1="19" x2="18" y2="19"></line>
-              </svg>
-            </div>
+              <div className="status-banner-info">
+                <h2 className="status-banner-headline">{st.label}</h2>
+                <p className="status-banner-caption">
+                  Así aparece este pedido en tu historial.
+                </p>
+              </div>
 
-            <div className="status-banner-info">
-              <h2 className="status-banner-headline">{st.label}</h2>
-              <p className="status-banner-caption">
-                Así aparece este pedido en tu historial.
-              </p>
-            </div>
-
-            <div className="status-banner-date-box">
-              <span className="registered-delivery-label">ENTREGA REGISTRADA</span>
-              <strong className="registered-delivery-date">
-                {formatOrderDate(order.fecha_entrega)}
-              </strong>
+              <div className="status-banner-date-box">
+                <span className="registered-delivery-label">ENTREGA REGISTRADA</span>
+                <strong className="registered-delivery-date">
+                  {formatOrderDate(order.fecha_entrega)}
+                </strong>
+              </div>
             </div>
           </div>
 
