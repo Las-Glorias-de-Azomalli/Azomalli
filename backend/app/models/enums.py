@@ -23,6 +23,15 @@ class MetodoDePago(str, enum.Enum):
     TRANSFERENCIA = "TRANSFERENCIA"
 
 
+class EstadoPago(str, enum.Enum):
+    """Estado del pago asociado a un pedido."""
+    NO_APLICA = "NO_APLICA"
+    PENDIENTE = "PENDIENTE"
+    APROBADO = "APROBADO"
+    RECHAZADO = "RECHAZADO"
+    REEMBOLSADO = "REEMBOLSADO"
+
+
 class RolDeUsuario(str, enum.Enum):
     """Rol asignado a una cuenta de usuario."""
     CLIENTE = "CLIENTE"

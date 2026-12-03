@@ -38,6 +38,7 @@ def create_app(config_object=None):
     from app.blueprints.orders.routes import orders_bp
     from app.blueprints.clients.routes import clients_bp
     from app.blueprints.admin.routes import admin_bp
+    from app.blueprints.payments.routes import payments_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(products_bp, url_prefix='/api/products')
@@ -45,6 +46,7 @@ def create_app(config_object=None):
     app.register_blueprint(orders_bp, url_prefix='/api/orders')
     app.register_blueprint(clients_bp, url_prefix='/api/clients')
     app.register_blueprint(admin_bp, url_prefix='/api/admin')
+    app.register_blueprint(payments_bp, url_prefix='/api/payments')
 
     @app.errorhandler(RequestEntityTooLarge)
     def handle_file_too_large(_err):

@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CheckoutPage } from '../pages/CheckoutPage';
 import * as AuthContextModule from '../context/AuthContext';
+import * as PaymentServiceModule from '../services/paymentService';
 
 const sampleCart = [
   {
@@ -30,6 +31,7 @@ describe('Componente CheckoutPage', () => {
   beforeEach(() => {
     jest.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: { nombre: 'Ana', primer_apellido: 'García', email: 'ana@example.com' },
+      token: 'fake-jwt-token',
       isAuthenticated: true
     });
   });
@@ -131,5 +133,112 @@ describe('Componente CheckoutPage', () => {
       expect(screen.getByText('¡Gracias por tu compra!')).toBeInTheDocument();
       expect(screen.getByText('GLO-0042')).toBeInTheDocument();
     });
+  });
+
+  test('Permite elegir Mercado Pago (TRANSFERENCIA), crea preferencia y redirige a checkout_url', async () => {
+    const handleCompleteOrder = jest.fn().mockResolvedValueOnce({
+      success: true,
+      pedido: {
+        pedido_id: 55,
+        codigo_pedido: 'AG-0055',
+        estado: 'PENDIENTE',
+        pago: 'TRANSFERENCIA',
+        estado_pago: 'PENDIENTE',
+        monto_total: 176.0
+      }
+    });
+
+    const checkoutUrl =
+      'https://sandbox.mercadopago.com.mx/checkout/v1/redirect?pref_id=PREF-55';
+    jest.spyOn(PaymentServiceModule, 'createMercadoPagoPreference').mockResolvedValueOnce({
+      success: true,
+      preference_id: 'PREF-55',
+      checkout_url: checkoutUrl,
+      is_sandbox: true
+    });
+    const redirectSpy = jest
+      .spyOn(PaymentServiceModule, 'redirectToCheckout')
+      .mockImplementation(() => {});
+
+    render(
+      <CheckoutPage
+        cart={sampleCart}
+        totalCount={6}
+        totalAmount={176.0}
+        onCompleteOrder={handleCompleteOrder}
+        onShowToast={jest.fn()}
+      />
+    );
+
+    // No debe aparecer texto obsoleto de ejemplo
+    expect(
+      screen.queryByText(/Método de ejemplo; no implica un pago realizado/i)
+    ).not.toBeInTheDocument();
+
+    // Seleccionar Transferencia / Tarjeta (Mercado Pago)
+    const mpOption = document.getElementById('payment-method-mercadopago');
+    fireEvent.click(mpOption);
+    expect(mpOption).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(document.getElementById('btn-confirm-order'));
+
+    await waitFor(() => {
+      expect(handleCompleteOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ pago: 'TRANSFERENCIA' })
+      );
+      expect(PaymentServiceModule.createMercadoPagoPreference).toHaveBeenCalledWith(
+        55,
+        'fake-jwt-token'
+      );
+      expect(redirectSpy).toHaveBeenCalledWith(checkoutUrl);
+    });
+  });
+
+  test('Muestra el error real si Mercado Pago responde 503 y permite ir al pedido para reintentar', async () => {
+    const handleCompleteOrder = jest.fn().mockResolvedValueOnce({
+      success: true,
+      pedido: {
+        pedido_id: 60,
+        codigo_pedido: 'AG-0060',
+        estado: 'PENDIENTE',
+        pago: 'TRANSFERENCIA',
+        estado_pago: 'PENDIENTE',
+        monto_total: 176.0
+      }
+    });
+
+    jest
+      .spyOn(PaymentServiceModule, 'createMercadoPagoPreference')
+      .mockRejectedValueOnce(new Error('Mercado Pago no está configurado en el servidor.'));
+    const handleNavigate = jest.fn();
+    const handleToast = jest.fn();
+
+    render(
+      <CheckoutPage
+        cart={sampleCart}
+        totalCount={6}
+        totalAmount={176.0}
+        onCompleteOrder={handleCompleteOrder}
+        onNavigate={handleNavigate}
+        onShowToast={handleToast}
+      />
+    );
+
+    fireEvent.click(document.getElementById('payment-method-mercadopago'));
+    fireEvent.click(document.getElementById('btn-confirm-order'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Mercado Pago no está configurado en el servidor.'
+      );
+    });
+
+    expect(handleToast).toHaveBeenCalledWith(
+      'Mercado Pago no está configurado en el servidor.',
+      'error'
+    );
+
+    fireEvent.click(document.getElementById('btn-go-to-order-retry'));
+    expect(handleNavigate).toHaveBeenCalledWith('/pedidos/60');
   });
 });

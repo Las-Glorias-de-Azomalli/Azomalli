@@ -48,8 +48,8 @@ def test_create_order_missing_fields(client, db_session):
     assert res_no_date.status_code == 400
 
 
-def test_create_order_only_allows_cash(client, db_session):
-    """Verifica que el flujo únicamente admita pago en efectivo."""
+def test_create_order_accepts_cash_and_transfer_and_rejects_invalid(client, db_session):
+    """Verifica que POST /api/orders acepte EFECTIVO (NO_APLICA) y TRANSFERENCIA (PENDIENTE), rechazando métodos inválidos."""
     persona = Persona(nombre="Pago", primer_apellido="Test", fecha_registro=datetime.date.today())
     db_session.add(persona)
     db_session.flush()
@@ -62,19 +62,53 @@ def test_create_order_only_allows_cash(client, db_session):
     )
     cuenta.set_password("Pass123!")
     db_session.add(cuenta)
+
+    producto = Producto(
+        nombre="Bolillo Artesanal",
+        descripcion="Pan salado tradicional",
+        precio_unitario=12.00,
+        es_personalizable=False,
+        activo=True,
+        categoria=CategoriaProducto.SALADO,
+        es_temporada=False,
+    )
+    db_session.add(producto)
     db_session.commit()
 
     token, _ = authenticate_user("test_pago@azomalli.com", "Pass123!")
     headers = {"Authorization": f"Bearer {token}"}
 
-    res = client.post('/api/orders', json={
-        "items": [{"producto_id": 1, "cantidad": 1}],
+    # 1. Método inválido -> 400
+    res_invalid = client.post('/api/orders', json={
+        "items": [{"producto_id": producto.producto_id, "cantidad": 1}],
+        "fecha_entrega": "2026-10-26",
+        "pago": "CRIPTOMONEDA"
+    }, headers=headers)
+    assert res_invalid.status_code == 400
+    assert "método de pago" in res_invalid.get_json()["error"].lower()
+
+    # 2. EFECTIVO -> 201 con estado_pago = NO_APLICA
+    res_cash = client.post('/api/orders', json={
+        "items": [{"producto_id": producto.producto_id, "cantidad": 2}],
+        "fecha_entrega": "2026-10-26",
+        "pago": "EFECTIVO"
+    }, headers=headers)
+    assert res_cash.status_code == 201
+    ped_cash = res_cash.get_json()["pedido"]
+    assert ped_cash["pago"] == "EFECTIVO"
+    assert ped_cash["estado_pago"] == "NO_APLICA"
+
+    # 3. TRANSFERENCIA (Mercado Pago) -> 201 con estado_pago = PENDIENTE
+    res_mp = client.post('/api/orders', json={
+        "items": [{"producto_id": producto.producto_id, "cantidad": 3}],
         "fecha_entrega": "2026-10-26",
         "pago": "TRANSFERENCIA"
     }, headers=headers)
-
-    assert res.status_code == 400
-    assert "efectivo" in res.get_json()["error"].lower()
+    assert res_mp.status_code == 201
+    ped_mp = res_mp.get_json()["pedido"]
+    assert ped_mp["pago"] == "TRANSFERENCIA"
+    assert ped_mp["estado_pago"] == "PENDIENTE"
+    assert ped_mp["monto_total"] == 36.00
 
 
 def test_complete_order_flow_with_customization_and_jsonb(client, db_session):

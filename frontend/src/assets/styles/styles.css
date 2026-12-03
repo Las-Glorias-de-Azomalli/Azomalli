@@ -7740,3 +7740,181 @@ cart-drawer,
     padding: 16px;
   }
 }
+
+/* ── Pagos en línea (Mercado Pago Checkout Pro) ── */
+.payment-options-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field-card-option-selectable {
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  padding: 12px 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.field-card-option-selectable:hover {
+  border-color: var(--color-primary);
+  background-color: #fbf6ee;
+}
+
+.field-card-option-selectable .radio-circle {
+  flex-shrink: 0;
+  background-color: transparent;
+  border: 2px solid var(--color-border-beige);
+}
+
+.field-card-option-selectable .radio-circle.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.field-option-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field-option-desc {
+  font-size: 12px;
+  color: var(--color-text-muted, #79685c);
+  line-height: 1.35;
+}
+
+.checkout-mp-error-box {
+  margin: 16px 0 24px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background-color: #fee2e2;
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.payment-status-pill {
+  width: fit-content;
+}
+
+.payment-badge-approved {
+  background-color: #eaf0e6;
+  color: #3a5640;
+}
+
+.payment-badge-pending {
+  background-color: #f3e4c8;
+  color: #7a4b12;
+}
+
+.payment-badge-rejected {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.payment-badge-refunded {
+  background-color: #e8ecf4;
+  color: #334e7b;
+}
+
+.order-payment-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.order-payment-action-card {
+  background-color: #fffdf8;
+  border: 1px solid var(--color-border-beige);
+  border-radius: 8px;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.order-payment-feedback {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.order-payment-feedback.is-success {
+  background-color: #eaf0e6;
+  color: #3a5640;
+}
+
+.order-payment-feedback.is-info {
+  background-color: #f3e4c8;
+  color: #7a4b12;
+}
+
+.order-payment-feedback.is-error {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.order-payment-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.order-payment-cta-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.order-payment-cta-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--color-text-dark, #3c2821);
+}
+
+.order-payment-cta-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #79685c);
+}
+
+.btn-pay-mercadopago {
+  padding: 11px 20px;
+  border-radius: 6px;
+  border: none;
+  background-color: var(--color-primary, #9c291d);
+  color: #fffdf8;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.btn-pay-mercadopago:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btn-pay-mercadopago:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admin-orders-amount-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}

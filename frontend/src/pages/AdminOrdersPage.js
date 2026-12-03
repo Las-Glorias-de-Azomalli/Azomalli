@@ -8,6 +8,7 @@ import {
   formatWhatsAppNotificationSummary
 } from '../services/orderService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
+import { getPaymentStatusInfo } from '../services/paymentService';
 
 export const ORDER_STATUS_OPTIONS = [
   { value: 'PENDIENTE', label: 'En preparación' },
@@ -450,6 +451,11 @@ export function AdminOrdersPage({
                         (order.detalles
                           ? order.detalles.reduce((acc, d) => acc + (d.cantidad || 0), 0)
                           : 0);
+                      const isOnlinePayment =
+                        String(order.pago || '').toUpperCase() === 'TRANSFERENCIA';
+                      const paymentStatusInfo = isOnlinePayment
+                        ? getPaymentStatusInfo(order.estado_pago)
+                        : null;
 
                       return (
                         <tr
@@ -489,7 +495,17 @@ export function AdminOrdersPage({
                           </td>
                           <td>{formatOrderDate(order.fecha_entrega)}</td>
                           <td className="admin-dashboard-amount">
-                            {formatPrice(order.monto_total)}
+                            <div className="admin-orders-amount-cell">
+                              <span>{formatPrice(order.monto_total)}</span>
+                              {paymentStatusInfo && (
+                                <span
+                                  className={`status-pill payment-status-pill ${paymentStatusInfo.badgeClass}`}
+                                  data-testid={`payment-status-badge-${order.pedido_id}`}
+                                >
+                                  {paymentStatusInfo.label}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td>
                             <div className="admin-orders-status-cell">

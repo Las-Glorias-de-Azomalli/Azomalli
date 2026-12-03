@@ -10,7 +10,7 @@ import { API_ENDPOINTS } from '../config/api';
  * @param {Array} orderData.items - Lista de productos en el carrito
  * @param {string} orderData.fecha_entrega - Fecha en formato YYYY-MM-DD
  * @param {string} [orderData.lugar_entrega] - Dirección o lugar de recogida
- * @param {string} [orderData.pago] - Método de pago (solo EFECTIVO)
+ * @param {string} [orderData.pago] - Método de pago ('EFECTIVO' o 'TRANSFERENCIA')
  * @param {string} [token] - Token JWT de autenticación opcional
  * @returns {Promise<Object>} Respuesta del servidor con los detalles del pedido creado
  */

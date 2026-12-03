@@ -25,6 +25,7 @@ Plataforma de comercio electrónico para la panadería artesanal **"Las Glorias 
 * **Docker & Docker Compose**: Orquestación de servicios (`backend`, `frontend`) con variables de entorno para conexión a **Neon Database**. Para pruebas E2E automatizadas, se orquesta un contenedor efímero aislado de PostgreSQL.
 * **Cloudinary**: Distribución optimizada de imágenes del catálogo mediante URLs públicas HTTPS.
 * **Meta WhatsApp Cloud API**: Envío automático de notificaciones transaccionales (plantillas *Utility*) al WhatsApp del cliente cuando un administrador actualiza el estado de un pedido.
+* **Mercado Pago Checkout Pro**: Pagos en línea con tarjeta de débito/crédito y transferencia bancaria (SPEI) mediante API REST oficial, confirmación server-side y recepción de Webhooks firmados con HMAC-SHA256.
 
 ---
 
@@ -41,6 +42,7 @@ Azomalli/
 │   │   ├── blueprints/        # Endpoints (api y health check)
 │   │   ├── models/            # Modelos SQLAlchemy (Producto, Pedido, Cuenta, etc.)
 │   │   ├── cloudinary_service.py # Validación y subida de imágenes a Cloudinary
+│   │   ├── mercadopago_service.py # Integración de pagos en línea con Mercado Pago (Checkout Pro)
 │   │   ├── whatsapp_service.py   # Notificaciones transaccionales vía Meta WhatsApp Cloud API
 │   │   ├── config.py          # Configuración y variables de entorno
 │   │   ├── database.py        # Instancia de SQLAlchemy (db)
@@ -59,7 +61,7 @@ Azomalli/
     ├── src/
     │   ├── assets/            # Estilos globales y tokens CSS
     │   ├── config/            # Configuración centralizada de API (api.js)
-    │   ├── services/          # Servicios HTTP modulares (productService, orderService)
+    │   ├── services/          # Servicios HTTP modulares (productService, orderService, paymentService)
     │   ├── components/        # Componentes UI (Navbar, Hero, ProductCard, CartDrawer...)
     │   ├── hooks/             # Custom Hooks (useProducts, useCart, useToast)
     │   ├── pages/             # Vistas de la aplicación (HomePage)
@@ -84,6 +86,7 @@ Para evitar tener que buscar y reemplazar rutas en múltiples componentes y hook
 2. **Servicios Modulares ([`frontend/src/services/`](frontend/src/services/))**:
    - [`productService.js`](frontend/src/services/productService.js): Centraliza `fetchProducts()` y `fetchProductById()`.
    - [`orderService.js`](frontend/src/services/orderService.js): Centraliza `createOrder()`, `fetchUserOrders()`, `fetchOrderById()` y `updateOrderStatus()` (incluyendo el estado de notificación por WhatsApp).
+   - [`paymentService.js`](frontend/src/services/paymentService.js): Centraliza `createMercadoPagoPreference()`, `confirmMercadoPagoPayment()`, redirección a Checkout Pro y utilidades de estado de pago.
 
 > **¿Cómo cambiar el servidor o la versión de la API?**
 > Solo necesitas cambiar la variable `REACT_APP_API_BASE_URL` en tu archivo `.env` o editar la constante en [`frontend/src/config/api.js`](frontend/src/config/api.js). Ningún hook o componente requerirá modificaciones manuales.
@@ -99,7 +102,7 @@ Crea tu archivo `.env` en la raíz copiando de `.env.example` y define tus caden
 ```bash
 cp .env.example .env
 ```
-Asegúrate de colocar tu `DATABASE_URL` (conexión directa) y/o `DATABASE_URL_POOLED` de Neon en el archivo `.env`, las credenciales de Cloudinary (`CLOUDINARY_URL` o bien `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`) para habilitar la subida de fotografías de productos, y opcionalmente las credenciales de **Meta WhatsApp Cloud API** (`WHATSAPP_*`) para enviar avisos automáticos al actualizar el estado de pedidos.
+Asegúrate de colocar tu `DATABASE_URL` (conexión directa) y/o `DATABASE_URL_POOLED` de Neon en el archivo `.env`, las credenciales de Cloudinary (`CLOUDINARY_URL` o bien `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`) para habilitar la subida de fotografías de productos, opcionalmente las credenciales de **Meta WhatsApp Cloud API** (`WHATSAPP_*`) para enviar avisos automáticos al actualizar el estado de pedidos, y las credenciales de **Mercado Pago** (`MERCADOPAGO_*`) para habilitar pagos en línea con tarjeta y SPEI.
 
 ### 2. Iniciar todos los servicios
 Desde la raíz del proyecto ejecuta:
@@ -174,6 +177,14 @@ WHATSAPP_TEMPLATE_ORDER_STATUS=pedido_estado_actualizado
 WHATSAPP_TEMPLATE_LANG=es_MX
 WHATSAPP_DEFAULT_COUNTRY_CODE=52
 WHATSAPP_TIMEOUT_SECONDS=5
+
+# Opcional: Mercado Pago Checkout Pro (ver sección siguiente)
+MERCADOPAGO_ACCESS_TOKEN=
+MERCADOPAGO_WEBHOOK_SECRET=
+MERCADOPAGO_FRONTEND_URL=http://localhost:3000
+MERCADOPAGO_BACKEND_PUBLIC_URL=
+MERCADOPAGO_EXCLUDED_PAYMENT_TYPES=ticket
+MERCADOPAGO_TIMEOUT_SECONDS=10
 ```
 
 Ejecuta migraciones, poblamiento de prueba e inicia el servidor:
@@ -230,6 +241,37 @@ Mapeo de parámetros enviados en `template.components[0].parameters`:
 El código es idéntico en ambos entornos; solo cambia la configuración en Meta y las variables en `.env`:
 * **Pruebas (Sandbox de Meta, $0):** Usa el token temporal y el `WHATSAPP_PHONE_NUMBER_ID` del número de prueba. Los teléfonos destinatarios deben agregarse y verificarse en la lista de destinatarios permitidos en Meta (de lo contrario la API responderá con código `131030`). Si Meta exige el prefijo legado para un número mexicano en sandbox, puedes ajustar `WHATSAPP_DEFAULT_COUNTRY_CODE=521` sin modificar código.
 * **Producción:** Reemplaza `WHATSAPP_ACCESS_TOKEN` por un token permanente de *System User* (con permiso `whatsapp_business_messaging`), actualiza `WHATSAPP_PHONE_NUMBER_ID` al número real del negocio, cambia la aplicación de Meta a modo **Live** y activa un método de pago en Meta Business Suite.
+
+---
+
+## 💳 Pagos en Línea con Mercado Pago (Checkout Pro)
+
+Además del flujo tradicional de pago en **Efectivo** al recoger en panadería, los clientes pueden seleccionar **Transferencia / Tarjeta (Mercado Pago)** (`TRANSFERENCIA`) en el checkout para pagar con tarjeta de débito/crédito o SPEI mediante **Mercado Pago Checkout Pro**, sin necesitar cuenta de Mercado Pago.
+
+### Arquitectura de la integración
+* **Servicio desacoplado:** [`backend/app/mercadopago_service.py`](backend/app/mercadopago_service.py) consume la API REST oficial de Mercado Pago (`POST /checkout/preferences` y `GET /v1/payments/{id}`) usando `requests`.
+* **Endpoints dedicados (`/api/payments`):**
+  * `POST /api/payments/mercadopago/preference` *(JWT)*: Crea la preferencia en Checkout Pro, guarda `mp_preference_id` en el pedido y devuelve `checkout_url`. Si Mercado Pago no está configurado, responde `503` sin simular URLs.
+  * `POST /api/payments/mercadopago/confirm` *(JWT)*: Al retornar desde Mercado Pago con `?payment_id=...`, consulta el pago real en `api.mercadopago.com`, verifica `external_reference` y monto, y sincroniza `estado_pago`, `mp_payment_id`, `mp_payment_status` y `fecha_pago`.
+  * `POST /api/payments/mercadopago/webhook` *(público)*: Recibe notificaciones oficiales de Mercado Pago, valida la firma HMAC-SHA256 (`x-signature`) cuando `MERCADOPAGO_WEBHOOK_SECRET` está configurado, consulta el pago real y actualiza el pedido de forma idempotente.
+* **Estados de pago independientes (`EstadoPago`):** `NO_APLICA` (efectivo), `PENDIENTE`, `APROBADO`, `RECHAZADO` y `REEMBOLSADO`, visibles en el detalle del pedido y en `/admin/pedidos`, con botón de reintento para el cliente cuando el pago esté pendiente o rechazado.
+
+### Variables de entorno (`MERCADOPAGO_*`)
+
+| Variable | Descripción | Valor por defecto |
+| :--- | :--- | :--- |
+| `MERCADOPAGO_ACCESS_TOKEN` | Access Token de la cuenta Vendedor de pruebas (Sandbox) o de producción (`APP_USR-...`) | *(vacío)* |
+| `MERCADOPAGO_WEBHOOK_SECRET` | Clave secreta generada en el panel de Webhooks de Mercado Pago para validar `x-signature` | *(vacío)* |
+| `MERCADOPAGO_FRONTEND_URL` | URL pública del frontend para `back_urls` (`auto_return` solo se envía cuando inicia con `https://`) | `http://localhost:3000` |
+| `MERCADOPAGO_BACKEND_PUBLIC_URL` | URL pública HTTPS del backend (túnel `ngrok`/`cloudflared` en local o dominio en Railway) para `notification_url` | *(vacío)* |
+| `MERCADOPAGO_EXCLUDED_PAYMENT_TYPES` | Tipos de pago excluidos separados por coma (ej. `ticket` para omitir OXXO/conveniencia) | `ticket` |
+| `MERCADOPAGO_TIMEOUT_SECONDS` | Tiempo máximo de espera (en segundos) para peticiones a la API de Mercado Pago | `10` |
+
+### Pruebas en Sandbox (local) vs. Producción
+El código es idéntico en ambos entornos; solo cambian las variables de entorno:
+* **Sin túnel (prueba rápida de Checkout Pro y retorno):** Configura `MERCADOPAGO_ACCESS_TOKEN` de tu cuenta de prueba Vendedor y `MERCADOPAGO_FRONTEND_URL=http://localhost:3000`. En ventana **incógnito**, crea un pedido con Mercado Pago, inicia sesión con la cuenta **Comprador de prueba**, paga con tarjeta de prueba (`APRO` para aprobado, `OTHE` para rechazado) y haz clic en *"Volver al sitio"*.
+* **Con túnel HTTPS (`ngrok http 5000` o `cloudflared tunnel --url http://localhost:5000`):** Coloca la URL HTTPS en `MERCADOPAGO_BACKEND_PUBLIC_URL`, registra `{URL}/api/payments/mercadopago/webhook` en Mercado Pago Developers y guarda la clave generada en `MERCADOPAGO_WEBHOOK_SECRET` para validar también actualizaciones asíncronas por Webhook.
+* **Producción:** Reemplaza `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` por las credenciales de producción y apunta `MERCADOPAGO_FRONTEND_URL` y `MERCADOPAGO_BACKEND_PUBLIC_URL` a tus dominios HTTPS reales.
 
 ---
 

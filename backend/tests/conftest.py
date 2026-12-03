@@ -26,9 +26,14 @@ def app():
         "SECRET_KEY": "test-super-secret-key-32bytes-secure!",
         "JWT_SECRET_KEY": "test-jwt-secret-key-super-secure-32bytes-min!",
         "SQLALCHEMY_DATABASE_URI": db_uri,
-        # Aislar pruebas de credenciales reales de WhatsApp en .env
+        # Aislar pruebas de credenciales reales de WhatsApp y Mercado Pago en .env
         "WHATSAPP_ACCESS_TOKEN": "",
         "WHATSAPP_PHONE_NUMBER_ID": "",
+        "MERCADOPAGO_ACCESS_TOKEN": "",
+        "MERCADOPAGO_WEBHOOK_SECRET": "",
+        "MERCADOPAGO_FRONTEND_URL": "http://localhost:3000",
+        "MERCADOPAGO_BACKEND_PUBLIC_URL": "",
+        "MERCADOPAGO_EXCLUDED_PAYMENT_TYPES": "ticket",
     }
 
     if db_uri.startswith("sqlite"):

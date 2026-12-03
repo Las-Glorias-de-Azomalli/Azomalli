@@ -266,4 +266,44 @@ describe('Pantalla AdminOrdersPage (/admin/pedidos)', () => {
       `Estado del pedido AG-0201 actualizado a Listo para recoger · WhatsApp no enviado (${reason})`
     );
   });
+
+  test('Muestra badges reales de estado_pago para pedidos en línea (TRANSFERENCIA)', () => {
+    const ordersWithPayments = [
+      {
+        ...SAMPLE_ORDERS[0],
+        pedido_id: 301,
+        codigo_pedido: 'AG-0301',
+        pago: 'TRANSFERENCIA',
+        estado_pago: 'APROBADO'
+      },
+      {
+        ...SAMPLE_ORDERS[1],
+        pedido_id: 302,
+        codigo_pedido: 'AG-0302',
+        pago: 'TRANSFERENCIA',
+        estado_pago: 'PENDIENTE'
+      },
+      {
+        ...SAMPLE_ORDERS[2],
+        pedido_id: 303,
+        codigo_pedido: 'AG-0303',
+        pago: 'TRANSFERENCIA',
+        estado_pago: 'RECHAZADO'
+      },
+      {
+        ...SAMPLE_ORDERS[3],
+        pedido_id: 304,
+        codigo_pedido: 'AG-0304',
+        pago: 'EFECTIVO',
+        estado_pago: 'NO_APLICA'
+      }
+    ];
+
+    render(<AdminOrdersPage initialOrders={ordersWithPayments} />);
+
+    expect(screen.getByTestId('payment-status-badge-301')).toHaveTextContent('Pagado');
+    expect(screen.getByTestId('payment-status-badge-302')).toHaveTextContent('Pago pendiente');
+    expect(screen.getByTestId('payment-status-badge-303')).toHaveTextContent('Pago rechazado');
+    expect(screen.queryByTestId('payment-status-badge-304')).not.toBeInTheDocument();
+  });
 });

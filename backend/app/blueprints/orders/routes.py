@@ -37,7 +37,7 @@ def _is_admin_user(current_cuenta_id, claims):
 def create():
     """
     Crear un nuevo pedido para el usuario autenticado.
-    El flujo solo admite pago en EFECTIVO.
+    Admite pago en EFECTIVO o TRANSFERENCIA (Mercado Pago Checkout Pro).
     ---
     tags:
       - Pedidos

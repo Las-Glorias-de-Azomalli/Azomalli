@@ -1,6 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
+import {
+  createMercadoPagoPreference,
+  redirectToCheckout
+} from '../services/paymentService';
 
 const DAYS_NAMES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -28,7 +32,7 @@ export function CheckoutPage({
   onCompleteOrder,
   onShowToast
 }) {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
 
   // Fecha base: hoy
   const today = useMemo(() => new Date(), []);
@@ -46,8 +50,10 @@ export function CheckoutPage({
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
 
+  const [paymentMethod, setPaymentMethod] = useState('EFECTIVO');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderConfirmed, setOrderConfirmed] = useState(null);
+  const [paymentFailure, setPaymentFailure] = useState(null);
 
   // Generar cuadrícula de días para el mes visible
   const calendarDays = useMemo(() => {
@@ -133,15 +139,38 @@ export function CheckoutPage({
     setIsSubmitting(true);
     try {
       const isoDate = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
-      
+
       const result = await onCompleteOrder({
         fecha_entrega: isoDate,
         lugar_entrega: 'Panadería · recogida sin costo',
-        pago: 'EFECTIVO'
+        pago: paymentMethod
       });
 
       if (result && result.success) {
-        setOrderConfirmed(result.pedido || result);
+        const createdOrder = result.pedido || result;
+
+        if (paymentMethod === 'TRANSFERENCIA') {
+          try {
+            const pref = await createMercadoPagoPreference(createdOrder.pedido_id, token);
+            if (!pref || !pref.checkout_url) {
+              throw new Error('Mercado Pago no devolvió una URL de checkout válida.');
+            }
+            redirectToCheckout(pref.checkout_url);
+            return;
+          } catch (mpErr) {
+            const errMsg = mpErr.message || 'No se pudo iniciar el pago con Mercado Pago.';
+            setPaymentFailure({
+              pedido: createdOrder,
+              message: errMsg
+            });
+            if (onShowToast) {
+              onShowToast(errMsg, 'error');
+            }
+            return;
+          }
+        }
+
+        setOrderConfirmed(createdOrder);
       }
     } catch (err) {
       if (onShowToast) {
@@ -153,11 +182,55 @@ export function CheckoutPage({
   };
 
   const accountDisplay = user
-    ? `${user.nombre || 'Usuario'} ${user.primer_apellido || ''}`.trim()
-    : 'Ana · Demo';
+    ? `${user.nombre || user.email || 'Usuario'} ${user.primer_apellido || ''}`.trim()
+    : 'Usuario';
 
   const todayShortStr = `${today.getDate()} de ${MONTHS_NAMES[today.getMonth()].toLowerCase()} de ${today.getFullYear()}`;
   const todayBadgeStr = `${today.getDate()} ${MONTHS_NAMES[today.getMonth()].substr(0, 3).toLowerCase()} ${today.getFullYear()}`;
+
+  // Si el pedido se registró en línea pero falló la creación de la preferencia en Mercado Pago
+  if (paymentFailure) {
+    const failedOrder = paymentFailure.pedido || {};
+    const orderCode =
+      failedOrder.codigo_pedido ||
+      (failedOrder.pedido_id ? `AG-${String(failedOrder.pedido_id).padStart(4, '0')}` : '');
+    const orderDetailPath = failedOrder.pedido_id ? `/pedidos/${failedOrder.pedido_id}` : '/pedidos';
+
+    return (
+      <div className="azomalli-app checkout-success-view">
+        <Navbar cartCount={0} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+        <main className="checkout-success-main">
+          <div className="checkout-success-card" id="checkout-mp-error-card">
+            <span className="success-eyebrow">PAGO PENDIENTE</span>
+            <h1 className="success-title">No pudimos iniciar Mercado Pago</h1>
+            <p className="success-desc">
+              Tu pedido {orderCode && <strong>{orderCode}</strong>} quedó registrado con estado de pago pendiente, pero ocurrió un problema al conectar con Mercado Pago.
+            </p>
+            <div className="checkout-mp-error-box" id="mp-checkout-error" role="alert">
+              {paymentFailure.message}
+            </div>
+            <div className="success-actions-row">
+              <button
+                type="button"
+                className="btn-primary-azomalli"
+                id="btn-go-to-order-retry"
+                onClick={() => onNavigate && onNavigate(orderDetailPath)}
+              >
+                Ver pedido y reintentar pago
+              </button>
+              <button
+                type="button"
+                className="btn-secondary-azomalli"
+                onClick={() => onNavigate && onNavigate('/pedidos')}
+              >
+                Ver mis pedidos
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   // Si ya se confirmó el pedido, mostrar pantalla de confirmación exitosa
   if (orderConfirmed) {
@@ -401,11 +474,59 @@ export function CheckoutPage({
                   {/* Método de pago */}
                   <div className="field-group">
                     <span className="field-label">Método de pago *</span>
-                    <div className="field-card-option selected" id="payment-method-cash">
-                      <span className="radio-circle active" />
-                      <span className="field-option-text">Efectivo</span>
+                    <div
+                      className="payment-options-stack"
+                      role="radiogroup"
+                      aria-label="Método de pago"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={paymentMethod === 'EFECTIVO'}
+                        className={`field-card-option field-card-option-selectable ${
+                          paymentMethod === 'EFECTIVO' ? 'selected' : ''
+                        }`}
+                        id="payment-method-cash"
+                        onClick={() => setPaymentMethod('EFECTIVO')}
+                      >
+                        <span
+                          className={`radio-circle ${
+                            paymentMethod === 'EFECTIVO' ? 'active' : ''
+                          }`}
+                        />
+                        <span className="field-option-copy">
+                          <span className="field-option-text">Efectivo</span>
+                          <span className="field-option-desc">
+                            Pagas al recoger tu pedido en panadería.
+                          </span>
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={paymentMethod === 'TRANSFERENCIA'}
+                        className={`field-card-option field-card-option-selectable ${
+                          paymentMethod === 'TRANSFERENCIA' ? 'selected' : ''
+                        }`}
+                        id="payment-method-mercadopago"
+                        onClick={() => setPaymentMethod('TRANSFERENCIA')}
+                      >
+                        <span
+                          className={`radio-circle ${
+                            paymentMethod === 'TRANSFERENCIA' ? 'active' : ''
+                          }`}
+                        />
+                        <span className="field-option-copy">
+                          <span className="field-option-text">
+                            Transferencia / Tarjeta (Mercado Pago)
+                          </span>
+                          <span className="field-option-desc">
+                            Paga en línea con SPEI, tarjeta de débito o crédito.
+                          </span>
+                        </span>
+                      </button>
                     </div>
-                    <span className="field-hint">Método de ejemplo; no implica un pago realizado.</span>
                   </div>
                 </div>
 
@@ -505,7 +626,15 @@ export function CheckoutPage({
                 disabled={isSubmitting || cart.length === 0}
                 onClick={handleConfirmOrder}
               >
-                <span>{isSubmitting ? 'Confirmando pedido...' : 'Confirmar pedido'}</span>
+                <span>
+                  {isSubmitting
+                    ? paymentMethod === 'TRANSFERENCIA'
+                      ? 'Redirigiendo a Mercado Pago...'
+                      : 'Confirmando pedido...'
+                    : paymentMethod === 'TRANSFERENCIA'
+                      ? 'Continuar a Mercado Pago'
+                      : 'Confirmar pedido'}
+                </span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <line x1="7" y1="17" x2="17" y2="7"></line>
                   <polyline points="7 7 17 7 17 17"></polyline>

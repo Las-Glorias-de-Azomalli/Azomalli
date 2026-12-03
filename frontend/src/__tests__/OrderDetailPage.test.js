@@ -4,6 +4,7 @@ import { OrderDetailPage } from '../pages/OrderDetailPage';
 import { DEMO_ORDERS } from '../pages/OrdersPage';
 import * as AuthContextModule from '../context/AuthContext';
 import * as OrderServiceModule from '../services/orderService';
+import * as PaymentServiceModule from '../services/paymentService';
 
 describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
   beforeEach(() => {
@@ -277,6 +278,75 @@ describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
         'No se envió aviso por WhatsApp:'
       );
       expect(document.getElementById('detail-status-feedback')).toHaveTextContent('131030');
+    });
+  });
+
+  test('Confirma automáticamente el pago al volver de Mercado Pago con ?payment_id=... y limpia query params', async () => {
+    window.history.replaceState({}, '', '/pedidos/1048?mp_return=success&payment_id=987654321');
+    const confirmSpy = jest
+      .spyOn(PaymentServiceModule, 'confirmMercadoPagoPayment')
+      .mockResolvedValueOnce({
+        success: true,
+        pedido: {
+          ...DEMO_ORDERS[0],
+          pago: 'TRANSFERENCIA',
+          estado_pago: 'APROBADO',
+          mp_payment_id: '987654321'
+        }
+      });
+
+    const handleToast = jest.fn();
+    render(<OrderDetailPage orderId={1048} onShowToast={handleToast} />);
+
+    await waitFor(() => {
+      expect(confirmSpy).toHaveBeenCalledWith(1048, '987654321', 'fake-jwt-token');
+      expect(document.getElementById('order-payment-status-badge')).toHaveTextContent('Pagado');
+    });
+
+    expect(window.location.search).toBe('');
+    expect(document.getElementById('order-payment-feedback')).toHaveTextContent(
+      'Pago confirmado por Mercado Pago.'
+    );
+    expect(document.getElementById('btn-pay-mercadopago')).not.toBeInTheDocument();
+  });
+
+  test('Muestra badge de estado de pago y botón de reintento para pedidos TRANSFERENCIA pendientes o rechazados', async () => {
+    jest.spyOn(OrderServiceModule, 'fetchOrderById').mockResolvedValueOnce({
+      ...DEMO_ORDERS[0],
+      estado: 'PENDIENTE',
+      pago: 'TRANSFERENCIA',
+      estado_pago: 'RECHAZADO'
+    });
+    const prefSpy = jest
+      .spyOn(PaymentServiceModule, 'createMercadoPagoPreference')
+      .mockResolvedValueOnce({
+        success: true,
+        preference_id: 'PREF-RETRY',
+        checkout_url: 'https://sandbox.mercadopago.com.mx/checkout/v1/redirect?pref_id=PREF-RETRY'
+      });
+    const redirectSpy = jest
+      .spyOn(PaymentServiceModule, 'redirectToCheckout')
+      .mockImplementation(() => {});
+
+    render(<OrderDetailPage orderId={1048} />);
+
+    await waitFor(() => {
+      expect(document.getElementById('order-payment-status-badge')).toHaveTextContent(
+        'Pago rechazado'
+      );
+    });
+
+    const payBtn = document.getElementById('btn-pay-mercadopago');
+    expect(payBtn).toBeInTheDocument();
+    expect(payBtn).toHaveTextContent('Pagar ahora con Mercado Pago');
+
+    fireEvent.click(payBtn);
+
+    await waitFor(() => {
+      expect(prefSpy).toHaveBeenCalledWith(1048, 'fake-jwt-token');
+      expect(redirectSpy).toHaveBeenCalledWith(
+        'https://sandbox.mercadopago.com.mx/checkout/v1/redirect?pref_id=PREF-RETRY'
+      );
     });
   });
 });

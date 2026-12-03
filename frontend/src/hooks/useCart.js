@@ -154,7 +154,7 @@ export function useCart() {
       items: formattedItems,
       fecha_entrega: orderMetadata.fecha_entrega,
       lugar_entrega: orderMetadata.lugar_entrega || 'Panadería · recogida sin costo',
-      pago: 'EFECTIVO'
+      pago: orderMetadata.pago || 'EFECTIVO'
     };
 
     const token = orderMetadata.token || localStorage.getItem('azomalli_token');

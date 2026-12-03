@@ -27,7 +27,9 @@ Azomalli/
 │   ├── test_models.py          # Unitarias: Enums, Hashing Bcrypt, Cuenta, Producto, Pedido y DetallePedido
 │   ├── test_api_products.py    # Integración: Endpoints /api/products, filtros y CRUD (crear, editar, archivar, reactivar)
 │   ├── test_api_auth.py        # Integración: Flujo de registro, login y tokens JWT
-│   ├── test_api_orders.py      # Integración: Endpoints /api/orders, flujo efectivo, JSONB y notificaciones WhatsApp
+│   ├── test_api_orders.py      # Integración: Endpoints /api/orders, flujo efectivo/Mercado Pago, JSONB y notificaciones WhatsApp
+│   ├── test_api_payments.py    # Integración: Endpoints /api/payments/mercadopago/* (preferencia, webhook HMAC e idempotencia, confirm)
+│   ├── test_mercadopago_service.py # Unitarias: Servicio Mercado Pago (payload Checkout Pro, sandbox/prod, firma HMAC y mapeo de estados)
 │   ├── test_whatsapp_service.py # Unitarias: Servicio WhatsApp Cloud API (normalización E.164, payload plantilla y tolerancia a fallos)
 │   └── test_api_clients.py     # Integración: Endpoints /api/clients, CRUD, búsqueda/filtros y ciclo desactivar/activar cuenta
 │
@@ -39,16 +41,17 @@ Azomalli/
 │   ├── LoginPage.test.js       # Pantalla: Formulario, diseño Figma, credenciales y errores
 │   ├── ProductCustomizationModal.test.js # Modal: Pop-up de personalización (Figma 25:154)
 │   ├── CartPage.test.js        # Pantalla: Vista completa de carrito (Figma 15:10487)
-│   ├── CheckoutPage.test.js    # Pantalla: Calendario y confirmación de pedido (Figma 81:1413)
+│   ├── CheckoutPage.test.js    # Pantalla: Calendario, selector Efectivo vs Mercado Pago, redirección y manejo de error 503
+│   ├── paymentService.test.js  # Servicio: Llamadas a /api/payments/mercadopago/preference y /confirm + helpers de estado de pago
 │   ├── OrdersPage.test.js      # Pantalla: Mis pedidos en Tabla (Figma 15:10586) y Calendario (Figma 81:1619)
-│   ├── OrderDetailPage.test.js # Pantalla: Detalle del pedido y desglose de personalizaciones (Figma 81:1829)
+│   ├── OrderDetailPage.test.js # Pantalla: Detalle del pedido, confirmación automática (?payment_id), badge estado_pago y reintento MP
 │   ├── AdminCatalogPage.test.js# Pantalla: Catálogo de administración (Figma 15:10955), métricas y acciones
 │   ├── AdminProductCreatePage.test.js # Pantalla: Agregar producto (Figma 15:11113), formulario y vista previa
 │   ├── AdminProductEditPage.test.js   # Pantalla: Editar y archivar producto (Figma 15:11272)
 │   ├── AdminClientsPage.test.js       # Pantalla: Cartera de clientes (Figma 15:11664, 228:383, 228:571, 228:947)
 │   ├── AdminClientCreatePage.test.js  # Pantalla: Agregar cliente (Figma 228:7)
 │   ├── AdminClientEditPage.test.js    # Pantalla: Editar cliente (Figma 228:195)
-│   └── AdminOrdersPage.test.js        # Pantalla: Gestión administrativa de pedidos y actualización de estado
+│   └── AdminOrdersPage.test.js        # Pantalla: Gestión administrativa de pedidos, actualización de estado y badges de estado_pago
 │
 └── tests_e2e/                  # 🔹 Pruebas End-to-End (Playwright en Chromium Headless + Docker)
     ├── Dockerfile              # Runner oficial Playwright Python de Microsoft

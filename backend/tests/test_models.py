@@ -1,5 +1,5 @@
 import pytest
-from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago
+from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago, EstadoPago
 from app.models.cuenta import Cuenta
 from app.models.producto import Producto
 from app.models.pedido import Pedido
@@ -21,6 +21,12 @@ def test_enums_definitions():
 
     assert MetodoDePago.EFECTIVO.value == 'EFECTIVO'
     assert MetodoDePago.TRANSFERENCIA.value == 'TRANSFERENCIA'
+
+    assert EstadoPago.NO_APLICA.value == 'NO_APLICA'
+    assert EstadoPago.PENDIENTE.value == 'PENDIENTE'
+    assert EstadoPago.APROBADO.value == 'APROBADO'
+    assert EstadoPago.RECHAZADO.value == 'RECHAZADO'
+    assert EstadoPago.REEMBOLSADO.value == 'REEMBOLSADO'
 
 
 def test_cuenta_password_hashing(app):
@@ -117,6 +123,11 @@ def test_pedido_and_detalle_to_dict():
     assert dict_pedido["fecha_pedido"] == "2026-10-22"
     assert dict_pedido["fecha_entrega"] == "2026-10-26"
     assert dict_pedido["pago"] == "EFECTIVO"
+    assert dict_pedido["estado_pago"] == "NO_APLICA"
+    assert dict_pedido["mp_preference_id"] is None
+    assert dict_pedido["mp_payment_id"] is None
+    assert dict_pedido["mp_payment_status"] is None
+    assert dict_pedido["fecha_pago"] is None
     assert dict_pedido["monto_total"] == 100.00
     assert len(dict_pedido["detalles"]) == 1
 

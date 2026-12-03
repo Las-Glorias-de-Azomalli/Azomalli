@@ -11,7 +11,8 @@ from app.models.cuenta import Cuenta
 from app.models.pedido import Pedido
 from app.models.detalle_pedido import DetallePedido
 from app.models.token_recuperacion import TokenRecuperacion
-from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago
+from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago, EstadoPago
+from app.mercadopago_service import map_mp_status_to_estado_pago
 
 # Estados que se consideran "en curso" (aún no entregados ni cancelados)
 ESTADOS_EN_CURSO = (EstadoPedido.PENDIENTE, EstadoPedido.LISTO_PARA_RECOGER)
@@ -284,20 +285,26 @@ def _normalize_jsonb_option(opt, field_name=None):
 def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · recogida sin costo", pago="EFECTIVO"):
     """
     Crea un nuevo pedido asociado a la cuenta del usuario logeado.
-    El flujo solo admite pago en EFECTIVO.
+    Admite pago en EFECTIVO o TRANSFERENCIA (Mercado Pago Checkout Pro).
     Valida y almacena las opciones de personalización seleccionadas (JSONB) en DetallePedido.
     """
     cuenta = db.session.get(Cuenta, int(cuenta_id))
     if not cuenta or not cuenta.activo:
         raise ValueError("La cuenta de usuario no existe o se encuentra desactivada.")
 
-    # Validar que el pago sea únicamente en EFECTIVO
-    pago_str = str(pago).upper() if pago else ""
+    # Validar que el método de pago sea EFECTIVO o TRANSFERENCIA
+    pago_str = str(pago).strip().upper() if pago else ""
     if hasattr(pago, "value"):
         pago_str = pago.value.upper()
 
-    if pago_str not in ("EFECTIVO", MetodoDePago.EFECTIVO.value):
-        raise ValueError("El flujo de compra solo admite pago en efectivo.")
+    if pago_str == MetodoDePago.EFECTIVO.value:
+        pago_enum = MetodoDePago.EFECTIVO
+        estado_pago_inicial = EstadoPago.NO_APLICA
+    elif pago_str == MetodoDePago.TRANSFERENCIA.value:
+        pago_enum = MetodoDePago.TRANSFERENCIA
+        estado_pago_inicial = EstadoPago.PENDIENTE
+    else:
+        raise ValueError("Método de pago no permitido. Usa EFECTIVO o TRANSFERENCIA.")
 
     if not items or not isinstance(items, list) or len(items) == 0:
         raise ValueError("El pedido debe contener al menos un producto.")
@@ -327,7 +334,8 @@ def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · r
         fecha_entrega=parsed_fecha_entrega,
         lugar_entrega=lugar,
         estado=EstadoPedido.PENDIENTE,
-        pago=MetodoDePago.EFECTIVO,
+        pago=pago_enum,
+        estado_pago=estado_pago_inicial,
         monto_total=0.0
     )
     db.session.add(nuevo_pedido)
@@ -445,6 +453,106 @@ def update_order_status(pedido_id, nuevo_estado):
         )
 
     pedido.estado = estado_enum
+    db.session.commit()
+    return pedido.to_dict()
+
+
+def attach_mp_preference(pedido_id, preference_id):
+    """Guarda el identificador de preferencia de Mercado Pago asociado a un pedido."""
+    pedido = db.session.get(Pedido, int(pedido_id))
+    if not pedido:
+        return None
+    pedido.mp_preference_id = str(preference_id).strip()
+    db.session.commit()
+    return pedido.to_dict()
+
+
+def _parse_mp_datetime(raw_value):
+    """Parsea una fecha ISO-8601 de Mercado Pago a datetime UTC naive para PostgreSQL."""
+    if not raw_value:
+        return None
+    try:
+        parsed = datetime.datetime.fromisoformat(str(raw_value).replace("Z", "+00:00"))
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+        return parsed
+    except (TypeError, ValueError):
+        return None
+
+
+def sync_order_payment_from_mp(payment_data, expected_pedido_id=None):
+    """Sincroniza el estado de pago de un Pedido a partir de los datos reales de Mercado Pago.
+
+    - Verifica que ``external_reference`` corresponda a un pedido válido (y coincida con
+      ``expected_pedido_id`` si se proporciona).
+    - Valida consistencia del monto pagado cuando ``transaction_amount`` está presente.
+    - Es idempotente: no sobrescribe ``fecha_pago`` ni degrada un pago ya aprobado ante
+      notificaciones repetidas o intentos rechazados previos.
+    """
+    if not isinstance(payment_data, dict):
+        raise ValueError("Los datos del pago de Mercado Pago son inválidos.")
+
+    ext_ref = str(payment_data.get("external_reference") or "").strip()
+    if not ext_ref or not ext_ref.isdigit():
+        raise ValueError("El pago de Mercado Pago no contiene una referencia de pedido válida.")
+
+    pedido_id = int(ext_ref)
+    if expected_pedido_id is not None and pedido_id != int(expected_pedido_id):
+        raise ValueError("El pago consultado no corresponde al pedido especificado.")
+
+    pedido = db.session.get(Pedido, pedido_id)
+    if not pedido:
+        return None
+
+    tx_amount = payment_data.get("transaction_amount")
+    if tx_amount is not None:
+        try:
+            paid_amount = round(float(tx_amount), 2)
+        except (TypeError, ValueError):
+            raise ValueError("El monto reportado por Mercado Pago no es válido.")
+        expected_amount = round(float(pedido.monto_total or 0), 2)
+        if abs(paid_amount - expected_amount) > 0.01:
+            raise ValueError("El monto del pago no coincide con el total del pedido.")
+
+    mp_payment_id = str(payment_data.get("id") or "").strip() or None
+    mp_status = str(payment_data.get("status") or "").strip().lower() or None
+    nuevo_estado_pago = map_mp_status_to_estado_pago(mp_status)
+
+    estado_actual_raw = (
+        pedido.estado_pago.value
+        if hasattr(pedido.estado_pago, "value")
+        else (str(pedido.estado_pago) if pedido.estado_pago is not None else EstadoPago.NO_APLICA.value)
+    )
+    estado_actual = EstadoPago(estado_actual_raw)
+
+    # Idempotencia: si ya está aprobado con el mismo pago, no sobrescribir fecha_pago
+    if (
+        estado_actual == EstadoPago.APROBADO
+        and nuevo_estado_pago == EstadoPago.APROBADO
+        and mp_payment_id
+        and pedido.mp_payment_id == mp_payment_id
+    ):
+        return pedido.to_dict()
+
+    # Proteger un pago ya aprobado contra webhooks tardíos de intentos anteriores fallidos/pendientes
+    if estado_actual == EstadoPago.APROBADO and nuevo_estado_pago in (
+        EstadoPago.PENDIENTE,
+        EstadoPago.RECHAZADO,
+    ):
+        return pedido.to_dict()
+
+    pedido.estado_pago = nuevo_estado_pago
+    if mp_payment_id:
+        pedido.mp_payment_id = mp_payment_id
+    if mp_status:
+        pedido.mp_payment_status = mp_status
+
+    if nuevo_estado_pago == EstadoPago.APROBADO and pedido.fecha_pago is None:
+        pedido.fecha_pago = (
+            _parse_mp_datetime(payment_data.get("date_approved"))
+            or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+        )
+
     db.session.commit()
     return pedido.to_dict()
 
@@ -703,6 +811,11 @@ def _serialize_client(cuenta: Cuenta, include_orders: bool = True):
                 "lugar_entrega": p.lugar_entrega,
                 "estado": p.estado.value if hasattr(p.estado, "value") else str(p.estado),
                 "pago": p.pago.value if hasattr(p.pago, "value") else str(p.pago),
+                "estado_pago": (
+                    p.estado_pago.value
+                    if hasattr(p.estado_pago, "value")
+                    else (str(p.estado_pago) if p.estado_pago is not None else EstadoPago.NO_APLICA.value)
+                ),
                 "monto_total": float(p.monto_total) if p.monto_total is not None else 0.0,
                 "total_piezas": sum(d.cantidad for d in p.detalles) if p.detalles else 0,
             }

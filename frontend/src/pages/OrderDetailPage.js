@@ -8,6 +8,13 @@ import {
   updateOrderStatus,
   formatWhatsAppNotificationSummary
 } from '../services/orderService';
+import {
+  createMercadoPagoPreference,
+  confirmMercadoPagoPayment,
+  redirectToCheckout,
+  getPaymentStatusInfo,
+  getPaymentMethodLabel
+} from '../services/paymentService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
 import { ORDER_STATUS_OPTIONS, TERMINAL_ORDER_STATUSES } from './AdminOrdersPage';
 
@@ -41,6 +48,8 @@ export function OrderDetailPage({
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState(null); // { type: 'success' | 'error', text: string }
   const [confirmTerminalStatus, setConfirmTerminalStatus] = useState(null);
+  const [paymentFeedback, setPaymentFeedback] = useState(null); // { type: 'success' | 'info' | 'error', text: string }
+  const [initiatingPayment, setInitiatingPayment] = useState(false);
 
   const isAdmin = Boolean(user?.rol === 'ADMINISTRADOR');
   const useAdminShell = Boolean(isAdminView && isAdmin);
@@ -82,6 +91,69 @@ export function OrderDetailPage({
           return;
         }
 
+        // Si el navegador retorna de Mercado Pago con ?payment_id=... (o collection_id),
+        // verificar el estado real del pago en el backend antes de mostrar el pedido.
+        if (!silent && typeof window !== 'undefined' && window.location.search) {
+          const searchParams = new URLSearchParams(window.location.search);
+          const rawPaymentId =
+            searchParams.get('payment_id') || searchParams.get('collection_id') || '';
+          const cleanedPaymentId =
+            rawPaymentId && rawPaymentId.trim().toLowerCase() !== 'null'
+              ? rawPaymentId.trim()
+              : '';
+          const mpReturn = (searchParams.get('mp_return') || '').trim().toLowerCase();
+
+          if (cleanedPaymentId || mpReturn) {
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+
+          if (cleanedPaymentId) {
+            try {
+              const confirmRes = await confirmMercadoPagoPayment(
+                numericId,
+                cleanedPaymentId,
+                token
+              );
+              const confirmedOrder = confirmRes?.pedido || null;
+              if (isMounted && confirmedOrder) {
+                setOrder(confirmedOrder);
+                setSelectedStatus(String(confirmedOrder.estado || '').toUpperCase());
+                const ep = String(confirmedOrder.estado_pago || '').toUpperCase();
+                if (ep === 'APROBADO') {
+                  const msg = 'Pago confirmado por Mercado Pago.';
+                  setPaymentFeedback({ type: 'success', text: msg });
+                  if (onShowToast) onShowToast(msg);
+                } else if (ep === 'RECHAZADO') {
+                  const msg = 'El pago fue rechazado por Mercado Pago. Puedes intentarlo nuevamente.';
+                  setPaymentFeedback({ type: 'error', text: msg });
+                  if (onShowToast) onShowToast(msg, 'error');
+                } else if (ep === 'PENDIENTE') {
+                  const msg = 'Tu pago está pendiente de acreditación en Mercado Pago.';
+                  setPaymentFeedback({ type: 'info', text: msg });
+                } else if (ep === 'REEMBOLSADO') {
+                  setPaymentFeedback({
+                    type: 'info',
+                    text: 'El pago de este pedido se encuentra reembolsado.'
+                  });
+                }
+                return;
+              }
+            } catch (confirmErr) {
+              if (isMounted) {
+                const errMsg =
+                  confirmErr.message || 'No se pudo verificar el pago con Mercado Pago.';
+                setPaymentFeedback({ type: 'error', text: errMsg });
+                if (onShowToast) onShowToast(errMsg, 'error');
+              }
+            }
+          } else if (mpReturn === 'failure' && isMounted) {
+            setPaymentFeedback({
+              type: 'error',
+              text: 'El pago en Mercado Pago no se completó. Puedes intentarlo nuevamente desde aquí.'
+            });
+          }
+        }
+
         const apiOrder = await fetchOrderById(numericId, token);
         if (isMounted) {
           if (apiOrder) {
@@ -115,7 +187,25 @@ export function OrderDetailPage({
       window.removeEventListener('focus', handleRefresh);
       document.removeEventListener('visibilitychange', handleRefresh);
     };
-  }, [orderId, token, isAuthenticated]);
+  }, [orderId, token, isAuthenticated, onShowToast]);
+
+  const handlePayWithMercadoPago = async () => {
+    if (!order) return;
+    try {
+      setInitiatingPayment(true);
+      setPaymentFeedback(null);
+      const pref = await createMercadoPagoPreference(order.pedido_id, token);
+      if (!pref || !pref.checkout_url) {
+        throw new Error('Mercado Pago no devolvió una URL de checkout válida.');
+      }
+      redirectToCheckout(pref.checkout_url);
+    } catch (err) {
+      const msg = err.message || 'No se pudo iniciar el pago con Mercado Pago.';
+      setPaymentFeedback({ type: 'error', text: msg });
+      if (onShowToast) onShowToast(msg, 'error');
+      setInitiatingPayment(false);
+    }
+  };
 
   const executeStatusUpdate = async (targetStatus) => {
     if (!order) return;
@@ -268,6 +358,15 @@ export function OrderDetailPage({
   const currentStatusUpper = String(order.estado || '').toUpperCase();
   const isTerminalStatus = TERMINAL_ORDER_STATUSES.has(currentStatusUpper);
   const st = getStatusInfo(currentStatusUpper);
+  const pagoUpper = String(order.pago || '').toUpperCase();
+  const isOnlinePayment = pagoUpper === 'TRANSFERENCIA';
+  const estadoPagoUpper = String(order.estado_pago || '').toUpperCase();
+  const paymentStatusInfo = isOnlinePayment ? getPaymentStatusInfo(estadoPagoUpper) : null;
+  const canPayOnlineNow =
+    isOnlinePayment &&
+    !useAdminShell &&
+    !isTerminalStatus &&
+    (estadoPagoUpper === 'PENDIENTE' || estadoPagoUpper === 'RECHAZADO');
   const formattedCode = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
   const buyerName =
     order.cliente_nombre ||
@@ -330,6 +429,51 @@ export function OrderDetailPage({
             </strong>
           </div>
         </div>
+
+        {/* Aviso y acción de pago en línea con Mercado Pago */}
+        {(paymentFeedback || canPayOnlineNow) && (
+          <section
+            className="order-payment-action-card"
+            id="order-payment-section"
+            aria-label="Estado y pago en línea"
+          >
+            {paymentFeedback && (
+              <p
+                id="order-payment-feedback"
+                role={paymentFeedback.type === 'error' ? 'alert' : 'status'}
+                className={`order-payment-feedback is-${paymentFeedback.type}`}
+              >
+                {paymentFeedback.text}
+              </p>
+            )}
+
+            {canPayOnlineNow && (
+              <div className="order-payment-cta-row">
+                <div className="order-payment-cta-copy">
+                  <h3 className="order-payment-cta-title">
+                    {estadoPagoUpper === 'RECHAZADO'
+                      ? 'Reintentar pago en línea'
+                      : 'Completa el pago de tu pedido'}
+                  </h3>
+                  <p className="order-payment-cta-desc">
+                    Paga con tarjeta de débito, crédito o transferencia SPEI a través de Mercado Pago.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  id="btn-pay-mercadopago"
+                  className="btn-pay-mercadopago"
+                  disabled={initiatingPayment}
+                  onClick={handlePayWithMercadoPago}
+                >
+                  {initiatingPayment
+                    ? 'Redirigiendo a Mercado Pago...'
+                    : 'Pagar ahora con Mercado Pago'}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Gestión de estado para ADMINISTRADOR */}
         {isAdmin && (
@@ -428,8 +572,26 @@ export function OrderDetailPage({
 
               <div className="info-cell">
                 <span className="info-cell-label">Método de pago</span>
-                <strong className="info-cell-value">{order.pago || 'Efectivo'}</strong>
-                <span className="info-cell-hint">Método registrado; no indica el estado del pago.</span>
+                <strong className="info-cell-value">{getPaymentMethodLabel(order.pago)}</strong>
+                {isOnlinePayment ? (
+                  <div className="order-payment-meta">
+                    {paymentStatusInfo && (
+                      <span
+                        id="order-payment-status-badge"
+                        className={`status-pill payment-status-pill ${paymentStatusInfo.badgeClass}`}
+                      >
+                        {paymentStatusInfo.label}
+                      </span>
+                    )}
+                    {order.mp_payment_id && (
+                      <span className="info-cell-hint">
+                        Referencia MP: #{order.mp_payment_id}
+                      </span>
+                    )}
+                  </div>
+                ) : pagoUpper === 'EFECTIVO' ? (
+                  <span className="info-cell-hint">Pago al recoger en panadería.</span>
+                ) : null}
               </div>
 
               <div className="info-cell">

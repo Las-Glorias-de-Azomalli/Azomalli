@@ -34,6 +34,12 @@ export const API_ENDPOINTS = {
     UPDATE_STATUS: (id) => `${API_BASE_URL}/api/orders/${id}/status`,
   },
 
+  // Pagos en línea (Mercado Pago Checkout Pro)
+  PAYMENTS: {
+    MP_PREFERENCE: `${API_BASE_URL}/api/payments/mercadopago/preference`,
+    MP_CONFIRM: `${API_BASE_URL}/api/payments/mercadopago/confirm`,
+  },
+
   // Autenticación y Cuentas
   AUTH: {
     LOGIN: `${API_BASE_URL}/api/auth/login`,
