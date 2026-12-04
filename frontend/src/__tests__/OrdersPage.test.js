@@ -203,6 +203,98 @@ describe('Pantalla OrdersPage (Figma 15:10586 y 81:1619)', () => {
       expect(screen.getByText('Noviembre 2026')).toBeInTheDocument();
       expect(screen.getByText('AG-2002')).toBeInTheDocument();
       expect(screen.getByText('AG-2001')).toBeInTheDocument();
+      expect(screen.getByText('2 entregas en este mes')).toBeInTheDocument();
     });
+  });
+
+  test('Agrupa visualmente los pedidos que coinciden el mismo día en la vista Tabla y permite colapsarlos', async () => {
+    const sameDayOrders = [
+      {
+        pedido_id: 3001,
+        codigo_pedido: 'AG-3001',
+        fecha_pedido: '2026-11-08',
+        fecha_entrega: '2026-11-10',
+        lugar_entrega: 'Panadería · recogida sin costo',
+        estado: 'PENDIENTE',
+        pago: 'EFECTIVO',
+        monto_total: 150.0,
+        total_piezas: 4
+      },
+      {
+        pedido_id: 3002,
+        codigo_pedido: 'AG-3002',
+        fecha_pedido: '2026-11-09',
+        fecha_entrega: '2026-11-10',
+        lugar_entrega: 'Panadería · recogida sin costo',
+        estado: 'LISTO_PARA_RECOGER',
+        pago: 'TRANSFERENCIA',
+        monto_total: 220.0,
+        total_piezas: 6
+      },
+      {
+        pedido_id: 3003,
+        codigo_pedido: 'AG-3003',
+        fecha_pedido: '2026-11-09',
+        fecha_entrega: '2026-11-10',
+        lugar_entrega: 'Panadería',
+        estado: 'CANCELADO',
+        pago: 'EFECTIVO',
+        monto_total: 90.0,
+        total_piezas: 2
+      },
+      {
+        pedido_id: 3004,
+        codigo_pedido: 'AG-3004',
+        fecha_pedido: '2026-11-05',
+        fecha_entrega: '2026-11-06',
+        lugar_entrega: 'Panadería',
+        estado: 'ENTREGADO',
+        pago: 'EFECTIVO',
+        monto_total: 80.0,
+        total_piezas: 2
+      }
+    ];
+
+    jest.spyOn(OrderServiceModule, 'fetchUserOrders').mockResolvedValue(sameDayOrders);
+
+    render(<OrdersPage />);
+
+    // Encabezado del grupo para los 3 pedidos del 10 nov 2026 (excluye cancelado en total activo y piezas)
+    await waitFor(() => {
+      expect(screen.getByText('Entregas del 10 nov 2026')).toBeInTheDocument();
+    });
+    expect(screen.getByText('3 pedidos')).toBeInTheDocument();
+    expect(screen.getByText(/10 piezas/i)).toBeInTheDocument();
+    expect(screen.getByText('$370.00')).toBeInTheDocument();
+
+    // Formateo legible de métodos de pago ENUM
+    expect(screen.getAllByText('Efectivo').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Transferencia')).toBeInTheDocument();
+
+    // El día con un solo pedido (06 nov 2026) no genera encabezado de grupo
+    expect(screen.queryByText('Entregas del 06 nov 2026')).not.toBeInTheDocument();
+    expect(screen.getByText('AG-3004')).toBeInTheDocument();
+
+    // Colapsar y volver a expandir el grupo del 10 nov 2026
+    const toggleBtn = screen.getByRole('button', { name: /Ocultar/i });
+    fireEvent.click(toggleBtn);
+    expect(screen.queryByText('AG-3001')).not.toBeInTheDocument();
+    expect(screen.queryByText('AG-3002')).not.toBeInTheDocument();
+    expect(screen.getByText('AG-3004')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Mostrar/i }));
+    expect(screen.getByText('AG-3001')).toBeInTheDocument();
+    expect(screen.getByText('AG-3002')).toBeInTheDocument();
+
+    // Al filtrar por En curso, el grupo pasa a 2 pedidos activos (sin cancelado ni entregado)
+    fireEvent.click(screen.getByRole('tab', { name: /En curso/i }));
+    expect(screen.getByText('2 pedidos')).toBeInTheDocument();
+    expect(screen.queryByText('AG-3003')).not.toBeInTheDocument();
+    expect(screen.queryByText('AG-3004')).not.toBeInTheDocument();
+
+    // En vista calendario también muestra insignia de varios pedidos en el mismo día y conteo real del mes
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendario' }));
+    expect(screen.getByText('2 pedidos')).toBeInTheDocument();
+    expect(screen.getByText('2 entregas en este mes')).toBeInTheDocument();
   });
 });

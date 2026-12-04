@@ -171,6 +171,74 @@ export function formatPrice(amount) {
   }).format(amount ?? 0);
 }
 
+export function formatPaymentMethod(pago) {
+  const raw = String(pago || '').trim();
+  if (!raw) return 'Efectivo';
+  const upper = raw.toUpperCase();
+  if (upper === 'EFECTIVO') return 'Efectivo';
+  if (upper === 'TRANSFERENCIA') return 'Transferencia';
+  return raw;
+}
+
+export function getOrderPieces(pedido) {
+  if (!pedido) return 0;
+  if (typeof pedido.total_piezas === 'number' && pedido.total_piezas > 0) {
+    return pedido.total_piezas;
+  }
+  if (Array.isArray(pedido.detalles)) {
+    return pedido.detalles.reduce((acc, d) => acc + (Number(d.cantidad) || 0), 0);
+  }
+  return 0;
+}
+
+export function groupOrdersByDeliveryDate(orderList) {
+  if (!Array.isArray(orderList) || orderList.length === 0) {
+    return [];
+  }
+
+  const groupsMap = new Map();
+  orderList.forEach((pedido) => {
+    const rawDate = String(pedido.fecha_entrega || pedido.fecha_pedido || '').split('T')[0];
+    const dateKey = rawDate || 'sin-fecha';
+    if (!groupsMap.has(dateKey)) {
+      groupsMap.set(dateKey, []);
+    }
+    groupsMap.get(dateKey).push(pedido);
+  });
+
+  return Array.from(groupsMap.entries()).map(([dateKey, groupOrders]) => {
+    let totalPieces = 0;
+    let dayTotal = 0;
+    let hasCancelled = false;
+    let inProgressCount = 0;
+
+    groupOrders.forEach((ord) => {
+      const st = getStatusInfo(ord.estado);
+      const isCancelled = String(ord.estado || '').toUpperCase() === 'CANCELADO';
+      if (st.isInProgress) {
+        inProgressCount += 1;
+      }
+      if (isCancelled) {
+        hasCancelled = true;
+      } else {
+        totalPieces += getOrderPieces(ord);
+        dayTotal += Number(ord.monto_total) || 0;
+      }
+    });
+
+    return {
+      dateKey,
+      dateLabel: dateKey !== 'sin-fecha' ? formatOrderDate(dateKey) : 'Fecha por confirmar',
+      orders: groupOrders,
+      isMultiOrder: groupOrders.length > 1,
+      totalPieces,
+      dayTotal: Math.round(dayTotal * 100) / 100,
+      hasCancelled,
+      inProgressCount
+    };
+  });
+}
+
 export function getStatusInfo(status) {
   const s = String(status || '').toUpperCase();
   if (s === 'PENDIENTE' || s === 'EN PREPARACION' || s === 'EN PREPARACIÓN') {
@@ -279,6 +347,7 @@ export function OrdersPage({
   const [loading, setLoading] = useState(!initialOrders);
   const [currentView, setCurrentView] = useState(initialView); // 'table' | 'calendar'
   const [statusFilter, setStatusFilter] = useState(initialStatus); // 'todos' | 'en_curso'
+  const [collapsedDates, setCollapsedDates] = useState({});
 
   // Para navegación de calendario: empezar desde el mes del pedido activo más antiguo
   const [calendarDate, setCalendarDate] = useState(() => getInitialCalendarDate(initialOrders));
@@ -360,6 +429,18 @@ export function OrdersPage({
     return orders;
   }, [orders, statusFilter]);
 
+  // Agrupación por fecha de entrega para la vista de tabla
+  const tableOrderGroups = useMemo(() => {
+    return groupOrdersByDeliveryDate(filteredOrders);
+  }, [filteredOrders]);
+
+  const toggleDateGroup = (dateKey) => {
+    setCollapsedDates((prev) => ({
+      ...prev,
+      [dateKey]: !prev[dateKey]
+    }));
+  };
+
   // Construcción de la matriz para el calendario
   const currentYear = calendarDate.getFullYear();
   const currentMonth = calendarDate.getMonth();
@@ -439,6 +520,17 @@ export function OrdersPage({
       return !visibleDatesSet.has(d);
     });
   }, [filteredOrders, visibleDatesSet]);
+
+  // Total de entregas en el mes mostrado en el calendario
+  const currentMonthOrdersCount = useMemo(() => {
+    const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+    return Object.entries(ordersByDate).reduce((sum, [dateKey, list]) => {
+      if (dateKey.startsWith(monthPrefix)) {
+        return sum + list.length;
+      }
+      return sum;
+    }, 0);
+  }, [ordersByDate, currentYear, currentMonth]);
 
   const handlePrevMonth = () => {
     setCalendarDate(new Date(currentYear, currentMonth - 1, 1));
@@ -579,29 +671,129 @@ export function OrdersPage({
                     </p>
                   </div>
                 ) : (
-                  filteredOrders.map((pedido) => {
-                    const st = getStatusInfo(pedido.estado);
-                    const formattedCode = pedido.codigo_pedido || `AG-${String(pedido.pedido_id).padStart(4, '0')}`;
+                  tableOrderGroups.map((group) => {
+                    const renderOrderRow = (pedido, options = {}) => {
+                      const { isGrouped = false, isLastInGroup = false } = options;
+                      const st = getStatusInfo(pedido.estado);
+                      const formattedCode = pedido.codigo_pedido || `AG-${String(pedido.pedido_id).padStart(4, '0')}`;
+                      const pieces = getOrderPieces(pedido);
+
+                      return (
+                        <div
+                          key={pedido.pedido_id}
+                          className={`orders-table-row ${isGrouped ? 'is-grouped-row' : ''} ${isLastInGroup ? 'is-last-in-group' : ''}`}
+                          data-order-id={pedido.pedido_id}
+                        >
+                          <span className="col-cell col-id order-id-stack">
+                            <span className="order-code-text">{formattedCode}</span>
+                            {pieces > 0 && (
+                              <span className="order-code-subtext">
+                                {pieces} {pieces === 1 ? 'pieza' : 'piezas'}
+                              </span>
+                            )}
+                          </span>
+                          <span className="col-cell col-date order-date-cell">
+                            {formatOrderDate(pedido.fecha_pedido)}
+                          </span>
+                          <span className={`col-cell col-date order-date-cell ${isGrouped ? 'is-grouped-date' : ''}`}>
+                            {formatOrderDate(pedido.fecha_entrega)}
+                          </span>
+                          <span className="col-cell col-place order-place-cell" title={pedido.lugar_entrega || 'Panadería'}>
+                            {pedido.lugar_entrega || 'Panadería'}
+                          </span>
+                          <span className="col-cell col-status">
+                            <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+                          </span>
+                          <span className="col-cell col-payment order-payment-cell">
+                            {formatPaymentMethod(pedido.pago)}
+                          </span>
+                          <span className="col-cell col-total order-total-cell">
+                            {formatPrice(pedido.monto_total)}
+                          </span>
+                          <span className="col-cell col-action">
+                            <button
+                              type="button"
+                              className="btn-view-order-detail"
+                              onClick={() => handleViewOrderDetail(pedido.pedido_id)}
+                            >
+                              Ver detalle
+                            </button>
+                          </span>
+                        </div>
+                      );
+                    };
+
+                    if (!group.isMultiOrder) {
+                      return renderOrderRow(group.orders[0]);
+                    }
+
+                    const isCollapsed = Boolean(collapsedDates[group.dateKey]);
                     return (
-                      <div key={pedido.pedido_id} className="orders-table-row" data-order-id={pedido.pedido_id}>
-                        <span className="col-cell col-id order-code-text">{formattedCode}</span>
-                        <span className="col-cell col-date order-date-cell">{formatOrderDate(pedido.fecha_pedido)}</span>
-                        <span className="col-cell col-date order-date-cell">{formatOrderDate(pedido.fecha_entrega)}</span>
-                        <span className="col-cell col-place order-place-cell">{pedido.lugar_entrega || 'Panadería'}</span>
-                        <span className="col-cell col-status">
-                          <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
-                        </span>
-                        <span className="col-cell col-payment order-payment-cell">{pedido.pago || 'Efectivo'}</span>
-                        <span className="col-cell col-total order-total-cell">{formatPrice(pedido.monto_total)}</span>
-                        <span className="col-cell col-action">
-                          <button
-                            type="button"
-                            className="btn-view-order-detail"
-                            onClick={() => handleViewOrderDetail(pedido.pedido_id)}
-                          >
-                            Ver detalle
-                          </button>
-                        </span>
+                      <div
+                        key={`day-group-${group.dateKey}`}
+                        className={`orders-day-group ${isCollapsed ? 'is-collapsed' : ''}`}
+                        data-delivery-date={group.dateKey}
+                      >
+                        <div className="orders-day-group-header">
+                          <div className="orders-day-group-title-wrap">
+                            <span className="orders-day-group-icon" aria-hidden="true">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                <line x1="16" y1="2" x2="16" y2="6"></line>
+                                <line x1="8" y1="2" x2="8" y2="6"></line>
+                                <line x1="3" y1="10" x2="21" y2="10"></line>
+                              </svg>
+                            </span>
+                            <span className="orders-day-group-date">
+                              Entregas del {group.dateLabel}
+                            </span>
+                            <span className="orders-day-group-count">
+                              {group.orders.length} pedidos
+                            </span>
+                            {group.totalPieces > 0 && (
+                              <span className="orders-day-group-meta">
+                                · {group.totalPieces} {group.totalPieces === 1 ? 'pieza' : 'piezas'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="orders-day-group-right">
+                            <span className="orders-day-group-total">
+                              {group.hasCancelled ? 'Total activo del día:' : 'Total del día:'}{' '}
+                              <strong>{formatPrice(group.dayTotal)}</strong>
+                            </span>
+                            <button
+                              type="button"
+                              className="orders-day-group-toggle"
+                              onClick={() => toggleDateGroup(group.dateKey)}
+                              aria-expanded={!isCollapsed}
+                            >
+                              <span>{isCollapsed ? 'Mostrar' : 'Ocultar'}</span>
+                              <svg
+                                className={`orders-day-group-chevron ${isCollapsed ? 'is-rotated' : ''}`}
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.2"
+                              >
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                              </svg>
+                            </button>
+                          </div>
+                        </div>
+
+                        {!isCollapsed && (
+                          <div className="orders-day-group-rows">
+                            {group.orders.map((pedido, idx) =>
+                              renderOrderRow(pedido, {
+                                isGrouped: true,
+                                isLastInGroup: idx === group.orders.length - 1
+                              })
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })
@@ -675,49 +867,58 @@ export function OrdersPage({
                       >
                         <div className="cell-top-bar">
                           <span className="cell-day-num">{cell.displayLabel}</span>
-                          {isToday && <span className="today-badge-text">Hoy</span>}
+                          <div className="cell-top-badges">
+                            {dayOrders.length > 1 && (
+                              <span className="calendar-day-count-badge">
+                                {dayOrders.length} pedidos
+                              </span>
+                            )}
+                            {isToday && <span className="today-badge-text">Hoy</span>}
+                          </div>
                         </div>
 
                         {/* Tarjetas de pedido dentro del día */}
-                        {dayOrders.map((ord) => {
-                          const st = getStatusInfo(ord.estado);
-                          const pieces = ord.total_piezas || (ord.detalles ? ord.detalles.reduce((acc, d) => acc + d.cantidad, 0) : 0);
-                          const formattedCode = ord.codigo_pedido || `AG-${String(ord.pedido_id).padStart(4, '0')}`;
+                        <div className={`calendar-cell-orders-stack ${dayOrders.length > 1 ? 'has-multiple' : ''}`}>
+                          {dayOrders.map((ord) => {
+                            const st = getStatusInfo(ord.estado);
+                            const pieces = getOrderPieces(ord);
+                            const formattedCode = ord.codigo_pedido || `AG-${String(ord.pedido_id).padStart(4, '0')}`;
 
-                          return (
-                            <div
-                              key={ord.pedido_id}
-                              className={`order-day-card ${st.isInProgress ? 'order-card-in-progress' : 'order-card-completed'}`}
-                            >
-                              <div className="order-day-card-header">
-                                <span className="day-order-code">{formattedCode}</span>
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <line x1="7" y1="17" x2="17" y2="7"></line>
-                                  <polyline points="7 7 17 7 17 17"></polyline>
-                                </svg>
-                              </div>
-
-                              <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
-
-                              <div className="day-order-details">
-                                <span className="day-order-amount-pieces">
-                                  {formatPrice(ord.monto_total)} · {pieces} {pieces === 1 ? 'pieza' : 'piezas'}
-                                </span>
-                                <span className="day-order-meta">
-                                  {ord.lugar_entrega || 'Panadería'} · {ord.pago || 'Efectivo'}
-                                </span>
-                              </div>
-
-                              <button
-                                type="button"
-                                className="day-order-link-detail"
-                                onClick={() => handleViewOrderDetail(ord.pedido_id)}
+                            return (
+                              <div
+                                key={ord.pedido_id}
+                                className={`order-day-card ${st.isInProgress ? 'order-card-in-progress' : 'order-card-completed'}`}
                               >
-                                Ver detalle
-                              </button>
-                            </div>
-                          );
-                        })}
+                                <div className="order-day-card-header">
+                                  <span className="day-order-code">{formattedCode}</span>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <line x1="7" y1="17" x2="17" y2="7"></line>
+                                    <polyline points="7 7 17 7 17 17"></polyline>
+                                  </svg>
+                                </div>
+
+                                <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+
+                                <div className="day-order-details">
+                                  <span className="day-order-amount-pieces">
+                                    {formatPrice(ord.monto_total)} · {pieces} {pieces === 1 ? 'pieza' : 'piezas'}
+                                  </span>
+                                  <span className="day-order-meta">
+                                    {ord.lugar_entrega || 'Panadería'} · {formatPaymentMethod(ord.pago)}
+                                  </span>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  className="day-order-link-detail"
+                                  onClick={() => handleViewOrderDetail(ord.pedido_id)}
+                                >
+                                  Ver detalle
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     );
                   })}
@@ -726,9 +927,9 @@ export function OrdersPage({
                 {/* Resumen del mes */}
                 <div className="calendar-footer-summary">
                   <span className="calendar-summary-stat">
-                    {ordersByDate[Object.keys(ordersByDate).find((k) => k.startsWith(`${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`))]
-                      ? '1 entrega en este mes'
-                      : `${filteredOrders.length} entregas registradas`}
+                    {currentMonthOrdersCount > 0
+                      ? `${currentMonthOrdersCount} ${currentMonthOrdersCount === 1 ? 'entrega' : 'entregas'} en este mes`
+                      : `${filteredOrders.length} ${filteredOrders.length === 1 ? 'entrega registrada' : 'entregas registradas'}`}
                   </span>
                   <span className="calendar-currency-stat">Importes en MXN</span>
                 </div>
