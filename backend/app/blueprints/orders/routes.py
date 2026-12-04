@@ -1,0 +1,313 @@
+"""Rutas y controladores del módulo de Pedidos."""
+
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
+from app.database import db
+from app.services import (
+    create_order,
+    get_orders_by_user,
+    get_order_by_id,
+    update_order_status,
+    TransicionEstadoInvalida,
+)
+from app.models.cuenta import Cuenta
+from app.models.pedido import Pedido
+from app.models.enums import RolDeUsuario
+from app.whatsapp_service import send_order_status_whatsapp
+
+orders_bp = Blueprint('orders', __name__)
+
+
+def _is_admin_user(current_cuenta_id, claims):
+    """Verifica si el usuario autenticado tiene rol ADMINISTRADOR en el token o en la base de datos."""
+    if claims and claims.get("rol") == RolDeUsuario.ADMINISTRADOR.value:
+        return True
+    try:
+        cuenta = db.session.get(Cuenta, int(current_cuenta_id))
+        if cuenta:
+            rol_str = cuenta.rol.value if hasattr(cuenta.rol, "value") else str(cuenta.rol)
+            return rol_str == RolDeUsuario.ADMINISTRADOR.value
+    except Exception:
+        pass
+    return False
+
+
+@orders_bp.route('', methods=['POST'], strict_slashes=False)
+@jwt_required()
+def create():
+    """
+    Crear un nuevo pedido para el usuario autenticado.
+    Admite pago en EFECTIVO o TRANSFERENCIA (Mercado Pago Checkout Pro).
+    ---
+    tags:
+      - Pedidos
+    security:
+      - BearerAuth: []
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required:
+            - items
+            - fecha_entrega
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required:
+                  - producto_id
+                  - cantidad
+                properties:
+                  producto_id:
+                    type: integer
+                  cantidad:
+                    type: integer
+                  precio_unitario:
+                    type: number
+                  sabor:
+                    type: object
+                  topping:
+                    type: object
+                  relleno:
+                    type: object
+                  notas:
+                    type: string
+            fecha_entrega:
+              type: string
+              example: "2026-10-26"
+            lugar_entrega:
+              type: string
+              example: "Panadería · recogida sin costo"
+            pago:
+              type: string
+              example: "EFECTIVO"
+    responses:
+      201:
+        description: Pedido registrado exitosamente.
+      400:
+        description: Datos faltantes, método de pago no permitido o validación fallida.
+      401:
+        description: No autorizado.
+    """
+    current_cuenta_id = get_jwt_identity()
+    data = request.get_json() or {}
+
+    items = data.get('items')
+    fecha_entrega = data.get('fecha_entrega')
+    lugar_entrega = data.get('lugar_entrega', "Panadería · recogida sin costo")
+    pago = data.get('pago', "EFECTIVO")
+
+    if not items or not isinstance(items, list):
+        return jsonify({"error": "El pedido debe contener una lista de items válidos."}), 400
+
+    if not fecha_entrega:
+        return jsonify({"error": "La fecha de entrega es obligatoria."}), 400
+
+    try:
+        nuevo_pedido = create_order(
+            cuenta_id=current_cuenta_id,
+            items=items,
+            fecha_entrega=fecha_entrega,
+            lugar_entrega=lugar_entrega,
+            pago=pago
+        )
+        return jsonify({
+            "success": True,
+            "message": "¡Pedido realizado con éxito!",
+            "pedido": nuevo_pedido,
+            "order_id": f"GLO-{nuevo_pedido['pedido_id']:04d}"
+        }), 201
+    except ValueError as e:
+        return jsonify({"error": str(e), "success": False}), 400
+    except Exception as e:
+        return jsonify({"error": "Error interno al procesar el pedido.", "details": str(e), "success": False}), 500
+
+
+@orders_bp.route('', methods=['GET'], strict_slashes=False)
+@jwt_required()
+def list_orders():
+    """
+    Listar pedidos del usuario autenticado (o todos los pedidos del sistema si es administrador).
+    ---
+    tags:
+      - Pedidos
+    security:
+      - BearerAuth: []
+    parameters:
+      - in: query
+        name: estado
+        type: string
+        description: Filtro opcional por estado (PENDIENTE, LISTO_PARA_RECOGER, ENTREGADO, CANCELADO, EN_CURSO = PENDIENTE + LISTO_PARA_RECOGER)
+    responses:
+      200:
+        description: Lista de pedidos.
+      401:
+        description: No autorizado.
+    """
+    current_cuenta_id = get_jwt_identity()
+    claims = get_jwt()
+    is_admin = _is_admin_user(current_cuenta_id, claims)
+    estado = request.args.get('estado')
+    orders = get_orders_by_user(current_cuenta_id, estado=estado, include_all=is_admin)
+    return jsonify({"success": True, "orders": orders}), 200
+
+
+@orders_bp.route('/<int:pedido_id>', methods=['GET'])
+@jwt_required()
+def get_order(pedido_id):
+    """
+    Consultar detalles de un pedido específico.
+    ---
+    tags:
+      - Pedidos
+    security:
+      - BearerAuth: []
+    responses:
+      200:
+        description: Detalles del pedido.
+      403:
+        description: No autorizado para ver este pedido.
+      404:
+        description: Pedido no encontrado.
+    """
+    current_cuenta_id = get_jwt_identity()
+    claims = get_jwt()
+    is_admin = _is_admin_user(current_cuenta_id, claims)
+
+    order = get_order_by_id(pedido_id)
+    if not order:
+        return jsonify({"error": "Pedido no encontrado"}), 404
+
+    # Verificar que pertenezca al usuario logeado a menos que sea administrador
+    if order["cuenta_id"] != int(current_cuenta_id) and not is_admin:
+        return jsonify({"error": "No tienes permiso para consultar este pedido."}), 403
+
+    return jsonify({"success": True, "pedido": order}), 200
+
+
+@orders_bp.route('/<int:pedido_id>/status', methods=['PATCH'])
+@jwt_required()
+def change_order_status(pedido_id):
+    """
+    Cambiar el estado de un pedido (solo ADMINISTRADOR).
+    Los pedidos ENTREGADO o CANCELADO ya no pueden cambiar de estado.
+    ---
+    tags:
+      - Pedidos
+    security:
+      - BearerAuth: []
+    parameters:
+      - in: path
+        name: pedido_id
+        type: integer
+        required: true
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required:
+            - estado
+          properties:
+            estado:
+              type: string
+              enum: [PENDIENTE, LISTO_PARA_RECOGER, ENTREGADO, CANCELADO]
+              example: "LISTO_PARA_RECOGER"
+    responses:
+      200:
+        description: Estado actualizado (o sin cambios si ya tenía ese estado).
+      400:
+        description: Estado faltante o inválido.
+      401:
+        description: No autorizado.
+      403:
+        description: Permisos insuficientes (requiere ADMINISTRADOR).
+      404:
+        description: Pedido no encontrado.
+      409:
+        description: El pedido está ENTREGADO o CANCELADO y no admite cambios.
+    """
+    current_cuenta_id = get_jwt_identity()
+    claims = get_jwt()
+    if not _is_admin_user(current_cuenta_id, claims):
+        return jsonify({
+            "success": False,
+            "error": "Acceso denegado: se requieren permisos de administrador"
+        }), 403
+
+    data = request.get_json(silent=True) or {}
+    nuevo_estado = data.get('estado')
+    if not nuevo_estado:
+        return jsonify({"success": False, "error": "El campo 'estado' es obligatorio."}), 400
+
+    pedido_previo = db.session.get(Pedido, int(pedido_id))
+    estado_anterior = (
+        (
+            pedido_previo.estado.value
+            if hasattr(pedido_previo.estado, "value")
+            else str(pedido_previo.estado)
+        )
+        if pedido_previo
+        else None
+    )
+
+    try:
+        pedido = update_order_status(pedido_id, nuevo_estado)
+    except TransicionEstadoInvalida as e:
+        return jsonify({"success": False, "error": str(e)}), 409
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    if pedido is None:
+        return jsonify({"success": False, "error": "Pedido no encontrado"}), 404
+
+    estado_cambio = estado_anterior is not None and estado_anterior != pedido["estado"]
+    if estado_cambio:
+        try:
+            whatsapp_notification = send_order_status_whatsapp(pedido)
+        except Exception:
+            whatsapp_notification = {
+                "sent": False,
+                "reason": "Error inesperado al enviar la notificación de WhatsApp.",
+            }
+    else:
+        whatsapp_notification = {
+            "sent": False,
+            "reason": "El pedido ya se encontraba en ese estado.",
+        }
+
+    return jsonify({
+        "success": True,
+        "pedido": pedido,
+        "whatsapp_notification": whatsapp_notification,
+    }), 200
+
+
+@orders_bp.route('/user/<int:user_id>', methods=['GET'])
+@jwt_required()
+def get_user_orders(user_id):
+    """
+    Consultar pedidos de un usuario dado.
+    ---
+    tags:
+      - Pedidos
+    security:
+      - BearerAuth: []
+    responses:
+      200:
+        description: Lista de pedidos.
+      403:
+        description: No autorizado.
+    """
+    current_cuenta_id = get_jwt_identity()
+    claims = get_jwt()
+    is_admin = _is_admin_user(current_cuenta_id, claims)
+
+    if int(current_cuenta_id) != user_id and not is_admin:
+        return jsonify({"error": "No tienes permiso para consultar estos pedidos."}), 403
+
+    orders = get_orders_by_user(user_id)
+    return jsonify({"success": True, "orders": orders}), 200
