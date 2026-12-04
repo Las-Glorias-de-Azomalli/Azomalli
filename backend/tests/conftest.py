@@ -26,6 +26,9 @@ def app():
         "SECRET_KEY": "test-super-secret-key-32bytes-secure!",
         "JWT_SECRET_KEY": "test-jwt-secret-key-super-secure-32bytes-min!",
         "SQLALCHEMY_DATABASE_URI": db_uri,
+        "CORS_ALLOWED_ORIGINS": ["http://localhost:3000"],
+        "RATELIMIT_ENABLED": False,
+        "RATELIMIT_STORAGE_URI": "memory://",
         # Aislar pruebas de credenciales reales de WhatsApp y Mercado Pago en .env
         "WHATSAPP_ACCESS_TOKEN": "",
         "WHATSAPP_PHONE_NUMBER_ID": "",

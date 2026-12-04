@@ -1,6 +1,7 @@
 """Servicios de negocio de Azomalli — Consultas a la base de datos."""
 
 import datetime
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import re
 from flask_jwt_extended import create_access_token
 from sqlalchemy import func
@@ -233,34 +234,104 @@ def archive_product(producto_id, archive=True):
     db.session.commit()
     return producto.to_dict()
 
+_DUMMY_BCRYPT_HASH = None
+
+
+def _get_dummy_bcrypt_hash() -> str:
+    """Genera (una sola vez) un hash bcrypt ficticio para mitigar timing side-channels en login (SEC-09)."""
+    global _DUMMY_BCRYPT_HASH
+    if _DUMMY_BCRYPT_HASH is None:
+        from app import bcrypt
+        _DUMMY_BCRYPT_HASH = bcrypt.generate_password_hash("azomalli-dummy-timing-guard").decode("utf-8")
+    return _DUMMY_BCRYPT_HASH
+
+
 def register_account(email, telefono, raw_password, persona_id, rol=RolDeUsuario.CLIENTE):
-    """Crea una nueva cuenta con contraseña cifrada en bcrypt."""
-    if Cuenta.query.filter_by(email=email).first():
+    """Crea una nueva cuenta validando formato de correo, teléfono, complejidad de contraseña y bcrypt."""
+    email_clean = str(email or "").strip().lower()
+    if not email_clean or not _EMAIL_REGEX.match(email_clean):
+        raise ValueError("Ingresa un correo electrónico válido.")
+    if len(email_clean) > 255:
+        raise ValueError("El correo electrónico no puede exceder los 255 caracteres.")
+
+    if Cuenta.query.filter(func.lower(Cuenta.email) == email_clean).first():
         raise ValueError("El correo electrónico ya se encuentra registrado.")
 
+    telefono_clean = str(telefono or "").strip()
+    if not _PHONE_REGEX.match(telefono_clean):
+        raise ValueError("El teléfono debe tener exactamente 10 dígitos numéricos sin espacios ni guiones.")
+
+    _validate_client_password(str(raw_password or ""))
+
     nueva_cuenta = Cuenta(
-        email=email,
-        telefono=telefono,
+        email=email_clean,
+        telefono=telefono_clean,
         persona_id=persona_id,
         rol=rol
     )
-    nueva_cuenta.set_password(raw_password)
+    nueva_cuenta.set_password(str(raw_password))
 
     db.session.add(nueva_cuenta)
     db.session.commit()
     return nueva_cuenta.to_dict()
 
 
-def authenticate_user(email, raw_password):
-    """Valida credenciales y retorna el JWT token junto con los datos de la cuenta."""
-    cuenta = Cuenta.query.filter_by(email=email).first()
+def register_public_client(data: dict):
+    """Autorregistro público seguro (SEC-05): crea Persona y Cuenta CLIENTE de forma atómica sin aceptar persona_id ni rol."""
+    if not data or not isinstance(data, dict):
+        raise ValueError("Los datos de registro son requeridos.")
 
-    if not cuenta or not cuenta.activo or not cuenta.check_password(raw_password):
+    sanitized = {
+        "nombre": data.get("nombre"),
+        "primer_apellido": data.get("primer_apellido"),
+        "segundo_apellido": data.get("segundo_apellido"),
+        "email": data.get("email"),
+        "telefono": data.get("telefono"),
+        "password": data.get("password"),
+    }
+    created = create_client(sanitized)
+    cuenta = db.session.get(Cuenta, int(created["cuenta_id"]))
+    return cuenta.to_dict()
+
+
+def revoke_user_sessions(cuenta_id) -> bool:
+    """Revoca todos los tokens JWT activos de la cuenta incrementando su token_version (SEC-08)."""
+    cuenta = db.session.get(Cuenta, int(cuenta_id))
+    if not cuenta:
+        return False
+    cuenta.revoke_tokens()
+    db.session.commit()
+    return True
+
+
+def authenticate_user(email, raw_password):
+    """Valida credenciales (case-insensitive y resistente a timing attacks) y retorna el JWT junto con la cuenta."""
+    from app import bcrypt
+
+    email_clean = str(email or "").strip().lower()
+    raw_pwd_str = str(raw_password or "")
+
+    cuenta = (
+        Cuenta.query.filter(func.lower(Cuenta.email) == email_clean).first()
+        if email_clean
+        else None
+    )
+
+    if cuenta is None:
+        # Ejecutar bcrypt de respaldo para igualar el tiempo de respuesta cuando el correo no existe
+        bcrypt.check_password_hash(_get_dummy_bcrypt_hash(), raw_pwd_str)
         return None, None
 
-    # Claim adicional para incluir el rol del usuario en el token JWT
+    password_valid = cuenta.check_password(raw_pwd_str)
+    if not cuenta.activo or not password_valid:
+        return None, None
+
+    # Claims de rol y versión de token (tv) para revocación inmediata en BD
     rol_str = cuenta.rol.value if hasattr(cuenta.rol, "value") else str(cuenta.rol)
-    additional_claims = {"rol": rol_str}
+    additional_claims = {
+        "rol": rol_str,
+        "tv": int(cuenta.token_version or 1),
+    }
 
     access_token = create_access_token(
         identity=str(cuenta.cuenta_id),
@@ -270,16 +341,115 @@ def authenticate_user(email, raw_password):
     return access_token, cuenta.to_dict()
 
 
-def _normalize_jsonb_option(opt, field_name=None):
-    """Normaliza un valor seleccionado a formato JSONB adecuado."""
+_PRODUCT_METADATA_KEYS = {"unidad", "peso", "ingredientes", "alergenos", "distintivos"}
+
+# Catálogo oficial de respaldo para productos personalizables sin configuración propia por campo
+DEFAULT_CUSTOMIZATION_OPTIONS = {
+    "sabor": {
+        "vainilla": ("Vainilla", Decimal("0.00")),
+        "chocolate": ("Chocolate", Decimal("0.00")),
+        "fresa": ("Fresa", Decimal("0.00")),
+    },
+    "topping": {
+        "sin topping": ("Sin topping", Decimal("0.00")),
+        "chispas": ("Chispas", Decimal("3.00")),
+        "nuez": ("Nuez", Decimal("6.00")),
+        "coco": ("Coco", Decimal("4.00")),
+    },
+    "relleno": {
+        "sin relleno": ("Sin relleno", Decimal("0.00")),
+        "crema pastelera": ("Crema pastelera", Decimal("7.00")),
+        "chocolate": ("Chocolate", Decimal("7.00")),
+    },
+}
+
+
+def _to_decimal_money(value) -> Decimal:
+    """Convierte un valor numérico a Decimal monetario de 2 decimales finito y no negativo."""
+    try:
+        dec = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError("Valor monetario inválido.")
+    if not dec.is_finite() or dec < Decimal("0.00"):
+        raise ValueError("El valor monetario debe ser un número finito mayor o igual a 0.")
+    return dec.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _extract_option_catalog(raw_field) -> dict[str, tuple[str, Decimal]]:
+    """Extrae el catálogo oficial {clave_normalizada: (etiqueta_canonica, extra_decimal)} desde Producto JSONB."""
+    catalog: dict[str, tuple[str, Decimal]] = {}
+
+    def _register(entry):
+        if isinstance(entry, str):
+            label = entry.strip()
+            if label:
+                catalog[label.lower()] = (label, Decimal("0.00"))
+        elif isinstance(entry, dict):
+            label = str(
+                entry.get("label") or entry.get("opcion") or entry.get("nombre") or ""
+            ).strip()
+            if label:
+                extra_raw = entry.get("extra", 0)
+                extra_val = _to_decimal_money(extra_raw if extra_raw is not None else 0)
+                catalog[label.lower()] = (label, extra_val)
+
+    if isinstance(raw_field, list):
+        for entry in raw_field:
+            _register(entry)
+    elif isinstance(raw_field, dict):
+        opts = raw_field.get("opciones") if isinstance(raw_field.get("opciones"), list) else (
+            raw_field.get("options") if isinstance(raw_field.get("options"), list) else None
+        )
+        if opts is not None:
+            for entry in opts:
+                _register(entry)
+        else:
+            for key, val in raw_field.items():
+                if key not in _PRODUCT_METADATA_KEYS and isinstance(val, str):
+                    _register(val)
+
+    return catalog
+
+
+def _extract_selected_option_label(opt, field_name: str) -> str | None:
+    """Obtiene la etiqueta elegida por el cliente ignorando precios/extras suministrados en la petición."""
     if opt is None or opt == "":
         return None
-    if isinstance(opt, dict):
-        return opt
     if isinstance(opt, str):
-        key = field_name or "opcion"
-        return {key: opt, "opcion": opt}
-    return {"opcion": str(opt)}
+        cleaned = opt.strip()
+        return cleaned or None
+    if isinstance(opt, dict):
+        for key in ("opcion", field_name, "label", "nombre"):
+            val = opt.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        return None
+    cleaned = str(opt).strip()
+    return cleaned or None
+
+
+def _resolve_customization_option(producto_field, raw_selected, field_name: str, es_personalizable: bool):
+    """Valida la opción seleccionada contra el catálogo oficial del producto y calcula su costo extra en servidor."""
+    selected_label = _extract_selected_option_label(raw_selected, field_name)
+    if selected_label is None:
+        return None, Decimal("0.00")
+
+    if not es_personalizable:
+        raise ValueError(f"El producto no admite personalización de '{field_name}'.")
+
+    catalog = _extract_option_catalog(producto_field)
+    if not catalog:
+        catalog = DEFAULT_CUSTOMIZATION_OPTIONS.get(field_name, {})
+
+    matched = catalog.get(selected_label.lower())
+    if matched is None:
+        raise ValueError(f"Opción de {field_name} no válida para este producto: '{selected_label}'.")
+
+    canonical_label, extra_cost = matched
+    normalized = {field_name: canonical_label, "opcion": canonical_label}
+    if extra_cost > Decimal("0.00"):
+        normalized["extra"] = float(extra_cost)
+    return normalized, extra_cost
 
 
 def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · recogida sin costo", pago="EFECTIVO"):
@@ -336,33 +506,52 @@ def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · r
         estado=EstadoPedido.PENDIENTE,
         pago=pago_enum,
         estado_pago=estado_pago_inicial,
-        monto_total=0.0
+        monto_total=Decimal("0.00")
     )
     db.session.add(nuevo_pedido)
     db.session.flush()
 
-    total_calculado = 0.0
+    total_calculado = Decimal("0.00")
 
     for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Cada elemento del pedido debe ser un objeto válido.")
+
         prod_id = item.get("producto_id")
         if not prod_id:
             raise ValueError("Cada elemento del pedido debe incluir un producto_id.")
 
-        producto = Producto.query.filter_by(producto_id=prod_id, activo=True).first()
+        try:
+            prod_id_int = int(prod_id)
+        except (TypeError, ValueError):
+            raise ValueError("El producto_id debe ser un entero válido.")
+
+        producto = Producto.query.filter_by(producto_id=prod_id_int, activo=True).first()
         if not producto:
             raise ValueError(f"El producto con ID {prod_id} no existe o no está activo.")
 
-        cantidad = int(item.get("cantidad", item.get("quantity", 1)))
+        try:
+            cantidad = int(item.get("cantidad", item.get("quantity", 1)))
+        except (TypeError, ValueError):
+            raise ValueError("La cantidad de cada producto debe ser un entero mayor a 0.")
         if cantidad < 1:
             raise ValueError("La cantidad de cada producto debe ser mayor a 0.")
 
-        # Tomar precio unitario base o el especificado con adiciones
-        precio_unitario = float(item.get("precio_unitario", producto.precio_unitario))
+        # Validar personalizaciones y calcular precio exclusivamente en servidor (ignorando precio_unitario del cliente)
+        sabor_opt, sabor_extra = _resolve_customization_option(
+            producto.sabor, item.get("sabor"), "sabor", bool(producto.es_personalizable)
+        )
+        topping_opt, topping_extra = _resolve_customization_option(
+            producto.topping, item.get("topping"), "topping", bool(producto.es_personalizable)
+        )
+        relleno_opt, relleno_extra = _resolve_customization_option(
+            producto.relleno, item.get("relleno"), "relleno", bool(producto.es_personalizable)
+        )
 
-        # Personalizaciones en formato JSONB
-        sabor_opt = _normalize_jsonb_option(item.get("sabor"), "sabor")
-        topping_opt = _normalize_jsonb_option(item.get("topping"), "topping")
-        relleno_opt = _normalize_jsonb_option(item.get("relleno"), "relleno")
+        precio_base = _to_decimal_money(producto.precio_unitario)
+        precio_unitario = (
+            precio_base + sabor_extra + topping_extra + relleno_extra
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
         notas_val = item.get("notas")
         if notas_val:
@@ -379,9 +568,9 @@ def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · r
             notas=notas_val
         )
         db.session.add(detalle)
-        total_calculado += cantidad * precio_unitario
+        total_calculado += precio_unitario * cantidad
 
-    nuevo_pedido.monto_total = round(total_calculado, 2)
+    nuevo_pedido.monto_total = total_calculado.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     db.session.commit()
 
     return nuevo_pedido.to_dict()
@@ -504,19 +693,38 @@ def sync_order_payment_from_mp(payment_data, expected_pedido_id=None):
     if not pedido:
         return None
 
+    pago_actual = pedido.pago.value if hasattr(pedido.pago, "value") else str(pedido.pago)
+    if pago_actual != MetodoDePago.TRANSFERENCIA.value:
+        raise ValueError("El pedido no corresponde a un pago en línea con Mercado Pago.")
+
+    currency_id = str(payment_data.get("currency_id") or "").strip().upper()
+    if currency_id != "MXN":
+        raise ValueError("La moneda del pago reportado por Mercado Pago no corresponde a MXN.")
+
     tx_amount = payment_data.get("transaction_amount")
-    if tx_amount is not None:
-        try:
-            paid_amount = round(float(tx_amount), 2)
-        except (TypeError, ValueError):
-            raise ValueError("El monto reportado por Mercado Pago no es válido.")
-        expected_amount = round(float(pedido.monto_total or 0), 2)
-        if abs(paid_amount - expected_amount) > 0.01:
-            raise ValueError("El monto del pago no coincide con el total del pedido.")
+    if tx_amount is None:
+        raise ValueError("El pago de Mercado Pago no incluye el monto de la transacción.")
+    try:
+        paid_amount = _to_decimal_money(tx_amount)
+    except ValueError:
+        raise ValueError("El monto reportado por Mercado Pago no es válido.")
+
+    expected_amount = _to_decimal_money(pedido.monto_total or 0)
+    if abs(paid_amount - expected_amount) > Decimal("0.01"):
+        raise ValueError("El monto del pago no coincide con el total del pedido.")
 
     mp_payment_id = str(payment_data.get("id") or "").strip() or None
     mp_status = str(payment_data.get("status") or "").strip().lower() or None
     nuevo_estado_pago = map_mp_status_to_estado_pago(mp_status)
+
+    estado_pedido_actual = (
+        pedido.estado.value if hasattr(pedido.estado, "value") else str(pedido.estado)
+    )
+    if (
+        estado_pedido_actual == EstadoPedido.CANCELADO.value
+        and nuevo_estado_pago != EstadoPago.REEMBOLSADO
+    ):
+        raise ValueError("No se puede aplicar o actualizar un pago sobre un pedido cancelado.")
 
     estado_actual_raw = (
         pedido.estado_pago.value
@@ -1005,6 +1213,7 @@ def update_client(cuenta_id, data):
         raw_password = str(data.get("password"))
         _validate_client_password(raw_password)
         cuenta.set_password(raw_password)
+        cuenta.revoke_tokens()
 
     db.session.commit()
     return _serialize_client(cuenta, include_orders=True)
@@ -1025,6 +1234,7 @@ def set_client_active(cuenta_id, active: bool):
 
     cuenta.activo = bool(active)
     if not cuenta.activo:
+        cuenta.revoke_tokens()
         TokenRecuperacion.query.filter_by(cuenta_id=cuenta.cuenta_id).delete(synchronize_session="fetch")
 
     db.session.commit()

@@ -26,6 +26,7 @@ class Cuenta(db.Model):
         unique=True,
     )
     activo = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
+    token_version = db.Column(db.Integer, nullable=False, default=1, server_default=db.text("1"))
 
     # Relaciones
     persona = db.relationship("Persona", back_populates="cuenta")
@@ -43,6 +44,10 @@ class Cuenta(db.Model):
         """Verifica la contraseña ingresada contra el hash almacenado."""
         from app import bcrypt
         return bcrypt.check_password_hash(self.password, raw_password)
+
+    def revoke_tokens(self):
+        """Incrementa la versión de token para invalidar de inmediato los JWT previamente emitidos."""
+        self.token_version = int(self.token_version or 1) + 1
 
     def to_dict(self):
         """Representación en diccionario (omitiendo la contraseña por seguridad)."""

@@ -2,11 +2,11 @@
 
 import logging
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
+from flask_jwt_extended import jwt_required, get_jwt_identity
 
-from app.database import db
-from app.models.cuenta import Cuenta
-from app.models.enums import RolDeUsuario, MetodoDePago, EstadoPedido, EstadoPago
+from app import limiter
+from app.auth_utils import is_current_user_admin
+from app.models.enums import MetodoDePago, EstadoPedido, EstadoPago
 from app.services import (
     get_order_by_id,
     attach_mp_preference,
@@ -15,6 +15,7 @@ from app.services import (
 from app.mercadopago_service import (
     get_mercadopago_config,
     is_mercadopago_configured,
+    is_webhook_secret_configured,
     create_checkout_preference,
     get_payment_by_id,
     verify_webhook_signature,
@@ -26,22 +27,9 @@ logger = logging.getLogger(__name__)
 payments_bp = Blueprint("payments", __name__)
 
 
-def _is_admin_user(current_cuenta_id, claims):
-    """Verifica si el usuario autenticado tiene rol ADMINISTRADOR en el token o en la BD."""
-    if claims and claims.get("rol") == RolDeUsuario.ADMINISTRADOR.value:
-        return True
-    try:
-        cuenta = db.session.get(Cuenta, int(current_cuenta_id))
-        if cuenta:
-            rol_str = cuenta.rol.value if hasattr(cuenta.rol, "value") else str(cuenta.rol)
-            return rol_str == RolDeUsuario.ADMINISTRADOR.value
-    except Exception:
-        pass
-    return False
-
-
 @payments_bp.route("/mercadopago/preference", methods=["POST"])
 @jwt_required()
+@limiter.limit("20 per minute")
 def create_mp_preference():
     """
     Crea una preferencia de pago en Mercado Pago Checkout Pro para un pedido existente.
@@ -78,8 +66,7 @@ def create_mp_preference():
         description: Mercado Pago no está configurado en el servidor.
     """
     current_cuenta_id = get_jwt_identity()
-    claims = get_jwt()
-    is_admin = _is_admin_user(current_cuenta_id, claims)
+    is_admin = is_current_user_admin()
 
     data = request.get_json(silent=True) or {}
     raw_pedido_id = data.get("pedido_id")
@@ -139,6 +126,7 @@ def create_mp_preference():
 
 
 @payments_bp.route("/mercadopago/webhook", methods=["POST"])
+@limiter.limit("60 per minute")
 def mercadopago_webhook():
     """
     Recibe notificaciones Webhook oficiales desde los servidores de Mercado Pago.
@@ -172,18 +160,25 @@ def mercadopago_webhook():
     body_data_id = body_data.get("id") or payload.get("id")
     data_id = query_data_id or body_data_id
 
+    # Fail-closed (SEC-06): exigir MERCADOPAGO_WEBHOOK_SECRET configurado y firma HMAC + timestamp válidos
+    if not is_webhook_secret_configured():
+        logger.warning("Webhook de Mercado Pago rechazado: MERCADOPAGO_WEBHOOK_SECRET no configurado.")
+        return jsonify({
+            "success": False,
+            "error": "Webhook de Mercado Pago no configurado de forma segura en el servidor.",
+        }), 503
+
     cfg = get_mercadopago_config()
-    if cfg["webhook_secret"]:
-        x_signature = request.headers.get("x-signature", "")
-        x_request_id = request.headers.get("x-request-id", "")
-        if not verify_webhook_signature(
-            x_signature=x_signature,
-            x_request_id=x_request_id,
-            data_id=data_id,
-            secret=cfg["webhook_secret"],
-        ):
-            logger.warning("Webhook de Mercado Pago rechazado por firma inválida.")
-            return jsonify({"success": False, "error": "Firma de webhook inválida."}), 401
+    x_signature = request.headers.get("x-signature", "")
+    x_request_id = request.headers.get("x-request-id", "")
+    if not verify_webhook_signature(
+        x_signature=x_signature,
+        x_request_id=x_request_id,
+        data_id=data_id,
+        secret=cfg["webhook_secret"],
+    ):
+        logger.warning("Webhook de Mercado Pago rechazado por firma inválida o expirada.")
+        return jsonify({"success": False, "error": "Firma de webhook inválida."}), 401
 
     # Solo procesamos notificaciones de pagos; otros tópicos (merchant_order, etc.) se confirman con 200
     if event_type != "payment" or not data_id:
@@ -222,6 +217,7 @@ def mercadopago_webhook():
 
 @payments_bp.route("/mercadopago/confirm", methods=["POST"])
 @jwt_required()
+@limiter.limit("30 per minute")
 def confirm_mp_payment():
     """
     Confirma server-side el estado real de un pago al regresar del Checkout Pro.
@@ -261,8 +257,7 @@ def confirm_mp_payment():
         description: Mercado Pago no está configurado en el servidor.
     """
     current_cuenta_id = get_jwt_identity()
-    claims = get_jwt()
-    is_admin = _is_admin_user(current_cuenta_id, claims)
+    is_admin = is_current_user_admin()
 
     data = request.get_json(silent=True) or {}
     raw_pedido_id = data.get("pedido_id")

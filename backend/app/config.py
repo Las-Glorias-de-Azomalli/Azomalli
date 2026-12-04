@@ -4,6 +4,75 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+MIN_SECRET_KEY_LENGTH = 32
+
+# Valores de ejemplo, desarrollo o filtrados que nunca deben usarse fuera de pruebas
+INSECURE_SECRET_KEYS = {
+    "",
+    "dev-secret-key",
+    "jwt-dev-secret-key",
+    "dev_azomalli_super_secret_key_123",
+    "change-me",
+    "changeme",
+    "secret",
+    "xbzofchvaaqff9g0gzppimdk5hmhgmedk3xysi695q4",
+    "reemplazar_con_clave_aleatoria_minimo_32_caracteres",
+    "reemplazar_con_otra_clave_aleatoria_distinta_min_32_caracteres",
+}
+
+
+def _is_weak_secret(value: str | None) -> bool:
+    """Retorna True si el secreto está vacío, es un placeholder conocido o es demasiado corto."""
+    cleaned = str(value or "").strip()
+    if len(cleaned) < MIN_SECRET_KEY_LENGTH:
+        return True
+    if cleaned.lower() in INSECURE_SECRET_KEYS:
+        return True
+    return False
+
+
+def validate_security_config(config: dict) -> None:
+    """Valida en modo fail-fast que SECRET_KEY y JWT_SECRET_KEY sean seguras e independientes.
+
+    En modo TESTING=True permite configuración controlada de pruebas.
+    En cualquier otro entorno rechaza el arranque si faltan claves, son débiles o coinciden.
+    """
+    if config.get("TESTING"):
+        return
+
+    secret_key = str(config.get("SECRET_KEY") or "").strip()
+    jwt_secret_key = str(config.get("JWT_SECRET_KEY") or "").strip()
+
+    if _is_weak_secret(secret_key):
+        raise RuntimeError(
+            "Configuración insegura: SECRET_KEY es obligatoria, debe tener al menos "
+            f"{MIN_SECRET_KEY_LENGTH} caracteres aleatorios y no puede usar un valor por defecto."
+        )
+
+    if _is_weak_secret(jwt_secret_key):
+        raise RuntimeError(
+            "Configuración insegura: JWT_SECRET_KEY es obligatoria, debe tener al menos "
+            f"{MIN_SECRET_KEY_LENGTH} caracteres aleatorios y no puede usar un valor por defecto."
+        )
+
+    if secret_key == jwt_secret_key:
+        raise RuntimeError(
+            "Configuración insegura: JWT_SECRET_KEY debe ser distinta de SECRET_KEY."
+        )
+
+
+def _parse_cors_origins(raw_value: str | None) -> list[str]:
+    """Convierte CORS_ALLOWED_ORIGINS en lista limpia de orígenes explícitos (sin comodín '*')."""
+    raw = str(raw_value or "").strip()
+    if not raw:
+        return ["http://localhost:3000", "http://127.0.0.1:3000"]
+    origins = []
+    for part in raw.split(","):
+        cleaned = part.strip().rstrip("/")
+        if cleaned and cleaned != "*" and cleaned not in origins:
+            origins.append(cleaned)
+    return origins or ["http://localhost:3000", "http://127.0.0.1:3000"]
+
 
 def _build_database_uri() -> str:
     """Construye la URI de conexión a la base de datos.
@@ -25,7 +94,9 @@ def _build_database_uri() -> str:
 class Config:
     """Configuración central"""
 
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key")
+    APP_ENV = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).strip().lower()
+
+    SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
 
     SQLALCHEMY_DATABASE_URI = _build_database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -36,8 +107,8 @@ class Config:
         "pool_pre_ping": True,   
     }
 
-    # Configuración de JWT
-    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", os.getenv("SECRET_KEY", "jwt-dev-secret-key"))
+    # Configuración de JWT (clave obligatoria e independiente de SECRET_KEY)
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "").strip()
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=2)
 
     # Configuración de Cloudinary para subida de imágenes de productos
@@ -59,9 +130,21 @@ class Config:
     WHATSAPP_DEFAULT_COUNTRY_CODE = os.getenv("WHATSAPP_DEFAULT_COUNTRY_CODE", "52")
     WHATSAPP_TIMEOUT_SECONDS = os.getenv("WHATSAPP_TIMEOUT_SECONDS", "5")
 
+    # Configuración de CORS restringido a orígenes permitidos (SEC-07)
+    CORS_ALLOWED_ORIGINS = _parse_cors_origins(
+        os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    )
+
+    # Configuración de Rate Limiting y Proxy inverso (SEC-09)
+    RATELIMIT_ENABLED = os.getenv("RATELIMIT_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+    RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://").strip() or "memory://"
+    RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "200 per hour").strip()
+    TRUST_PROXY_HOPS = int(os.getenv("TRUST_PROXY_HOPS", "0") or 0)
+
     # Configuración de Mercado Pago (Checkout Pro)
     MERCADOPAGO_ACCESS_TOKEN = os.getenv("MERCADOPAGO_ACCESS_TOKEN", "")
     MERCADOPAGO_WEBHOOK_SECRET = os.getenv("MERCADOPAGO_WEBHOOK_SECRET", "")
+    MERCADOPAGO_WEBHOOK_MAX_AGE_SECONDS = os.getenv("MERCADOPAGO_WEBHOOK_MAX_AGE_SECONDS", "300")
     MERCADOPAGO_FRONTEND_URL = os.getenv("MERCADOPAGO_FRONTEND_URL", "http://localhost:3000")
     MERCADOPAGO_BACKEND_PUBLIC_URL = os.getenv("MERCADOPAGO_BACKEND_PUBLIC_URL", "")
     MERCADOPAGO_EXCLUDED_PAYMENT_TYPES = os.getenv("MERCADOPAGO_EXCLUDED_PAYMENT_TYPES", "ticket")

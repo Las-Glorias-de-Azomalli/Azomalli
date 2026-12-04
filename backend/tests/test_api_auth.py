@@ -35,31 +35,26 @@ def test_profile_requires_jwt_token(client):
 
 
 def test_full_auth_flow(client, db_session):
-    """Flujo completo de registro, login y consulta de perfil con JWT."""
-    # 1. Crear Persona base requerida por la relación
-    persona = Persona(
-        nombre="Erick",
-        primer_apellido="Rodriguez",
-        fecha_registro=datetime.date.today()
-    )
-    db_session.add(persona)
-    db_session.commit()
-
+    """Flujo completo de registro seguro (Persona + Cuenta atómicos), login case-insensitive, perfil y logout con revocación."""
     email_test = "erick.test@azomalli.com"
     pass_test = "ClaveSecreta123!"
 
-    # 2. Registrar Cuenta
+    # 1. Registrar Cuenta (crea Persona y Cuenta CLIENTE atómicamente sin aceptar persona_id)
     res_reg = client.post('/api/auth/register', json={
-        "email": email_test,
+        "nombre": "Erick",
+        "primer_apellido": "Rodriguez",
+        "email": "  Erick.Test@Azomalli.COM ",
         "telefono": "9210001122",
         "password": pass_test,
-        "persona_id": persona.persona_id
     })
     assert res_reg.status_code == 201
+    reg_body = res_reg.get_json()
+    assert reg_body["cuenta"]["email"] == email_test
+    assert reg_body["cuenta"]["rol"] == "CLIENTE"
 
-    # 3. Iniciar sesión y obtener JWT
+    # 2. Iniciar sesión con mayúsculas/minúsculas mixtas y obtener JWT
     res_login = client.post('/api/auth/login', json={
-        "email": email_test,
+        "email": "ERICK.TEST@AZOMALLI.COM",
         "password": pass_test
     })
     assert res_login.status_code == 200
@@ -67,10 +62,17 @@ def test_full_auth_flow(client, db_session):
     token = login_data["access_token"]
     assert token is not None
 
-    # 4. Consultar perfil con el token Bearer
+    # 3. Consultar perfil con el token Bearer
     headers = {"Authorization": f"Bearer {token}"}
     res_profile = client.get('/api/auth/profile', headers=headers)
     assert res_profile.status_code == 200
     profile_data = res_profile.get_json()
     assert profile_data["cuenta"]["email"] == email_test
+
+    # 4. Cerrar sesión -> revoca el token inmediatamente
+    res_logout = client.post('/api/auth/logout', headers=headers)
+    assert res_logout.status_code == 200
+
+    res_profile_after_logout = client.get('/api/auth/profile', headers=headers)
+    assert res_profile_after_logout.status_code == 401
 

@@ -1,3 +1,4 @@
+# NOTA: docker-compose.yml es exclusivo para desarrollo local (no usar en producción).
 services:
   # ── Backend API (Flask) ────────────────────────────────────────
   backend:
@@ -9,7 +10,14 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL}
       DATABASE_URL_POOLED: ${DATABASE_URL_POOLED:-}
-      SECRET_KEY: ${SECRET_KEY:-dev_azomalli_super_secret_key_123}
+      APP_ENV: ${APP_ENV:-development}
+      ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
+      SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY (>=32 caracteres aleatorios) en .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Define JWT_SECRET_KEY (>=32 caracteres aleatorios y distinta de SECRET_KEY) en .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      RATELIMIT_ENABLED: ${RATELIMIT_ENABLED:-true}
+      RATELIMIT_STORAGE_URI: ${RATELIMIT_STORAGE_URI:-memory://}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
       CLOUDINARY_URL: ${CLOUDINARY_URL:-}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
@@ -24,23 +32,24 @@ services:
       WHATSAPP_TIMEOUT_SECONDS: ${WHATSAPP_TIMEOUT_SECONDS:-5}
       MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
       MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
+      MERCADOPAGO_WEBHOOK_MAX_AGE_SECONDS: ${MERCADOPAGO_WEBHOOK_MAX_AGE_SECONDS:-300}
       MERCADOPAGO_FRONTEND_URL: ${MERCADOPAGO_FRONTEND_URL:-http://localhost:3000}
       MERCADOPAGO_BACKEND_PUBLIC_URL: ${MERCADOPAGO_BACKEND_PUBLIC_URL:-}
       MERCADOPAGO_EXCLUDED_PAYMENT_TYPES: ${MERCADOPAGO_EXCLUDED_PAYMENT_TYPES:-ticket}
       MERCADOPAGO_TIMEOUT_SECONDS: ${MERCADOPAGO_TIMEOUT_SECONDS:-10}
       FLASK_APP: run.py
-      FLASK_DEBUG: 1
+      FLASK_DEBUG: ${FLASK_DEBUG:-0}
     ports:
       - "5000:5000"
     volumes:
       - ./backend:/app
       - /app/__pycache__
 
-  # ── Frontend SPA (React) ───────────────────────────────────────
+  # ── Frontend SPA (React - modo desarrollo) ─────────────────────
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     container_name: azomalli_frontend
     restart: always
     depends_on:

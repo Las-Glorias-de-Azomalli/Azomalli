@@ -1,23 +1,25 @@
-# Imagen base de Node.js
-FROM node:20-alpine
+# ── Etapa 1: Compilación estática de producción (SEC-10) ──────────────────────
+FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copiar descriptores de paquetes
+ARG REACT_APP_API_BASE_URL=""
+ENV REACT_APP_API_BASE_URL=${REACT_APP_API_BASE_URL}
+
 COPY package*.json ./
+RUN npm install --no-audit --no-fund
 
-# Instalar dependencias
-RUN npm install
-
-# Copiar el código fuente
 COPY . .
+RUN npm run build
 
-# Variables de entorno por defecto
-ENV PORT=3000 \
-    CHOKIDAR_USEPOLLING=true
+# ── Etapa 2: Servidor estático Nginx sin privilegios root ─────────────────────
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 
-# Exponer el puerto de React
-EXPOSE 3000
+COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder --chown=nginx:nginx /app/build /usr/share/nginx/html
 
-# Iniciar servidor de desarrollo de React
-CMD ["npm", "start"]
+USER 101
+
+EXPOSE 8080
+
+CMD ["nginx", "-g", "daemon off;"]

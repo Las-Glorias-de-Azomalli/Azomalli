@@ -1,8 +1,9 @@
 """Rutas y controladores del módulo de Productos."""
 
 from flask import request, jsonify, Blueprint
-from flask_jwt_extended import verify_jwt_in_request, get_jwt
-from app.models.enums import RolDeUsuario
+from flask_jwt_extended import jwt_required
+from app import limiter
+from app.auth_utils import require_admin
 from app.cloudinary_service import (
     upload_product_image as upload_product_image_service,
     CloudinaryConfigError,
@@ -17,24 +18,6 @@ from app.services import (
 )
 
 products_bp = Blueprint('products', __name__)
-
-
-def _check_admin_if_jwt_present():
-    """
-    Si se envía un token JWT en la petición, verifica que el rol sea ADMINISTRADOR.
-    Retorna una tupla (response, status_code) en caso de acceso denegado, o None si es válido.
-    """
-    try:
-        verify_jwt_in_request(optional=True)
-        claims = get_jwt()
-        if claims and claims.get("rol") and claims.get("rol") != RolDeUsuario.ADMINISTRADOR.value:
-            return jsonify({
-                "success": False,
-                "error": "Acceso denegado: se requieren permisos de administrador"
-            }), 403
-    except Exception:
-        pass
-    return None
 
 
 @products_bp.route('', methods=['GET'], strict_slashes=False)
@@ -135,6 +118,8 @@ def get_product(producto_id):
 
 
 @products_bp.route('/upload-image', methods=['POST'])
+@jwt_required()
+@limiter.limit("15 per minute")
 def upload_product_image():
     """
     Subir fotografía de un producto a Cloudinary.
@@ -143,6 +128,8 @@ def upload_product_image():
     ---
     tags:
       - Catálogo de Productos
+    security:
+      - BearerAuth: []
     consumes:
       - multipart/form-data
     parameters:
@@ -156,6 +143,8 @@ def upload_product_image():
         description: Imagen subida exitosamente a Cloudinary
       400:
         description: Archivo faltante o formato/tamaño inválido
+      401:
+        description: No autorizado (token JWT faltante o inválido)
       403:
         description: Permisos insuficientes (requiere ADMINISTRADOR)
       503:
@@ -163,7 +152,7 @@ def upload_product_image():
       500:
         description: Error interno al subir la imagen
     """
-    forbidden = _check_admin_if_jwt_present()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -195,12 +184,13 @@ def upload_product_image():
 
 
 @products_bp.route('', methods=['POST'], strict_slashes=False)
+@jwt_required()
 def create_product():
     """
-    Crear un nuevo producto en el catálogo.
+    Crear un nuevo producto en el catálogo (solo ADMINISTRADOR).
     Requiere nombre, descripción, precio_unitario y categoría.
     """
-    forbidden = _check_admin_if_jwt_present()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -226,11 +216,12 @@ def create_product():
 
 
 @products_bp.route('/<int:producto_id>', methods=['PUT', 'PATCH'])
+@jwt_required()
 def update_product(producto_id):
     """
-    Actualizar datos de un producto existente.
+    Actualizar datos de un producto existente (solo ADMINISTRADOR).
     """
-    forbidden = _check_admin_if_jwt_present()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -262,11 +253,12 @@ def update_product(producto_id):
 
 
 @products_bp.route('/<int:producto_id>/archive', methods=['POST', 'PATCH'])
+@jwt_required()
 def archive_product_route(producto_id):
     """
-    Archivar un producto (activo = False).
+    Archivar un producto (activo = False, solo ADMINISTRADOR).
     """
-    forbidden = _check_admin_if_jwt_present()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -292,11 +284,12 @@ def archive_product_route(producto_id):
 
 
 @products_bp.route('/<int:producto_id>/restore', methods=['POST', 'PATCH'])
+@jwt_required()
 def restore_product_route(producto_id):
     """
-    Reactivar/desarchivar un producto (activo = True).
+    Reactivar/desarchivar un producto (activo = True, solo ADMINISTRADOR).
     """
-    forbidden = _check_admin_if_jwt_present()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -322,11 +315,12 @@ def restore_product_route(producto_id):
 
 
 @products_bp.route('/<int:producto_id>', methods=['DELETE'])
+@jwt_required()
 def delete_product(producto_id):
     """
-    Eliminar / archivar producto vía DELETE para compatibilidad REST.
+    Eliminar / archivar producto vía DELETE para compatibilidad REST (solo ADMINISTRADOR).
     """
-    forbidden = _check_admin_if_jwt_present()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 

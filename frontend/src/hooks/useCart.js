@@ -143,7 +143,6 @@ export function useCart() {
     const formattedItems = cart.map((item) => ({
       producto_id: item.producto_id,
       cantidad: item.quantity,
-      precio_unitario: item.precio_unitario,
       sabor: item.sabor,
       topping: item.topping,
       relleno: item.relleno,
