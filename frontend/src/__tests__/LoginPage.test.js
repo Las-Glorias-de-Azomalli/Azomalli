@@ -86,4 +86,14 @@ describe('Componente LoginPage', () => {
       expect(mockShowToast).not.toHaveBeenCalled();
     });
   });
+
+  test('navega a la pantalla de recuperación al hacer clic en ¿Olvidaste tu contraseña?', () => {
+    const mockNavigate = jest.fn();
+    render(<LoginPage onNavigate={mockNavigate} onShowToast={jest.fn()} />);
+
+    const forgotLink = screen.getByText(/¿Olvidaste tu contraseña\?/i);
+    fireEvent.click(forgotLink);
+
+    expect(mockNavigate).toHaveBeenCalledWith('/recuperar-contrasena');
+  });
 });

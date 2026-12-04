@@ -3,7 +3,15 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from app.database import db
-from app.services import register_account, authenticate_user
+from app.services import (
+    register_account,
+    authenticate_user,
+    request_password_recovery,
+    validate_recovery_token,
+    reset_password_with_token,
+    RecoveryTokenError,
+    PasswordRecoveryEmailError,
+)
 from app.models.cuenta import Cuenta
 
 auth_bp = Blueprint('auth', __name__)
@@ -153,3 +161,144 @@ def profile():
         "cuenta": cuenta.to_dict(),
         "rol_token": claims.get("rol")
     }), 200
+
+
+@auth_bp.route('/recover-password', methods=['POST'])
+def recover_password():
+    """
+    Solicitar enlace de recuperación de contraseña por correo electrónico
+    ---
+    tags:
+      - Autenticación
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required:
+            - email
+          properties:
+            email:
+              type: string
+              example: cliente@azomalli.com
+    responses:
+      200:
+        description: Solicitud procesada. Si el correo existe y está activo, se envía el enlace de recuperación.
+      400:
+        description: Correo electrónico faltante o con formato inválido.
+      503:
+        description: Servicio de correo SMTP no disponible o error al enviar el mensaje.
+    """
+    data = request.get_json() or {}
+    email = data.get('email')
+
+    if not email or not str(email).strip():
+        return jsonify({"error": "El correo electrónico es obligatorio."}), 400
+
+    try:
+        request_password_recovery(email=email)
+        return jsonify({
+            "message": (
+                "Si el correo está registrado en Las Glorias de Azomalli, "
+                "recibirás un enlace para restablecer tu contraseña en los próximos minutos."
+            )
+        }), 200
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except PasswordRecoveryEmailError as e:
+        return jsonify({"error": str(e)}), 503
+    except Exception as e:
+        return jsonify({"error": "Error interno del servidor", "details": str(e)}), 500
+
+
+@auth_bp.route('/reset-password/validate', methods=['GET'])
+def validate_reset_password_token():
+    """
+    Validar vigencia y estado de un token de recuperación de contraseña
+    ---
+    tags:
+      - Autenticación
+    parameters:
+      - in: query
+        name: token
+        type: string
+        required: true
+        description: Token de recuperación recibido en el enlace por correo electrónico.
+    responses:
+      200:
+        description: Token válido y vigente.
+      400:
+        description: Token faltante, inválido, ya utilizado o expirado.
+    """
+    token = request.args.get('token', '')
+
+    try:
+        result = validate_recovery_token(token)
+        return jsonify(result), 200
+    except RecoveryTokenError as e:
+        return jsonify({
+            "valid": False,
+            "code": e.code,
+            "error": str(e),
+        }), 400
+
+
+@auth_bp.route('/reset-password', methods=['POST'])
+def reset_password():
+    """
+    Restablecer la contraseña de una cuenta usando un token de recuperación válido
+    ---
+    tags:
+      - Autenticación
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required:
+            - token
+            - password
+          properties:
+            token:
+              type: string
+              example: "token_url_safe_generado"
+            password:
+              type: string
+              example: "NuevaClave2026"
+            confirm_password:
+              type: string
+              example: "NuevaClave2026"
+    responses:
+      200:
+        description: Contraseña actualizada exitosamente.
+      400:
+        description: Token inválido/expirado/usado o contraseña que no cumple las reglas de seguridad.
+    """
+    data = request.get_json() or {}
+    token = data.get('token')
+    password = data.get('password')
+    confirm_password = data.get('confirm_password')
+
+    if not token or not str(token).strip():
+        return jsonify({"error": "El token de recuperación es obligatorio.", "code": "INVALID_TOKEN"}), 400
+
+    if not password:
+        return jsonify({"error": "La nueva contraseña es obligatoria."}), 400
+
+    try:
+        reset_password_with_token(
+            raw_token=token,
+            new_password=password,
+            confirm_password=confirm_password,
+        )
+        return jsonify({
+            "message": "Tu contraseña ha sido restablecida correctamente. Ya puedes iniciar sesión."
+        }), 200
+    except RecoveryTokenError as e:
+        return jsonify({"error": str(e), "code": e.code}), 400
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": "Error interno del servidor", "details": str(e)}), 500

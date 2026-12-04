@@ -1,7 +1,11 @@
 """Servicios de negocio de Azomalli — Consultas a la base de datos."""
 
 import datetime
+import hashlib
+import os
 import re
+import secrets
+from flask import current_app
 from flask_jwt_extended import create_access_token
 from sqlalchemy import func
 from app.database import db
@@ -13,6 +17,7 @@ from app.models.detalle_pedido import DetallePedido
 from app.models.token_recuperacion import TokenRecuperacion
 from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago, EstadoPago
 from app.mercadopago_service import map_mp_status_to_estado_pago
+from app.email_service import get_frontend_base_url, send_password_recovery_email
 
 # Estados que se consideran "en curso" (aún no entregados ni cancelados)
 ESTADOS_EN_CURSO = (EstadoPedido.PENDIENTE, EstadoPedido.LISTO_PARA_RECOGER)
@@ -253,7 +258,11 @@ def register_account(email, telefono, raw_password, persona_id, rol=RolDeUsuario
 
 def authenticate_user(email, raw_password):
     """Valida credenciales y retorna el JWT token junto con los datos de la cuenta."""
-    cuenta = Cuenta.query.filter_by(email=email).first()
+    normalized_email = str(email or "").strip().lower()
+    if not normalized_email:
+        return None, None
+
+    cuenta = Cuenta.query.filter(func.lower(Cuenta.email) == normalized_email).first()
 
     if not cuenta or not cuenta.activo or not cuenta.check_password(raw_password):
         return None, None
@@ -268,6 +277,210 @@ def authenticate_user(email, raw_password):
     )
 
     return access_token, cuenta.to_dict()
+
+
+# ── Recuperación de Contraseña ────────────────────────────────────────
+
+DEFAULT_PASSWORD_RESET_TOKEN_MINUTES = 15
+
+
+class RecoveryTokenError(ValueError):
+    """Error específico para tokens de recuperación inválidos, usados o expirados."""
+
+    def __init__(self, message: str, code: str = "INVALID_TOKEN"):
+        super().__init__(message)
+        self.code = code
+
+
+class PasswordRecoveryEmailError(RuntimeError):
+    """Error lanzado cuando falla el envío SMTP del correo de recuperación."""
+
+
+def hash_recovery_token(raw_token: str) -> str:
+    """Devuelve el hash SHA-256 hexadecimal de un token de recuperación en texto plano."""
+    return hashlib.sha256(str(raw_token).encode("utf-8")).hexdigest()
+
+
+def mask_email(email: str) -> str:
+    """Enmascara parcialmente un correo electrónico para mostrar confirmación sin exponer PII."""
+    raw = str(email or "").strip()
+    if "@" not in raw:
+        return "***"
+    local, domain = raw.split("@", 1)
+    if len(local) <= 1:
+        masked_local = f"{local}***"
+    elif len(local) <= 3:
+        masked_local = f"{local[0]}***"
+    else:
+        masked_local = f"{local[:2]}***{local[-1]}"
+    return f"{masked_local}@{domain}"
+
+
+def _get_recovery_token_ttl_minutes() -> int:
+    """Obtiene la vigencia en minutos de los tokens de recuperación."""
+    raw = None
+    try:
+        raw = current_app.config.get("PASSWORD_RESET_TOKEN_MINUTES")
+    except RuntimeError:
+        raw = None
+    if raw is None:
+        raw = os.getenv("PASSWORD_RESET_TOKEN_MINUTES", str(DEFAULT_PASSWORD_RESET_TOKEN_MINUTES))
+    try:
+        minutes = int(str(raw).strip())
+        return minutes if minutes > 0 else DEFAULT_PASSWORD_RESET_TOKEN_MINUTES
+    except (TypeError, ValueError):
+        return DEFAULT_PASSWORD_RESET_TOKEN_MINUTES
+
+
+def _ensure_utc(dt: datetime.datetime) -> datetime.datetime:
+    """Normaliza un datetime a UTC aware (compatible con PostgreSQL y SQLite)."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=datetime.timezone.utc)
+    return dt.astimezone(datetime.timezone.utc)
+
+
+def _is_recovery_token_expired(fecha_expiracion: datetime.datetime, now: datetime.datetime | None = None) -> bool:
+    """Determina si la fecha de expiración del token ya venció."""
+    now_utc = _ensure_utc(now or datetime.datetime.now(datetime.timezone.utc))
+    exp_utc = _ensure_utc(fecha_expiracion)
+    return exp_utc <= now_utc
+
+
+def _get_active_recovery_token_record(raw_token: str) -> TokenRecuperacion:
+    """Busca y valida un registro activo de TokenRecuperacion a partir del token en claro."""
+    clean_token = str(raw_token or "").strip()
+    if not clean_token:
+        raise RecoveryTokenError("El enlace de recuperación no es válido.", code="INVALID_TOKEN")
+
+    token_hash = hash_recovery_token(clean_token)
+    record = TokenRecuperacion.query.filter_by(token=token_hash).first()
+    if not record:
+        raise RecoveryTokenError(
+            "El enlace de recuperación no es válido o no existe.",
+            code="INVALID_TOKEN",
+        )
+
+    if record.utilizado:
+        raise RecoveryTokenError(
+            "Este enlace de recuperación ya fue utilizado. Solicita uno nuevo.",
+            code="USED_TOKEN",
+        )
+
+    if _is_recovery_token_expired(record.fecha_expiracion):
+        raise RecoveryTokenError(
+            "El enlace de recuperación ha expirado. Solicita uno nuevo.",
+            code="EXPIRED_TOKEN",
+        )
+
+    cuenta = record.cuenta
+    if not cuenta or not cuenta.activo:
+        raise RecoveryTokenError(
+            "La cuenta asociada no se encuentra disponible para recuperación.",
+            code="INACTIVE_ACCOUNT",
+        )
+
+    return record
+
+
+def request_password_recovery(email: str, frontend_base_url: str | None = None) -> dict:
+    """Inicia el flujo de recuperación de contraseña generando un token de un solo uso y enviando correo.
+
+    Para evitar enumeración de correos, si la cuenta no existe o está inactiva no lanza error
+    y retorna ``{"email_sent": False}``.
+    """
+    normalized_email = str(email or "").strip().lower()
+    if not normalized_email or not _EMAIL_REGEX.match(normalized_email):
+        raise ValueError("Ingresa un correo electrónico válido.")
+
+    cuenta = Cuenta.query.filter(func.lower(Cuenta.email) == normalized_email).first()
+    if not cuenta or not cuenta.activo:
+        return {"email_sent": False}
+
+    # Invalidar tokens previos no utilizados de esta misma cuenta
+    TokenRecuperacion.query.filter_by(
+        cuenta_id=cuenta.cuenta_id,
+        utilizado=False,
+    ).update({"utilizado": True}, synchronize_session="fetch")
+
+    ttl_minutes = _get_recovery_token_ttl_minutes()
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hash_recovery_token(raw_token)
+    expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=ttl_minutes)
+
+    nuevo_token = TokenRecuperacion(
+        token=token_hash,
+        fecha_expiracion=expires_at,
+        utilizado=False,
+        cuenta_id=cuenta.cuenta_id,
+    )
+    db.session.add(nuevo_token)
+    db.session.flush()
+
+    base_url = (frontend_base_url or get_frontend_base_url()).rstrip("/")
+    reset_url = f"{base_url}/restablecer-contrasena?token={raw_token}"
+
+    nombre = (
+        cuenta.persona.nombre
+        if (cuenta.persona and cuenta.persona.nombre)
+        else cuenta.email.split("@")[0]
+    )
+
+    send_result = send_password_recovery_email(
+        to_email=cuenta.email,
+        nombre=nombre,
+        reset_url=reset_url,
+        expiration_minutes=ttl_minutes,
+    )
+
+    if not send_result.get("sent"):
+        db.session.rollback()
+        raise PasswordRecoveryEmailError(
+            send_result.get("reason")
+            or "No fue posible enviar el correo de recuperación en este momento."
+        )
+
+    db.session.commit()
+    return {
+        "email_sent": True,
+        "expires_in_minutes": ttl_minutes,
+    }
+
+
+def validate_recovery_token(raw_token: str) -> dict:
+    """Valida si un token de recuperación sigue vigente y listo para usarse."""
+    record = _get_active_recovery_token_record(raw_token)
+    return {
+        "valid": True,
+        "email_masked": mask_email(record.cuenta.email),
+        "expires_at": _ensure_utc(record.fecha_expiracion).isoformat(),
+    }
+
+
+def reset_password_with_token(raw_token: str, new_password: str, confirm_password: str | None = None) -> dict:
+    """Valida el token de recuperación, actualiza la contraseña con Bcrypt y quema el token."""
+    record = _get_active_recovery_token_record(raw_token)
+
+    password_str = str(new_password or "")
+    _validate_client_password(password_str)
+
+    if confirm_password is not None and password_str != str(confirm_password):
+        raise ValueError("Las contraseñas no coinciden.")
+
+    cuenta = record.cuenta
+    cuenta.set_password(password_str)
+    record.utilizado = True
+
+    # Invalidar cualquier otro token pendiente de esta cuenta
+    TokenRecuperacion.query.filter(
+        TokenRecuperacion.cuenta_id == cuenta.cuenta_id,
+        TokenRecuperacion.utilizado == False,
+    ).update({"utilizado": True}, synchronize_session="fetch")
+
+    db.session.commit()
+    return {
+        "cuenta_id": cuenta.cuenta_id,
+        "email": cuenta.email,
+    }
 
 
 def _normalize_jsonb_option(opt, field_name=None):
