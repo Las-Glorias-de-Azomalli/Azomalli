@@ -117,7 +117,10 @@ jobs:
           docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from e2e_runner
 
       - name: Limpiar Entorno E2E
-        if: always()
+        if: always() && env.CI_SECRET_KEY != ''
+        env:
+          E2E_SECRET_KEY: ${{ env.CI_SECRET_KEY }}
+          E2E_JWT_SECRET_KEY: ${{ env.CI_JWT_SECRET_KEY }}
         run: |
           docker compose -f docker-compose.e2e.yml down -v
 
