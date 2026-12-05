@@ -39,31 +39,26 @@ def test_profile_requires_jwt_token(client):
 
 
 def test_full_auth_flow(client, db_session):
-    """Flujo completo de registro, login y consulta de perfil con JWT."""
-    # 1. Crear Persona base requerida por la relación
-    persona = Persona(
-        nombre="Erick",
-        primer_apellido="Rodriguez",
-        fecha_registro=datetime.date.today()
-    )
-    db_session.add(persona)
-    db_session.commit()
-
+    """Flujo completo de registro seguro (Persona + Cuenta atómicos), login case-insensitive, perfil y logout con revocación."""
     email_test = "erick.test@azomalli.com"
     pass_test = "ClaveSecreta123!"
 
-    # 2. Registrar Cuenta
+    # 1. Registrar Cuenta (crea Persona y Cuenta CLIENTE atómicamente sin aceptar persona_id)
     res_reg = client.post('/api/auth/register', json={
-        "email": email_test,
+        "nombre": "Erick",
+        "primer_apellido": "Rodriguez",
+        "email": "  Erick.Test@Azomalli.COM ",
         "telefono": "9210001122",
         "password": pass_test,
-        "persona_id": persona.persona_id
     })
     assert res_reg.status_code == 201
+    reg_body = res_reg.get_json()
+    assert reg_body["cuenta"]["email"] == email_test
+    assert reg_body["cuenta"]["rol"] == "CLIENTE"
 
-    # 3. Iniciar sesión y obtener JWT
+    # 2. Iniciar sesión con mayúsculas/minúsculas mixtas y obtener JWT
     res_login = client.post('/api/auth/login', json={
-        "email": email_test,
+        "email": "ERICK.TEST@AZOMALLI.COM",
         "password": pass_test
     })
     assert res_login.status_code == 200
@@ -71,12 +66,19 @@ def test_full_auth_flow(client, db_session):
     token = login_data["access_token"]
     assert token is not None
 
-    # 4. Consultar perfil con el token Bearer
+    # 3. Consultar perfil con el token Bearer
     headers = {"Authorization": f"Bearer {token}"}
     res_profile = client.get('/api/auth/profile', headers=headers)
     assert res_profile.status_code == 200
     profile_data = res_profile.get_json()
     assert profile_data["cuenta"]["email"] == email_test
+
+    # 4. Cerrar sesión -> revoca el token inmediatamente
+    res_logout = client.post('/api/auth/logout', headers=headers)
+    assert res_logout.status_code == 200
+
+    res_profile_after_logout = client.get('/api/auth/profile', headers=headers)
+    assert res_profile_after_logout.status_code == 401
 
 
 def _create_account_for_recovery(db_session, email, password, activo=True, nombre="Lucia"):
@@ -149,11 +151,17 @@ def test_recover_password_smtp_failure_rolls_back_token(client, db_session):
 
 
 def test_full_password_recovery_flow(client, db_session):
-    """Flujo completo: solicitar recuperación, validar token, restablecer contraseña y login con nueva clave."""
+    """Flujo completo: solicitar recuperación, validar token, restablecer contraseña, revocar JWT previo y login con nueva clave."""
     email = "recuperacion.completa@azomalli.com"
     old_pass = "ClaveAnterior123"
     new_pass = "ClaveNueva2026"
     cuenta = _create_account_for_recovery(db_session, email=email, password=old_pass, nombre="Sofía")
+
+    # Iniciar sesión antes de restablecer para verificar revocación inmediata del JWT previo
+    res_pre_login = client.post('/api/auth/login', json={"email": email, "password": old_pass})
+    assert res_pre_login.status_code == 200
+    pre_reset_headers = {"Authorization": f"Bearer {res_pre_login.get_json()['access_token']}"}
+    assert client.get('/api/auth/profile', headers=pre_reset_headers).status_code == 200
 
     captured = {}
 
@@ -211,6 +219,9 @@ def test_full_password_recovery_flow(client, db_session):
     })
     assert res_reset.status_code == 200
     assert "restablecida" in res_reset.get_json()["message"].lower()
+
+    # El JWT emitido antes del restablecimiento debe quedar revocado (401)
+    assert client.get('/api/auth/profile', headers=pre_reset_headers).status_code == 401
 
     # 5. Reutilizar el mismo token debe fallar (un solo uso)
     res_reuse_val = client.get(f'/api/auth/reset-password/validate?token={raw_token}')
@@ -270,5 +281,4 @@ def test_recovery_token_expired_and_replaced(client, db_session):
 
     assert client.get(f'/api/auth/reset-password/validate?token={first_token}').status_code == 400
     assert client.get(f'/api/auth/reset-password/validate?token={second_token}').status_code == 200
-
 

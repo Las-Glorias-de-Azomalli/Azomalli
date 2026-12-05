@@ -266,7 +266,9 @@ export function CheckoutPage({
               </div>
               <div className="success-row">
                 <span>Total a liquidar:</span>
-                <span className="success-total">${totalAmount.toFixed(2)} MXN</span>
+                <span className="success-total">
+                  ${Number(orderConfirmed.monto_total ?? totalAmount).toFixed(2)} MXN
+                </span>
               </div>
             </div>
             <div className="success-actions-row">

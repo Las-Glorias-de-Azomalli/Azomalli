@@ -43,6 +43,7 @@ export const API_ENDPOINTS = {
   // Autenticación y Cuentas
   AUTH: {
     LOGIN: `${API_BASE_URL}/api/auth/login`,
+    LOGOUT: `${API_BASE_URL}/api/auth/logout`,
     REGISTER: `${API_BASE_URL}/api/auth/register`,
     RECOVER_PASSWORD: `${API_BASE_URL}/api/auth/recover-password`,
     VALIDATE_RECOVERY_TOKEN: `${API_BASE_URL}/api/auth/reset-password/validate`,

@@ -1,7 +1,9 @@
 """Rutas y controladores del módulo de Pedidos."""
 
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from app import limiter
+from app.auth_utils import is_current_user_admin, require_admin
 from app.database import db
 from app.services import (
     create_order,
@@ -10,30 +12,15 @@ from app.services import (
     update_order_status,
     TransicionEstadoInvalida,
 )
-from app.models.cuenta import Cuenta
 from app.models.pedido import Pedido
-from app.models.enums import RolDeUsuario
 from app.whatsapp_service import send_order_status_whatsapp
 
 orders_bp = Blueprint('orders', __name__)
 
 
-def _is_admin_user(current_cuenta_id, claims):
-    """Verifica si el usuario autenticado tiene rol ADMINISTRADOR en el token o en la base de datos."""
-    if claims and claims.get("rol") == RolDeUsuario.ADMINISTRADOR.value:
-        return True
-    try:
-        cuenta = db.session.get(Cuenta, int(current_cuenta_id))
-        if cuenta:
-            rol_str = cuenta.rol.value if hasattr(cuenta.rol, "value") else str(cuenta.rol)
-            return rol_str == RolDeUsuario.ADMINISTRADOR.value
-    except Exception:
-        pass
-    return False
-
-
 @orders_bp.route('', methods=['POST'], strict_slashes=False)
 @jwt_required()
+@limiter.limit("20 per minute")
 def create():
     """
     Crear un nuevo pedido para el usuario autenticado.
@@ -65,8 +52,6 @@ def create():
                     type: integer
                   cantidad:
                     type: integer
-                  precio_unitario:
-                    type: number
                   sabor:
                     type: object
                   topping:
@@ -148,8 +133,7 @@ def list_orders():
         description: No autorizado.
     """
     current_cuenta_id = get_jwt_identity()
-    claims = get_jwt()
-    is_admin = _is_admin_user(current_cuenta_id, claims)
+    is_admin = is_current_user_admin()
     estado = request.args.get('estado')
     orders = get_orders_by_user(current_cuenta_id, estado=estado, include_all=is_admin)
     return jsonify({"success": True, "orders": orders}), 200
@@ -174,8 +158,7 @@ def get_order(pedido_id):
         description: Pedido no encontrado.
     """
     current_cuenta_id = get_jwt_identity()
-    claims = get_jwt()
-    is_admin = _is_admin_user(current_cuenta_id, claims)
+    is_admin = is_current_user_admin()
 
     order = get_order_by_id(pedido_id)
     if not order:
@@ -230,13 +213,9 @@ def change_order_status(pedido_id):
       409:
         description: El pedido está ENTREGADO o CANCELADO y no admite cambios.
     """
-    current_cuenta_id = get_jwt_identity()
-    claims = get_jwt()
-    if not _is_admin_user(current_cuenta_id, claims):
-        return jsonify({
-            "success": False,
-            "error": "Acceso denegado: se requieren permisos de administrador"
-        }), 403
+    forbidden = require_admin()
+    if forbidden:
+        return forbidden
 
     data = request.get_json(silent=True) or {}
     nuevo_estado = data.get('estado')
@@ -303,8 +282,7 @@ def get_user_orders(user_id):
         description: No autorizado.
     """
     current_cuenta_id = get_jwt_identity()
-    claims = get_jwt()
-    is_admin = _is_admin_user(current_cuenta_id, claims)
+    is_admin = is_current_user_admin()
 
     if int(current_cuenta_id) != user_id and not is_admin:
         return jsonify({"error": "No tienes permiso para consultar estos pedidos."}), 403

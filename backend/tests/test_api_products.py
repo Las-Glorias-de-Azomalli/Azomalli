@@ -89,8 +89,32 @@ def test_get_product_by_id_found_and_not_found(client, db_session):
     assert res_404.status_code == 404
 
 
+def _create_admin_headers(db_session, email="admin_products_test@azomalli.com", telefono="9219000001"):
+    """Helper para crear (o reutilizar) una cuenta ADMINISTRADOR y retornar sus headers JWT."""
+    cuenta = Cuenta.query.filter_by(email=email).first()
+    if not cuenta:
+        persona = Persona(nombre="Admin", primer_apellido="Productos", fecha_registro=datetime.date.today())
+        db_session.add(persona)
+        db_session.flush()
+        cuenta = Cuenta(
+            email=email,
+            telefono=telefono,
+            rol=RolDeUsuario.ADMINISTRADOR,
+            persona_id=persona.persona_id,
+            activo=True,
+        )
+        cuenta.set_password("AdminPass123!")
+        db_session.add(cuenta)
+        db_session.commit()
+
+    token, _ = authenticate_user(email, "AdminPass123!")
+    return {"Authorization": f"Bearer {token}"}
+
+
 def test_create_product_success_and_validation(client, db_session):
-    """Verifica la creación exitosa de un producto y sus validaciones."""
+    """Verifica la creación exitosa de un producto y sus validaciones (requiere ADMINISTRADOR)."""
+    admin_headers = _create_admin_headers(db_session, "admin_create_prod@azomalli.com", "9219000002")
+
     # 1. Creación exitosa
     payload = {
         "nombre": "Concha de Vainilla Artesanal",
@@ -106,7 +130,7 @@ def test_create_product_success_and_validation(client, db_session):
         "peso": "90 g por pieza",
         "unidad": "Pieza"
     }
-    res = client.post('/api/products', json=payload)
+    res = client.post('/api/products', json=payload, headers=admin_headers)
     assert res.status_code == 201
     body = res.get_json()
     assert body["success"] is True
@@ -122,14 +146,14 @@ def test_create_product_success_and_validation(client, db_session):
         "descripcion": "Sin nombre",
         "precio_unitario": 20.0,
         "categoria": "DULCE"
-    })
+    }, headers=admin_headers)
     assert res_no_nombre.status_code == 400
 
     res_no_price = client.post('/api/products', json={
         "nombre": "Pan Sin Precio",
         "descripcion": "Descripción válida",
         "categoria": "SALADO"
-    })
+    }, headers=admin_headers)
     assert res_no_price.status_code == 400
 
     # 3. Validación de precio negativo o cero
@@ -138,7 +162,7 @@ def test_create_product_success_and_validation(client, db_session):
         "descripcion": "Descripción válida",
         "precio_unitario": -5.0,
         "categoria": "DULCE"
-    })
+    }, headers=admin_headers)
     assert res_bad_price.status_code == 400
 
     # 4. Validación de categoría inválida
@@ -147,12 +171,14 @@ def test_create_product_success_and_validation(client, db_session):
         "descripcion": "Descripción válida",
         "precio_unitario": 15.0,
         "categoria": "INVALIDA"
-    })
+    }, headers=admin_headers)
     assert res_bad_cat.status_code == 400
 
 
 def test_update_product_success_and_errors(client, db_session):
-    """Verifica actualización de producto existente."""
+    """Verifica actualización de producto existente (requiere ADMINISTRADOR)."""
+    admin_headers = _create_admin_headers(db_session, "admin_update_prod@azomalli.com", "9219000003")
+
     pan = Producto(
         nombre="Baguette Rústica",
         descripcion="Baguette crujiente",
@@ -171,7 +197,7 @@ def test_update_product_success_and_errors(client, db_session):
         "precio_unitario": 42.0,
         "es_temporada": True
     }
-    res = client.put(f'/api/products/{pan.producto_id}', json=update_data)
+    res = client.put(f'/api/products/{pan.producto_id}', json=update_data, headers=admin_headers)
     assert res.status_code == 200
     updated = res.get_json()["product"]
     assert updated["nombre"] == "Baguette Rústica de Masa Madre"
@@ -180,11 +206,11 @@ def test_update_product_success_and_errors(client, db_session):
     assert updated["categoria"] == "SALADO"
 
     # 2. Actualizar producto inexistente
-    res_404 = client.put('/api/products/999999', json={"nombre": "Fantasma"})
+    res_404 = client.put('/api/products/999999', json={"nombre": "Fantasma"}, headers=admin_headers)
     assert res_404.status_code == 404
 
     # 3. Actualizar con nombre vacío (400)
-    res_bad = client.put(f'/api/products/{pan.producto_id}', json={"nombre": "   "})
+    res_bad = client.put(f'/api/products/{pan.producto_id}', json={"nombre": "   "}, headers=admin_headers)
     assert res_bad.status_code == 400
 
 
@@ -196,6 +222,8 @@ def test_archive_and_restore_product_lifecycle(client, db_session):
     3. Aparece al filtrar con status=archived.
     4. Al reactivar, vuelve a aparecer en catálogo público.
     """
+    admin_headers = _create_admin_headers(db_session, "admin_archive_prod@azomalli.com", "9219000004")
+
     pan = Producto(
         nombre="Panqué de Limón Temporal",
         descripcion="Panqué glaseado con jugo de limón fresco",
@@ -213,7 +241,7 @@ def test_archive_and_restore_product_lifecycle(client, db_session):
     assert any(p["producto_id"] == pan.producto_id for p in res_init.get_json()["products"])
 
     # 2. Archivar el producto
-    res_archive = client.post(f'/api/products/{pan.producto_id}/archive')
+    res_archive = client.post(f'/api/products/{pan.producto_id}/archive', headers=admin_headers)
     assert res_archive.status_code == 200
     assert res_archive.get_json()["product"]["activo"] is False
 
@@ -226,7 +254,7 @@ def test_archive_and_restore_product_lifecycle(client, db_session):
     assert any(p["producto_id"] == pan.producto_id for p in res_archived_list.get_json()["products"])
 
     # 5. Reactivar el producto
-    res_restore = client.post(f'/api/products/{pan.producto_id}/restore')
+    res_restore = client.post(f'/api/products/{pan.producto_id}/restore', headers=admin_headers)
     assert res_restore.status_code == 200
     assert res_restore.get_json()["product"]["activo"] is True
 
@@ -331,12 +359,14 @@ def test_admin_role_authorization_for_product_crud(client, db_session):
 
 def test_update_product_with_relative_image_url_and_free_price(client, db_session):
     """Verifica que un producto con imagen_url relativa (/images/placeholder.svg) pueda editarse con cualquier precio."""
+    admin_headers = _create_admin_headers(db_session, "admin_rel_img@azomalli.com", "9219000005")
+
     created = client.post('/api/products', json={
         "nombre": "Concha especial",
         "descripcion": "Concha artesanal recién horneada.",
         "precio_unitario": 68.01,
         "categoria": "DULCE"
-    })
+    }, headers=admin_headers)
     assert created.status_code == 201
     prod = created.get_json()["product"]
     assert prod["imagen_url"] == "/images/placeholder.svg"
@@ -347,7 +377,7 @@ def test_update_product_with_relative_image_url_and_free_price(client, db_sessio
         "precio_unitario": 68.00,
         "categoria": "DULCE",
         "imagen_url": "/images/placeholder.svg"
-    })
+    }, headers=admin_headers)
     assert res_update.status_code == 200
     updated = res_update.get_json()["product"]
     assert updated["precio_unitario"] == 68.0
@@ -356,17 +386,24 @@ def test_update_product_with_relative_image_url_and_free_price(client, db_sessio
 
 def test_upload_product_image_validation_and_cloudinary_flow(client, app, db_session):
     """Verifica validación, autorización, error de configuración (503) y subida exitosa a Cloudinary."""
+    admin_headers = _create_admin_headers(db_session, "admin_upload_img@azomalli.com", "9219000006")
     valid_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
     # 1. Sin archivo adjunto -> 400
-    res_missing = client.post('/api/products/upload-image', data={}, content_type='multipart/form-data')
+    res_missing = client.post(
+        '/api/products/upload-image',
+        data={},
+        content_type='multipart/form-data',
+        headers=admin_headers,
+    )
     assert res_missing.status_code == 400
 
     # 2. Formato no soportado (.txt) -> 400
     res_bad_ext = client.post(
         '/api/products/upload-image',
         data={'image': (io.BytesIO(b'texto plano'), 'notas.txt')},
-        content_type='multipart/form-data'
+        content_type='multipart/form-data',
+        headers=admin_headers,
     )
     assert res_bad_ext.status_code == 400
 
@@ -374,7 +411,8 @@ def test_upload_product_image_validation_and_cloudinary_flow(client, app, db_ses
     res_bad_bytes = client.post(
         '/api/products/upload-image',
         data={'image': (io.BytesIO(b'no es una imagen real'), 'falso.png')},
-        content_type='multipart/form-data'
+        content_type='multipart/form-data',
+        headers=admin_headers,
     )
     assert res_bad_bytes.status_code == 400
 
@@ -392,7 +430,8 @@ def test_upload_product_image_validation_and_cloudinary_flow(client, app, db_ses
         res_unconfigured = client.post(
             '/api/products/upload-image',
             data={'image': (io.BytesIO(valid_png), 'concha.png')},
-            content_type='multipart/form-data'
+            content_type='multipart/form-data',
+            headers=admin_headers,
         )
         assert res_unconfigured.status_code == 503
 
@@ -418,7 +457,8 @@ def test_upload_product_image_validation_and_cloudinary_flow(client, app, db_ses
                 res_ok = client.post(
                     '/api/products/upload-image',
                     data={'image': (io.BytesIO(valid_png), 'concha.png')},
-                    content_type='multipart/form-data'
+                    content_type='multipart/form-data',
+                    headers=admin_headers,
                 )
 
         assert res_ok.status_code == 200
@@ -457,3 +497,70 @@ def test_upload_product_image_forbidden_for_client_role(client, db_session):
         headers={"Authorization": f"Bearer {client_token}"}
     )
     assert res.status_code == 403
+
+
+def test_product_write_endpoints_require_auth_and_active_admin(client, db_session):
+    """SEC-01: Verifica que todos los endpoints de escritura y subida de productos rechacen peticiones sin JWT (401), tokens inválidos (401/422), rol CLIENTE (403) y administradores desactivados (403)."""
+    pan = Producto(
+        nombre="Pan Protegido SEC01",
+        descripcion="Producto de prueba de autorización",
+        precio_unitario=25.0,
+        es_personalizable=False,
+        activo=True,
+        categoria=CategoriaProducto.DULCE,
+        es_temporada=False,
+    )
+    db_session.add(pan)
+    db_session.commit()
+
+    valid_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    payload = {
+        "nombre": "Pan No Autorizado",
+        "descripcion": "Intento sin JWT",
+        "precio_unitario": 10.0,
+        "categoria": "DULCE",
+    }
+
+    # 1. Sin Authorization header -> 401 en todos los endpoints de escritura y upload
+    assert client.post('/api/products', json=payload).status_code == 401
+    assert client.put(f'/api/products/{pan.producto_id}', json={"precio_unitario": 1.0}).status_code == 401
+    assert client.patch(f'/api/products/{pan.producto_id}', json={"precio_unitario": 1.0}).status_code == 401
+    assert client.post(f'/api/products/{pan.producto_id}/archive').status_code == 401
+    assert client.post(f'/api/products/{pan.producto_id}/restore').status_code == 401
+    assert client.delete(f'/api/products/{pan.producto_id}').status_code == 401
+    assert client.post(
+        '/api/products/upload-image',
+        data={'image': (io.BytesIO(valid_png), 'unauth.png')},
+        content_type='multipart/form-data',
+    ).status_code == 401
+
+    # 2. Token JWT malformado/inválido -> 401 o 422 (nunca 2xx)
+    bad_headers = {"Authorization": "Bearer token.invalido.corrupto"}
+    assert client.post('/api/products', json=payload, headers=bad_headers).status_code in (401, 422)
+    assert client.put(f'/api/products/{pan.producto_id}', json={"precio_unitario": 1.0}, headers=bad_headers).status_code in (401, 422)
+
+    # 3. Administrador desactivado conserva JWT previo pero debe recibir 403
+    p_adm = Persona(nombre="Admin", primer_apellido="Inactivo", fecha_registro=datetime.date.today())
+    db_session.add(p_adm)
+    db_session.flush()
+    c_adm = Cuenta(
+        email="admin_inactivo_prod@azomalli.com",
+        telefono="9219000099",
+        rol=RolDeUsuario.ADMINISTRADOR,
+        persona_id=p_adm.persona_id,
+        activo=True,
+    )
+    c_adm.set_password("AdminPass123!")
+    db_session.add(c_adm)
+    db_session.commit()
+
+    token_adm, _ = authenticate_user("admin_inactivo_prod@azomalli.com", "AdminPass123!")
+    c_adm.activo = False
+    db_session.commit()
+
+    res_inactive = client.post(
+        '/api/products',
+        json=payload,
+        headers={"Authorization": f"Bearer {token_adm}"},
+    )
+    assert res_inactive.status_code == 403

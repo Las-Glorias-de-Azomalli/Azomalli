@@ -3,6 +3,7 @@
 import datetime
 import hashlib
 import hmac
+import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -91,11 +92,12 @@ def _create_order_record(
     return pedido
 
 
-def _build_signature_headers(secret, data_id, request_id="req-mp-123", ts="1704908010"):
-    manifest = f"id:{str(data_id).lower()};request-id:{request_id};ts:{ts};"
+def _build_signature_headers(secret, data_id, request_id="req-mp-123", ts=None):
+    resolved_ts = str(ts if ts is not None else int(time.time()))
+    manifest = f"id:{str(data_id).lower()};request-id:{request_id};ts:{resolved_ts};"
     v1 = hmac.new(secret.encode("utf-8"), manifest.encode("utf-8"), hashlib.sha256).hexdigest()
     return {
-        "x-signature": f"ts={ts},v1={v1}",
+        "x-signature": f"ts={resolved_ts},v1={v1}",
         "x-request-id": request_id,
     }
 
@@ -242,6 +244,7 @@ def test_webhook_signature_update_and_idempotency(client, app, db_session):
                 "status": "approved",
                 "external_reference": str(ped.pedido_id),
                 "transaction_amount": 120.00,
+                "currency_id": "MXN",
                 "date_approved": "2026-12-03T18:00:00Z",
             },
         )
@@ -272,6 +275,7 @@ def test_webhook_signature_update_and_idempotency(client, app, db_session):
                 "status": "approved",
                 "external_reference": str(ped.pedido_id),
                 "transaction_amount": 120.00,
+                "currency_id": "MXN",
                 "date_approved": "2026-12-04T20:00:00Z",
             },
         )
@@ -309,6 +313,7 @@ def test_confirm_payment_syncs_and_validates_reference(client, app, db_session):
                 "status": "approved",
                 "external_reference": "999999",
                 "transaction_amount": 120.00,
+                "currency_id": "MXN",
             },
         )
         with patch(
@@ -331,6 +336,7 @@ def test_confirm_payment_syncs_and_validates_reference(client, app, db_session):
                 "status": "rejected",
                 "external_reference": str(ped.pedido_id),
                 "transaction_amount": 120.00,
+                "currency_id": "MXN",
             },
         )
         with patch(
@@ -353,6 +359,7 @@ def test_confirm_payment_syncs_and_validates_reference(client, app, db_session):
                 "status": "approved",
                 "external_reference": str(ped.pedido_id),
                 "transaction_amount": 120.00,
+                "currency_id": "MXN",
             },
         )
         with patch(

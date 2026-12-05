@@ -53,11 +53,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
 
+      # ── Generación de secretos efímeros para el entorno de CI ────────
+      - name: Generar secretos criptográficos efímeros para CI
+        run: |
+          CI_SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(48))")
+          CI_JWT_SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(48))")
+          echo "::add-mask::$CI_SECRET_KEY"
+          echo "::add-mask::$CI_JWT_SECRET_KEY"
+          echo "CI_SECRET_KEY=$CI_SECRET_KEY" >> "$GITHUB_ENV"
+          echo "CI_JWT_SECRET_KEY=$CI_JWT_SECRET_KEY" >> "$GITHUB_ENV"
+
       # ── Fase 3: Preparación del Esquema con Alembic ──────────────────
       - name: Ejecutar Migraciones de Base de Datos (Alembic)
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@localhost:5432/azomalli_test
-          SECRET_KEY: XBzOfcHVAAQFF9G0gZpPiMDk5HmHGmedk3xySi695q4
+          APP_ENV: test
+          SECRET_KEY: ${{ env.CI_SECRET_KEY }}
+          JWT_SECRET_KEY: ${{ env.CI_JWT_SECRET_KEY }}
         run: |
           cd backend
           alembic upgrade head
@@ -66,7 +78,9 @@ jobs:
       - name: Ejecutar Pruebas Automatizadas con Pytest (Unitarias e Integración)
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@localhost:5432/azomalli_test
-          SECRET_KEY: XBzOfcHVAAQFF9G0gZpPiMDk5HmHGmedk3xySi695q4
+          APP_ENV: test
+          SECRET_KEY: ${{ env.CI_SECRET_KEY }}
+          JWT_SECRET_KEY: ${{ env.CI_JWT_SECRET_KEY }}
         run: |
           cd backend
           pytest tests/ -v --cov=app
@@ -96,6 +110,9 @@ jobs:
 
       # ── Pruebas End-to-End con Playwright ─────────────────────────────
       - name: Ejecutar Pruebas End-to-End con Playwright (Docker Compose)
+        env:
+          E2E_SECRET_KEY: ${{ env.CI_SECRET_KEY }}
+          E2E_JWT_SECRET_KEY: ${{ env.CI_JWT_SECRET_KEY }}
         run: |
           docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from e2e_runner
 

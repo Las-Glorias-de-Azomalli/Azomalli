@@ -11,6 +11,7 @@ import hmac
 import logging
 import os
 import re
+import time
 
 from flask import current_app
 
@@ -27,6 +28,7 @@ MERCADOPAGO_API_BASE_URL = "https://api.mercadopago.com"
 DEFAULT_FRONTEND_URL = "http://localhost:3000"
 DEFAULT_EXCLUDED_PAYMENT_TYPES = "ticket"
 DEFAULT_TIMEOUT_SECONDS = 10.0
+DEFAULT_WEBHOOK_MAX_AGE_SECONDS = 300.0
 
 _PLACEHOLDER_VALUES = {
     "",
@@ -119,10 +121,14 @@ def get_mercadopago_config() -> dict:
     timeout = _parse_timeout(
         _get_config_value("MERCADOPAGO_TIMEOUT_SECONDS", str(DEFAULT_TIMEOUT_SECONDS))
     )
+    webhook_max_age = _parse_timeout(
+        _get_config_value("MERCADOPAGO_WEBHOOK_MAX_AGE_SECONDS", str(DEFAULT_WEBHOOK_MAX_AGE_SECONDS))
+    )
 
     return {
         "access_token": access_token,
         "webhook_secret": webhook_secret,
+        "webhook_max_age_seconds": webhook_max_age,
         "frontend_url": frontend_url,
         "backend_public_url": backend_public_url,
         "excluded_payment_types": _parse_excluded_payment_types(excluded_raw),
@@ -135,6 +141,13 @@ def is_mercadopago_configured() -> bool:
     cfg = get_mercadopago_config()
     token = cfg["access_token"]
     return token not in _PLACEHOLDER_VALUES
+
+
+def is_webhook_secret_configured() -> bool:
+    """Indica si el secreto HMAC para validar webhooks de Mercado Pago está configurado."""
+    cfg = get_mercadopago_config()
+    secret = cfg["webhook_secret"]
+    return secret not in _PLACEHOLDER_VALUES
 
 
 def is_sandbox_token(access_token: str | None) -> bool:
@@ -409,20 +422,25 @@ def verify_webhook_signature(
     x_request_id: str | None,
     data_id: str | int | None,
     secret: str | None = None,
+    max_age_seconds: float | None = None,
+    now: float | None = None,
 ) -> bool:
     """Valida la firma HMAC-SHA256 oficial enviada por Mercado Pago en el header x-signature.
 
     Manifest oficial: ``id:{data_id};request-id:{x_request_id};ts:{ts};``
+    Exige ``data_id``, ``x_request_id``, ``ts`` dentro de la ventana anti-replay y firma ``v1`` válida.
     """
-    resolved_secret = (
-        str(secret).strip()
-        if secret is not None
-        else get_mercadopago_config()["webhook_secret"]
-    )
+    cfg = get_mercadopago_config()
+    resolved_secret = str(secret).strip() if secret is not None else cfg["webhook_secret"]
     if not resolved_secret or resolved_secret in _PLACEHOLDER_VALUES:
         return False
 
     if not x_signature:
+        return False
+
+    data_id_clean = str(data_id or "").strip().lower()
+    req_id_clean = str(x_request_id or "").strip()
+    if not data_id_clean or not req_id_clean:
         return False
 
     parts = {}
@@ -437,19 +455,23 @@ def verify_webhook_signature(
 
     ts = parts.get("ts")
     v1 = parts.get("v1")
-    if not ts or not v1:
+    if not ts or not v1 or not ts.isdigit():
         return False
 
-    manifest_parts = []
-    data_id_clean = str(data_id or "").strip().lower()
-    if data_id_clean:
-        manifest_parts.append(f"id:{data_id_clean};")
-    req_id_clean = str(x_request_id or "").strip()
-    if req_id_clean:
-        manifest_parts.append(f"request-id:{req_id_clean};")
-    manifest_parts.append(f"ts:{ts};")
+    # Validar ventana anti-replay (soporta segundos o milisegundos Unix)
+    ts_value = float(int(ts))
+    if ts_value >= 1e12:
+        ts_value = ts_value / 1000.0
+    current_ts = float(now) if now is not None else time.time()
+    resolved_max_age = (
+        float(max_age_seconds)
+        if max_age_seconds is not None
+        else float(cfg["webhook_max_age_seconds"])
+    )
+    if resolved_max_age > 0 and abs(current_ts - ts_value) > resolved_max_age:
+        return False
 
-    manifest = "".join(manifest_parts)
+    manifest = f"id:{data_id_clean};request-id:{req_id_clean};ts:{ts};"
     expected = hmac.new(
         resolved_secret.encode("utf-8"),
         manifest.encode("utf-8"),

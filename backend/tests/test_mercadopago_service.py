@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 import pytest
@@ -220,11 +221,12 @@ def test_get_payment_by_id_success_and_errors(app):
 
 
 def test_verify_webhook_signature():
-    """Valida firma HMAC-SHA256 oficial de Mercado Pago (válida, inválida, ausente)."""
+    """Valida firma HMAC-SHA256 oficial de Mercado Pago (válida, inválida, ausente, anti-replay)."""
     secret = "mi_secreto_webhook_mp_123"
     data_id = "1312345678"
     request_id = "req-uuid-0001"
-    ts = "1704908010"
+    now_ts = int(time.time())
+    ts = str(now_ts)
 
     manifest = f"id:{data_id};request-id:{request_id};ts:{ts};"
     valid_v1 = hmac.new(
@@ -235,20 +237,36 @@ def test_verify_webhook_signature():
     valid_header = f"ts={ts},v1={valid_v1}"
 
     assert mercadopago_service.verify_webhook_signature(
-        valid_header, request_id, data_id, secret=secret
+        valid_header, request_id, data_id, secret=secret, now=now_ts
     ) is True
+
+    # Timestamp expirado (> 300s) -> False (anti-replay SEC-06)
+    old_ts = str(now_ts - 600)
+    old_manifest = f"id:{data_id};request-id:{request_id};ts:{old_ts};"
+    old_v1 = hmac.new(secret.encode("utf-8"), old_manifest.encode("utf-8"), hashlib.sha256).hexdigest()
+    assert mercadopago_service.verify_webhook_signature(
+        f"ts={old_ts},v1={old_v1}", request_id, data_id, secret=secret, now=now_ts
+    ) is False
+
+    # Falta x-request-id o data_id -> False
+    assert mercadopago_service.verify_webhook_signature(
+        valid_header, "", data_id, secret=secret, now=now_ts
+    ) is False
+    assert mercadopago_service.verify_webhook_signature(
+        valid_header, request_id, "", secret=secret, now=now_ts
+    ) is False
 
     # Firma alterada -> False
     assert mercadopago_service.verify_webhook_signature(
-        f"ts={ts},v1={'0' * 64}", request_id, data_id, secret=secret
+        f"ts={ts},v1={'0' * 64}", request_id, data_id, secret=secret, now=now_ts
     ) is False
 
     # Header ausente o malformado -> False
-    assert mercadopago_service.verify_webhook_signature("", request_id, data_id, secret=secret) is False
-    assert mercadopago_service.verify_webhook_signature("ts=12345", request_id, data_id, secret=secret) is False
+    assert mercadopago_service.verify_webhook_signature("", request_id, data_id, secret=secret, now=now_ts) is False
+    assert mercadopago_service.verify_webhook_signature("ts=12345", request_id, data_id, secret=secret, now=now_ts) is False
 
     # Secreto ausente -> False
-    assert mercadopago_service.verify_webhook_signature(valid_header, request_id, data_id, secret="") is False
+    assert mercadopago_service.verify_webhook_signature(valid_header, request_id, data_id, secret="", now=now_ts) is False
 
 
 def test_map_mp_status_to_estado_pago():
