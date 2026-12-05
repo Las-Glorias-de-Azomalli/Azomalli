@@ -219,13 +219,12 @@ export function LoginPage({ cartCount = 0, onOpenCart, onNavigate, onShowToast }
                 </label>
 
                 <a
-                  href="#recuperar"
+                  href="/recuperar-contrasena"
+                  id="login-forgot-password-link"
                   className="forgot-password-link"
                   onClick={(e) => {
                     e.preventDefault();
-                    if (onShowToast) {
-                      onShowToast('Función de recuperación en desarrollo', 'info');
-                    }
+                    navigateTo('/recuperar-contrasena');
                   }}
                 >
                   ¿Olvidaste tu contraseña?

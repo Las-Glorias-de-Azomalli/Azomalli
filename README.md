@@ -26,6 +26,7 @@ Plataforma de comercio electrónico para la panadería artesanal **"Las Glorias 
 * **Cloudinary**: Distribución optimizada de imágenes del catálogo mediante URLs públicas HTTPS.
 * **Meta WhatsApp Cloud API**: Envío automático de notificaciones transaccionales (plantillas *Utility*) al WhatsApp del cliente cuando un administrador actualiza el estado de un pedido.
 * **Mercado Pago Checkout Pro**: Pagos en línea con tarjeta de débito/crédito y transferencia bancaria (SPEI) mediante API REST oficial, confirmación server-side y recepción de Webhooks firmados con HMAC-SHA256.
+* **Servicio de Correo SMTP**: Envío de correos transaccionales en formato HTML y texto plano (`smtplib` con STARTTLS/SSL) y plantillas Jinja2 en `backend/templates/` para la recuperación segura de contraseñas.
 
 ---
 
@@ -42,13 +43,14 @@ Azomalli/
 │   │   ├── blueprints/        # Endpoints (api y health check)
 │   │   ├── models/            # Modelos SQLAlchemy (Producto, Pedido, Cuenta, etc.)
 │   │   ├── cloudinary_service.py # Validación y subida de imágenes a Cloudinary
+│   │   ├── email_service.py   # Envío de correos transaccionales vía SMTP (STARTTLS/SSL)
 │   │   ├── mercadopago_service.py # Integración de pagos en línea con Mercado Pago (Checkout Pro)
 │   │   ├── whatsapp_service.py   # Notificaciones transaccionales vía Meta WhatsApp Cloud API
 │   │   ├── config.py          # Configuración y variables de entorno
 │   │   ├── database.py        # Instancia de SQLAlchemy (db)
 │   │   └── services.py        # Consultas a PostgreSQL y lógica de negocio
 │   ├── migrations/            # Historial de migraciones con Alembic
-│   ├── templates/             # Plantillas para correos transaccionales
+│   ├── templates/             # Plantillas HTML para correos transaccionales (password_recovery_email.html)
 │   ├── alembic.ini            # Configuración de migraciones
 │   ├── requirements.txt       # Dependencias de Python
 │   ├── seed.py                # Script de poblamiento inicial de productos
@@ -272,6 +274,33 @@ El código es idéntico en ambos entornos; solo cambian las variables de entorno
 * **Sin túnel (prueba rápida de Checkout Pro y retorno):** Configura `MERCADOPAGO_ACCESS_TOKEN` de tu cuenta de prueba Vendedor y `MERCADOPAGO_FRONTEND_URL=http://localhost:3000`. En ventana **incógnito**, crea un pedido con Mercado Pago, inicia sesión con la cuenta **Comprador de prueba**, paga con tarjeta de prueba (`APRO` para aprobado, `OTHE` para rechazado) y haz clic en *"Volver al sitio"*.
 * **Con túnel HTTPS (`ngrok http 5000` o `cloudflared tunnel --url http://localhost:5000`):** Coloca la URL HTTPS en `MERCADOPAGO_BACKEND_PUBLIC_URL`, registra `{URL}/api/payments/mercadopago/webhook` en Mercado Pago Developers y guarda la clave generada en `MERCADOPAGO_WEBHOOK_SECRET` para validar también actualizaciones asíncronas por Webhook.
 * **Producción:** Reemplaza `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` por las credenciales de producción y apunta `MERCADOPAGO_FRONTEND_URL` y `MERCADOPAGO_BACKEND_PUBLIC_URL` a tus dominios HTTPS reales.
+
+---
+
+## ✉️ Servicio de Correo SMTP (Recuperación de Contraseña)
+
+El sistema integra un servicio de correo SMTP desacoplado ([`backend/app/email_service.py`](backend/app/email_service.py)) basado en `smtplib` (STARTTLS en puerto `587` o SSL en puerto `465`) para respaldar el flujo completo de recuperación de contraseña de los usuarios.
+
+### Componentes principales
+* **Plantilla HTML transaccional:** [`backend/templates/password_recovery_email.html`](backend/templates/password_recovery_email.html) renderizada con Jinja2 (junto con respaldo automático en texto plano `multipart/alternative`).
+* **Endpoints de autenticación (`/api/auth`):**
+  * `POST /api/auth/recover-password`: Genera un token criptográfico de un solo uso (guardado como hash SHA-256 en `TokenRecuperacion` con vigencia de 15 minutos) y envía el enlace de restablecimiento evitando la enumeración de cuentas.
+  * `GET /api/auth/reset-password/validate`: Verifica la vigencia del token antes de mostrar el formulario de cambio.
+  * `POST /api/auth/reset-password`: Valida reglas de seguridad, cifra la nueva contraseña con Bcrypt e invalida el token.
+* **Pantallas en el frontend:** `/recuperar-contrasena` (`ForgotPasswordPage`) y `/restablecer-contrasena` (`ResetPasswordPage`), enlazadas desde `/login`.
+
+### Variables de entorno (`SMTP_*`)
+
+| Variable | Descripción | Valor por defecto |
+| :--- | :--- | :--- |
+| `SMTP_HOST` | Servidor SMTP saliente (ej. `smtp.gmail.com`) | `smtp.gmail.com` |
+| `SMTP_PORT` | Puerto del servidor SMTP (`587` STARTTLS / `465` SSL) | `587` |
+| `SMTP_USE_TLS` / `SMTP_USE_SSL` | Protocolo de cifrado para la conexión SMTP | `true` / `false` |
+| `SMTP_USERNAME` | Correo autenticado en el servidor SMTP | *(vacío)* |
+| `SMTP_PASSWORD` | Contraseña SMTP (en Gmail usar **Contraseña de aplicación** de 16 caracteres) | *(vacío)* |
+| `SMTP_FROM_EMAIL` / `SMTP_FROM_NAME` | Remitente visible de los correos enviados | `SMTP_USERNAME` / `Las Glorias de Azomalli` |
+| `FRONTEND_URL` | URL base del frontend para construir el enlace de restablecimiento | `http://localhost:3000` |
+| `PASSWORD_RESET_TOKEN_MINUTES` | Vigencia en minutos de los enlaces de recuperación | `15` |
 
 ---
 

@@ -67,5 +67,18 @@ class Config:
     MERCADOPAGO_EXCLUDED_PAYMENT_TYPES = os.getenv("MERCADOPAGO_EXCLUDED_PAYMENT_TYPES", "ticket")
     MERCADOPAGO_TIMEOUT_SECONDS = os.getenv("MERCADOPAGO_TIMEOUT_SECONDS", "10")
 
+    # Configuración de Correo Electrónico (SMTP) y Recuperación de Contraseña
+    SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
+    SMTP_PORT = os.getenv("SMTP_PORT", "587")
+    SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true")
+    SMTP_USE_SSL = os.getenv("SMTP_USE_SSL", "false")
+    SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
+    SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+    SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", os.getenv("SMTP_USERNAME", ""))
+    SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "Las Glorias de Azomalli")
+    SMTP_TIMEOUT_SECONDS = os.getenv("SMTP_TIMEOUT_SECONDS", "10")
+    FRONTEND_URL = os.getenv("FRONTEND_URL", os.getenv("MERCADOPAGO_FRONTEND_URL", "http://localhost:3000"))
+    PASSWORD_RESET_TOKEN_MINUTES = os.getenv("PASSWORD_RESET_TOKEN_MINUTES", "15")
+
     # Límite de tamaño de carga HTTP (6 MB para dar margen a overhead multipart sobre 5 MB)
     MAX_CONTENT_LENGTH = 6 * 1024 * 1024

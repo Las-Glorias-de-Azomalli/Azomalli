@@ -8,4 +8,5 @@ dist
 info/
 .pytest_cache/
 .vscode/
+p.txt
 

@@ -34,6 +34,15 @@ def app():
         "MERCADOPAGO_FRONTEND_URL": "http://localhost:3000",
         "MERCADOPAGO_BACKEND_PUBLIC_URL": "",
         "MERCADOPAGO_EXCLUDED_PAYMENT_TYPES": "ticket",
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "587",
+        "SMTP_USE_TLS": "true",
+        "SMTP_USE_SSL": "false",
+        "SMTP_USERNAME": "",
+        "SMTP_PASSWORD": "",
+        "SMTP_FROM_EMAIL": "",
+        "FRONTEND_URL": "http://localhost:3000",
+        "PASSWORD_RESET_TOKEN_MINUTES": "15",
     }
 
     if db_uri.startswith("sqlite"):
@@ -41,8 +50,11 @@ def app():
             "connect_args": {"check_same_thread": False},
             "poolclass": StaticPool
         }
+        from sqlalchemy.schema import DefaultClause
         from app.models.token_recuperacion import TokenRecuperacion
-        TokenRecuperacion.__table__.c.fecha_expiracion.server_default = db.text("(datetime('now', '+15 minutes'))")
+        TokenRecuperacion.__table__.c.fecha_expiracion.server_default = DefaultClause(
+            db.text("(datetime('now', '+15 minutes'))")
+        )
 
     app = create_app(test_config)
 

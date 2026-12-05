@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { HomePage } from './pages/HomePage';
 import { CatalogPage } from './pages/CatalogPage';
 import { LoginPage } from './pages/LoginPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { OrdersPage } from './pages/OrdersPage';
@@ -76,9 +78,11 @@ function AppRouter() {
   }, [isAuthenticated, currentPath]);
 
   const navigateTo = (path) => {
-    if (window.location.pathname !== path) {
+    const [nextPathname] = String(path || '/').split('?');
+    const currentFull = `${window.location.pathname}${window.location.search}`;
+    if (currentFull !== path) {
       window.history.pushState({}, '', path);
-      setCurrentPath(path);
+      setCurrentPath(nextPathname || '/');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -128,6 +132,50 @@ function AppRouter() {
         return (
           <>
             <LoginPage
+              cartCount={totalCount}
+              onOpenCart={openCart}
+              onNavigate={navigateTo}
+              onShowToast={showToast}
+            />
+            <CartDrawer
+              isOpen={isCartOpen}
+              onClose={closeCart}
+              items={cart}
+              onUpdateQuantity={updateQuantity}
+              onRemoveItem={removeItem}
+              totalAmount={totalAmount}
+              onCheckout={handleDrawerCheckout}
+            />
+          </>
+        );
+
+      case '/recuperar-contrasena':
+      case '/forgot-password':
+        return (
+          <>
+            <ForgotPasswordPage
+              cartCount={totalCount}
+              onOpenCart={openCart}
+              onNavigate={navigateTo}
+              onShowToast={showToast}
+            />
+            <CartDrawer
+              isOpen={isCartOpen}
+              onClose={closeCart}
+              items={cart}
+              onUpdateQuantity={updateQuantity}
+              onRemoveItem={removeItem}
+              totalAmount={totalAmount}
+              onCheckout={handleDrawerCheckout}
+            />
+          </>
+        );
+
+      case '/restablecer-contrasena':
+      case '/reset-password':
+        return (
+          <>
+            <ResetPasswordPage
               cartCount={totalCount}
               onOpenCart={openCart}
               onNavigate={navigateTo}
