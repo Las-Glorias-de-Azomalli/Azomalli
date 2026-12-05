@@ -1,0 +1,16 @@
+# Imagen de desarrollo / E2E local para hot-reload de React (no usar en producción)
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --no-audit --no-fund
+
+COPY . .
+
+ENV PORT=3000 \
+    CHOKIDAR_USEPOLLING=true
+
+EXPOSE 3000
+
+CMD ["npm", "start"]

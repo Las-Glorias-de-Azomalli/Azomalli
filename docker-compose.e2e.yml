@@ -22,7 +22,12 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@db:5432/azomalli_e2e
-      SECRET_KEY: XBzOfcHVAAQFF9G0gZpPiMDk5HmHGmedk3xySi695q4
+      APP_ENV: e2e
+      ALLOW_DEMO_SEED: "true"
+      SECRET_KEY: ${E2E_SECRET_KEY:?Define E2E_SECRET_KEY (>=32 chars) para el entorno E2E}
+      JWT_SECRET_KEY: ${E2E_JWT_SECRET_KEY:?Define E2E_JWT_SECRET_KEY (>=32 chars y distinta) para el entorno E2E}
+      CORS_ALLOWED_ORIGINS: http://frontend:3000,http://localhost:3000
+      RATELIMIT_ENABLED: "false"
       PORT: 5000
     command: >
       sh -c "alembic upgrade head && python seed.py && gunicorn --bind 0.0.0.0:5000 --workers 2 run:app"
@@ -36,7 +41,7 @@ services:
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     container_name: azomalli_e2e_frontend
     depends_on:
       backend:

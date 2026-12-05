@@ -3,14 +3,22 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app.config import Config
+from app.auth_utils import register_jwt_callbacks
+from app.config import Config, validate_security_config
 from app.database import db
 from app.swagger import init_swagger
 
 bcrypt = Bcrypt()
 jwt = JWTManager()
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[],
+)
 
 
 def create_app(config_object=None):
@@ -24,12 +32,38 @@ def create_app(config_object=None):
         else:
             app.config.from_object(config_object)
 
-    # Permitir solicitudes CORS
-    CORS(app)
+    # Validación fail-fast de secretos criptográficos antes de inicializar extensiones
+    validate_security_config(app.config)
+
+    # Configurar ProxyFix únicamente cuando la app corre detrás de proxy inverso de confianza
+    trust_hops = int(app.config.get("TRUST_PROXY_HOPS", 0) or 0)
+    if trust_hops > 0:
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=trust_hops,
+            x_proto=trust_hops,
+            x_host=trust_hops,
+            x_prefix=trust_hops,
+        )
+
+    # Restringir CORS únicamente a orígenes explícitamente permitidos (SEC-07)
+    allowed_origins = app.config.get("CORS_ALLOWED_ORIGINS") or [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": allowed_origins}},
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
+        supports_credentials=False,
+    )
 
     db.init_app(app)
     bcrypt.init_app(app)
     jwt.init_app(app)
+    register_jwt_callbacks(jwt)
+    limiter.init_app(app)
 
     # Inicializar interfaz Swagger
     init_swagger(app)
@@ -56,5 +90,12 @@ def create_app(config_object=None):
             "success": False,
             "error": "La imagen excede el tamaño máximo permitido de 5 MB."
         }), 413
+
+    @app.errorhandler(429)
+    def handle_rate_limit_exceeded(_err):
+        return jsonify({
+            "success": False,
+            "error": "Demasiadas solicitudes. Por favor, espera unos momentos e intenta de nuevo."
+        }), 429
 
     return app

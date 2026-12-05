@@ -674,3 +674,116 @@ def test_update_order_status_whatsapp_integration_and_fault_tolerance(client, ap
     finally:
         app.config["WHATSAPP_ACCESS_TOKEN"] = prev_token
         app.config["WHATSAPP_PHONE_NUMBER_ID"] = prev_phone
+
+
+def test_create_order_ignores_client_price_tampering_and_calculates_server_side(client, db_session):
+    """SEC-02: Verifica que el backend ignore precio_unitario/extra del cliente y calcule precios y totales desde la BD."""
+    _, h_cli = _create_account(
+        db_session, "cli_price_sec02@azomalli.com", "9216667788", RolDeUsuario.CLIENTE, "Luis", "Seguridad"
+    )
+
+    prod_std = Producto(
+        nombre="Pan Integral SEC02",
+        descripcion="Pan salado sin personalización",
+        precio_unitario=60.00,
+        es_personalizable=False,
+        activo=True,
+        categoria=CategoriaProducto.SALADO,
+        es_temporada=False,
+    )
+    prod_custom = Producto(
+        nombre="Concha Premium SEC02",
+        descripcion="Concha con extras definidos en servidor",
+        precio_unitario=22.00,
+        es_personalizable=True,
+        sabor={"opciones": ["Vainilla", "Chocolate"]},
+        topping={
+            "opciones": [
+                {"label": "Sin topping", "extra": 0},
+                {"label": "Chispas", "extra": 3},
+                {"label": "Nuez", "extra": 6},
+            ]
+        },
+        relleno={
+            "opciones": [
+                {"label": "Sin relleno", "extra": 0},
+                {"label": "Crema pastelera", "extra": 7},
+            ]
+        },
+        activo=True,
+        categoria=CategoriaProducto.DULCE,
+        es_temporada=False,
+    )
+    db_session.add_all([prod_std, prod_custom])
+    db_session.commit()
+
+    # 1. Cliente envía precios manipulados (negativos, centavos y extra alterado) -> servidor calcula precios reales
+    res_tampered = client.post(
+        '/api/orders',
+        json={
+            "fecha_entrega": "2026-12-20",
+            "pago": "TRANSFERENCIA",
+            "items": [
+                {
+                    "producto_id": prod_std.producto_id,
+                    "cantidad": 2,
+                    "precio_unitario": 0.01,
+                },
+                {
+                    "producto_id": prod_custom.producto_id,
+                    "cantidad": 3,
+                    "precio_unitario": -50.00,
+                    "sabor": {"opcion": "Chocolate", "extra": -20},
+                    "topping": {"opcion": "Nuez", "extra": 0},
+                    "relleno": {"opcion": "Crema pastelera", "extra": -100},
+                },
+            ],
+        },
+        headers=h_cli,
+    )
+    assert res_tampered.status_code == 201
+    pedido = res_tampered.get_json()["pedido"]
+    # Esperado: (2 * 60.00) + (3 * (22.00 + 6.00 + 7.00)) = 120.00 + 105.00 = 225.00
+    assert pedido["monto_total"] == 225.00
+
+    detalles = {d["producto_id"]: d for d in pedido["detalles"]}
+    assert detalles[prod_std.producto_id]["precio_unitario"] == 60.00
+    assert detalles[prod_custom.producto_id]["precio_unitario"] == 35.00
+    assert detalles[prod_custom.producto_id]["topping"]["extra"] == 6.0
+    assert detalles[prod_custom.producto_id]["relleno"]["extra"] == 7.0
+
+    # 2. Opción de personalización no registrada en el producto -> 400
+    res_invalid_opt = client.post(
+        '/api/orders',
+        json={
+            "fecha_entrega": "2026-12-20",
+            "pago": "EFECTIVO",
+            "items": [
+                {
+                    "producto_id": prod_custom.producto_id,
+                    "cantidad": 1,
+                    "topping": "Oro comestible",
+                }
+            ],
+        },
+        headers=h_cli,
+    )
+    assert res_invalid_opt.status_code == 400
+
+    # 3. Intentar personalizar un producto con es_personalizable=False -> 400
+    res_non_custom = client.post(
+        '/api/orders',
+        json={
+            "fecha_entrega": "2026-12-20",
+            "pago": "EFECTIVO",
+            "items": [
+                {
+                    "producto_id": prod_std.producto_id,
+                    "cantidad": 1,
+                    "sabor": "Chocolate",
+                }
+            ],
+        },
+        headers=h_cli,
+    )
+    assert res_non_custom.status_code == 400

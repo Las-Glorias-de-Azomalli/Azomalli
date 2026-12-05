@@ -1,10 +1,8 @@
 """Rutas y controladores del módulo administrativo de Clientes."""
 
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
-from app.database import db
-from app.models.cuenta import Cuenta
-from app.models.enums import RolDeUsuario
+from flask_jwt_extended import jwt_required
+from app.auth_utils import require_admin
 from app.services import (
     get_clients as get_clients_service,
     get_client_by_id as get_client_by_id_service,
@@ -14,26 +12,6 @@ from app.services import (
 )
 
 clients_bp = Blueprint("clients", __name__)
-
-
-def _require_admin():
-    """Verifica que el usuario autenticado tenga rol ADMINISTRADOR."""
-    claims = get_jwt()
-    if claims and claims.get("rol") == RolDeUsuario.ADMINISTRADOR.value:
-        return None
-    try:
-        current_id = get_jwt_identity()
-        cuenta = db.session.get(Cuenta, int(current_id))
-        if cuenta:
-            rol_str = cuenta.rol.value if hasattr(cuenta.rol, "value") else str(cuenta.rol)
-            if rol_str == RolDeUsuario.ADMINISTRADOR.value:
-                return None
-    except Exception:
-        pass
-    return jsonify({
-        "success": False,
-        "error": "Acceso denegado: se requieren permisos de administrador"
-    }), 403
 
 
 @clients_bp.route("", methods=["GET"], strict_slashes=False)
@@ -71,7 +49,7 @@ def list_clients():
       403:
         description: Acceso restringido a administradores.
     """
-    forbidden = _require_admin()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -98,7 +76,7 @@ def list_clients():
 @jwt_required()
 def get_client(cuenta_id):
     """Obtener detalle de un cliente por ID."""
-    forbidden = _require_admin()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -126,7 +104,7 @@ def get_client(cuenta_id):
 @jwt_required()
 def create_client():
     """Crear una nueva cuenta de cliente."""
-    forbidden = _require_admin()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -155,7 +133,7 @@ def create_client():
 @jwt_required()
 def update_client(cuenta_id):
     """Actualizar datos de un cliente existente."""
-    forbidden = _require_admin()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -190,7 +168,7 @@ def update_client(cuenta_id):
 @jwt_required()
 def deactivate_client(cuenta_id):
     """Desactivar/archivar la cuenta de un cliente (activo = False) conservando sus pedidos."""
-    forbidden = _require_admin()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -219,7 +197,7 @@ def deactivate_client(cuenta_id):
 @jwt_required()
 def activate_client(cuenta_id):
     """Reactivar la cuenta de un cliente previamente desactivada (activo = True)."""
-    forbidden = _require_admin()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 
@@ -248,7 +226,7 @@ def activate_client(cuenta_id):
 @jwt_required()
 def delete_client(cuenta_id):
     """Desactivar cuenta vía DELETE para compatibilidad REST (activo = False)."""
-    forbidden = _require_admin()
+    forbidden = require_admin()
     if forbidden:
         return forbidden
 

@@ -2,10 +2,12 @@
 
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
+from app import limiter
 from app.database import db
 from app.services import (
-    register_account,
+    register_public_client,
     authenticate_user,
+    revoke_user_sessions,
     request_password_recovery,
     validate_recovery_token,
     reset_password_with_token,
@@ -18,9 +20,10 @@ auth_bp = Blueprint('auth', __name__)
 
 
 @auth_bp.route('/register', methods=['POST'])
+@limiter.limit("3 per minute; 10 per hour")
 def register():
     """
-    Registro de una nueva Cuenta
+    Registro público seguro de una nueva Cuenta de CLIENTE (crea Persona y Cuenta de forma atómica)
     ---
     tags:
       - Autenticación
@@ -31,11 +34,21 @@ def register():
         schema:
           type: object
           required:
+            - nombre
+            - primer_apellido
             - email
             - telefono
             - password
-            - persona_id
           properties:
+            nombre:
+              type: string
+              example: "Ana"
+            primer_apellido:
+              type: string
+              example: "García"
+            segundo_apellido:
+              type: string
+              example: "López"
             email:
               type: string
               example: cliente@azomalli.com
@@ -45,42 +58,37 @@ def register():
             password:
               type: string
               example: "MiPasswordSeguro123"
-            persona_id:
-              type: integer
-              example: 1
     responses:
       201:
         description: Cuenta registrada exitosamente.
       400:
-        description: Datos faltantes o correo ya registrado.
+        description: Datos faltantes, inválidos o correo ya registrado.
+      429:
+        description: Límite de solicitudes excedido.
       500:
         description: Error interno del servidor.
     """
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
 
-    required_fields = ['email', 'telefono', 'password', 'persona_id']
-    missing = [field for field in required_fields if field not in data]
+    required_fields = ['nombre', 'primer_apellido', 'email', 'telefono', 'password']
+    missing = [field for field in required_fields if not str(data.get(field) or "").strip()]
     if missing:
         return jsonify({"error": f"Campos faltantes: {', '.join(missing)}"}), 400
 
     try:
-        cuenta_creada = register_account(
-            email=data['email'],
-            telefono=data['telefono'],
-            raw_password=data['password'],
-            persona_id=data['persona_id']
-        )
+        cuenta_creada = register_public_client(data)
         return jsonify({
             "message": "Cuenta creada exitosamente",
             "cuenta": cuenta_creada
         }), 201
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
-    except Exception as e:
-        return jsonify({"error": "Error interno del servidor", "details": str(e)}), 500
+    except Exception:
+        return jsonify({"error": "Error interno del servidor"}), 500
 
 
 @auth_bp.route('/login', methods=['POST'])
+@limiter.limit("5 per minute; 20 per hour")
 def login():
     """
     Inicio de sesión de usuario
@@ -110,8 +118,10 @@ def login():
         description: Faltan credenciales.
       401:
         description: Credenciales inválidas.
+      429:
+        description: Límite de solicitudes excedido.
     """
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     email = data.get('email')
     password = data.get('password')
 
@@ -130,6 +140,30 @@ def login():
     }), 200
 
 
+@auth_bp.route('/logout', methods=['POST'])
+@jwt_required()
+def logout():
+    """
+    Cerrar sesión revocando los tokens JWT activos de la cuenta autenticada
+    ---
+    tags:
+      - Autenticación
+    security:
+      - BearerAuth: []
+    responses:
+      200:
+        description: Sesión cerrada y tokens revocados exitosamente.
+      401:
+        description: Token JWT faltante, revocado o inválido.
+    """
+    current_cuenta_id = get_jwt_identity()
+    revoke_user_sessions(current_cuenta_id)
+    return jsonify({
+        "success": True,
+        "message": "Sesión cerrada correctamente"
+    }), 200
+
+
 @auth_bp.route('/profile', methods=['GET'])
 @jwt_required()
 def profile():
@@ -144,7 +178,9 @@ def profile():
       200:
         description: Datos del perfil obtenidos correctamente.
       401:
-        description: Token JWT faltante, expirado o inválido.
+        description: Token JWT faltante, expirado, revocado o inválido.
+      403:
+        description: Cuenta desactivada.
       404:
         description: Usuario no encontrado.
     """
@@ -164,6 +200,7 @@ def profile():
 
 
 @auth_bp.route('/recover-password', methods=['POST'])
+@limiter.limit("3 per minute; 10 per hour")
 def recover_password():
     """
     Solicitar enlace de recuperación de contraseña por correo electrónico
@@ -187,10 +224,12 @@ def recover_password():
         description: Solicitud procesada. Si el correo existe y está activo, se envía el enlace de recuperación.
       400:
         description: Correo electrónico faltante o con formato inválido.
+      429:
+        description: Límite de solicitudes excedido.
       503:
         description: Servicio de correo SMTP no disponible o error al enviar el mensaje.
     """
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     email = data.get('email')
 
     if not email or not str(email).strip():
@@ -208,11 +247,12 @@ def recover_password():
         return jsonify({"error": str(e)}), 400
     except PasswordRecoveryEmailError as e:
         return jsonify({"error": str(e)}), 503
-    except Exception as e:
-        return jsonify({"error": "Error interno del servidor", "details": str(e)}), 500
+    except Exception:
+        return jsonify({"error": "Error interno del servidor"}), 500
 
 
 @auth_bp.route('/reset-password/validate', methods=['GET'])
+@limiter.limit("20 per minute")
 def validate_reset_password_token():
     """
     Validar vigencia y estado de un token de recuperación de contraseña
@@ -230,6 +270,8 @@ def validate_reset_password_token():
         description: Token válido y vigente.
       400:
         description: Token faltante, inválido, ya utilizado o expirado.
+      429:
+        description: Límite de solicitudes excedido.
     """
     token = request.args.get('token', '')
 
@@ -245,6 +287,7 @@ def validate_reset_password_token():
 
 
 @auth_bp.route('/reset-password', methods=['POST'])
+@limiter.limit("5 per minute; 15 per hour")
 def reset_password():
     """
     Restablecer la contraseña de una cuenta usando un token de recuperación válido
@@ -275,8 +318,10 @@ def reset_password():
         description: Contraseña actualizada exitosamente.
       400:
         description: Token inválido/expirado/usado o contraseña que no cumple las reglas de seguridad.
+      429:
+        description: Límite de solicitudes excedido.
     """
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     token = data.get('token')
     password = data.get('password')
     confirm_password = data.get('confirm_password')
@@ -300,5 +345,5 @@ def reset_password():
         return jsonify({"error": str(e), "code": e.code}), 400
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
-    except Exception as e:
-        return jsonify({"error": "Error interno del servidor", "details": str(e)}), 500
+    except Exception:
+        return jsonify({"error": "Error interno del servidor"}), 500

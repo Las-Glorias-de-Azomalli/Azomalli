@@ -47,11 +47,21 @@ export const authService = {
   },
 
   /**
-   * Cierra sesión eliminando el token y datos del usuario de localStorage.
+   * Cierra sesión revocando el token en el backend (best-effort) y limpiando localStorage.
    */
   logout() {
+    const storedToken = localStorage.getItem(TOKEN_KEY);
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+
+    if (storedToken && typeof fetch === 'function') {
+      fetch(API_ENDPOINTS.AUTH.LOGOUT, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${storedToken}`
+        }
+      }).catch(() => {});
+    }
   },
 
   /**
