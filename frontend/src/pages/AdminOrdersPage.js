@@ -539,7 +539,6 @@ export function AdminOrdersPage({
             <section
               className="admin-overdue-alert-banner"
               id="orders-overdue-alert"
-              role="region"
               aria-label="Alerta de pedidos con entrega vencida"
             >
               <div className="admin-overdue-alert-copy">
