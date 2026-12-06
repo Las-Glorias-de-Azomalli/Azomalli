@@ -65,8 +65,8 @@ describe('Componente ForgotPasswordPage', () => {
       expect(authService.requestPasswordRecovery).toHaveBeenCalledWith('ana@example.com');
       expect(screen.getByRole('heading', { name: /Revisa tu correo/i })).toBeInTheDocument();
       expect(screen.getByText('ana@example.com')).toBeInTheDocument();
-      expect(mockToast).toHaveBeenCalled();
     });
+    expect(mockToast).not.toHaveBeenCalled();
 
     // Permite volver al formulario para intentar otro correo
     fireEvent.click(document.getElementById('recover-try-another-btn'));

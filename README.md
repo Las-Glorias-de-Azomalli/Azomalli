@@ -176,6 +176,8 @@ WHATSAPP_ACCESS_TOKEN=
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_API_VERSION=v21.0
 WHATSAPP_TEMPLATE_ORDER_STATUS=pedido_estado_actualizado
+WHATSAPP_TEMPLATE_ORDER_CONFIRMED=confirmacion_pedido
+WHATSAPP_TEMPLATE_ORDER_CANCELLED=pedido_cancelado
 WHATSAPP_TEMPLATE_LANG=es_MX
 WHATSAPP_DEFAULT_COUNTRY_CODE=52
 WHATSAPP_TIMEOUT_SECONDS=5
@@ -209,23 +211,24 @@ La aplicación abrirá automáticamente en [http://localhost:3000](http://localh
 
 ## 💬 Notificaciones Automáticas por WhatsApp (Meta Cloud API)
 
-Cuando un administrador actualiza el estado de un pedido (`PATCH /api/orders/<pedido_id>/status`) y existe una transición efectiva (estado anterior ≠ estado nuevo), el backend invoca el servicio desacoplado [`backend/app/whatsapp_service.py`](backend/app/whatsapp_service.py) para enviar una plantilla transaccional (**Utility**) al teléfono registrado del cliente (`Cuenta.telefono`).
+El backend invoca el servicio desacoplado [`backend/app/whatsapp_service.py`](backend/app/whatsapp_service.py) para enviar plantillas transaccionales (**Utility**) al teléfono registrado del cliente (`Cuenta.telefono`) en tres eventos del ciclo de vida del pedido:
+
+1. **Confirmación de pedido (`POST /api/orders`):** Al confirmar un pedido nuevo (`WHATSAPP_TEMPLATE_ORDER_CONFIRMED`, por defecto `confirmacion_pedido`).
+2. **Actualización de estado (`PATCH /api/orders/<pedido_id>/status`):** Cuando un administrador cambia el estado del pedido (`WHATSAPP_TEMPLATE_ORDER_STATUS`, por defecto `pedido_estado_actualizado`).
+3. **Pedido cancelado (`PATCH /api/orders/<pedido_id>/status` → `CANCELADO`):** Cuando un administrador cancela un pedido (`WHATSAPP_TEMPLATE_ORDER_CANCELLED`, por defecto `pedido_cancelado`), aceptando un `motivo` opcional.
 
 ### Características de la integración
 * **Conexión directa a Meta Graph API:** `POST https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages` (sin intermediarios ni renta mensual).
-* **Tolerante a fallos:** Utiliza timeout configurable (5 s por defecto) y nunca bloquea ni revierte el guardado del pedido en PostgreSQL si WhatsApp no está configurado o la API externa falla.
-* **Retroalimentación transparente:** El endpoint devuelve `whatsapp_notification: { "sent": bool, "reason": str | None }` junto con `pedido`, y el panel administrativo (`AdminOrdersPage` y `OrderDetailPage`) informa si el mensaje se envió o el motivo real por el que no se envió (sin simular envíos).
+* **Tolerante a fallos y silenciosa en UI:** Utiliza timeout configurable (5 s por defecto), nunca bloquea ni revierte el guardado del pedido en PostgreSQL si WhatsApp no está configurado o falla, y registra el diagnóstico en logs del servidor sin mostrar leyendas técnicas en pantalla.
 * **Normalización de teléfonos:** Convierte automáticamente teléfonos locales de 10 dígitos al formato internacional E.164 sin `+` anteponiendo `WHATSAPP_DEFAULT_COUNTRY_CODE` (ej. `9211234567` → `529211234567`).
 
-### Plantilla *Utility* configurada
-Texto aprobado en Meta Business Manager:
-> `Hola {{1}}, tu pedido {{2}} de Las Glorias de Azomalli cambió de estado a: {{3}}. Fecha de entrega: {{4}}. ¡Te esperamos!`
-
-Mapeo de parámetros enviados en `template.components[0].parameters`:
-* `{{1}}`: Nombre del cliente (`cliente_nombre`).
-* `{{2}}`: Código del pedido (`AG-XXXX`).
-* `{{3}}`: Estado legible (`En preparación`, `Listo para recoger`, `Entregado` o `Cancelado`).
-* `{{4}}`: Fecha de entrega formateada en español (ej. `04 oct 2026`).
+### Plantillas *Utility* soportadas
+* **Confirmación de pedido** (*Encabezado:* `Confirmación de pedido`):
+  > `¡Hola {{1}}! Recibimos tu pedido {{2}} en Las Glorias de Azomalli. Total: {{3}}. Fecha estimada de entrega: {{4}}. Te avisaremos cuando esté listo.`
+* **Cambio de estado**:
+  > `Hola {{1}}, tu pedido {{2}} de Las Glorias de Azomalli cambió de estado a: {{3}}. Fecha de entrega: {{4}}. ¡Te esperamos!`
+* **Pedido Cancelado** (*Encabezado:* `Pedido Cancelado`):
+  > `Hola {{1}}, te informamos que tu pedido {{2}} en Las Glorias de Azomalli ha sido cancelado. Motivo: {{3}}. Si tienes dudas, contáctanos por este medio.`
 
 ### Variables de entorno (`WHATSAPP_*`)
 
@@ -234,8 +237,10 @@ Mapeo de parámetros enviados en `template.components[0].parameters`:
 | `WHATSAPP_ACCESS_TOKEN` | Token de acceso de Meta (temporal en pruebas o permanente de *System User* en producción) | *(vacío)* |
 | `WHATSAPP_PHONE_NUMBER_ID` | ID del número de teléfono configurado en Meta (prueba o producción) | *(vacío)* |
 | `WHATSAPP_API_VERSION` | Versión de Meta Graph API | `v21.0` |
-| `WHATSAPP_TEMPLATE_ORDER_STATUS` | Nombre exacto de la plantilla aprobada en Meta | `pedido_estado_actualizado` |
-| `WHATSAPP_TEMPLATE_LANG` | Código de idioma de la plantilla aprobada (ej. `es_MX` o `es`) | `es_MX` |
+| `WHATSAPP_TEMPLATE_ORDER_STATUS` | Plantilla para cambio de estado | `pedido_estado_actualizado` |
+| `WHATSAPP_TEMPLATE_ORDER_CONFIRMED` | Plantilla para confirmación de pedido recién creado | `confirmacion_pedido` |
+| `WHATSAPP_TEMPLATE_ORDER_CANCELLED` | Plantilla para pedido cancelado | `pedido_cancelado` |
+| `WHATSAPP_TEMPLATE_LANG` | Código de idioma de las plantillas aprobadas (ej. `es_MX` o `es`) | `es_MX` |
 | `WHATSAPP_DEFAULT_COUNTRY_CODE` | Código de país para teléfonos locales de 10 dígitos | `52` |
 | `WHATSAPP_TIMEOUT_SECONDS` | Tiempo máximo de espera (en segundos) para la petición HTTP a Meta | `5` |
 

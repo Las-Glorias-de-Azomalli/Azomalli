@@ -4,7 +4,7 @@ import { authService } from '../services/authService';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function ForgotPasswordPage({ cartCount = 0, onOpenCart, onNavigate, onShowToast }) {
+export function ForgotPasswordPage({ cartCount = 0, onOpenCart, onNavigate }) {
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -43,9 +43,6 @@ export function ForgotPasswordPage({ cartCount = 0, onOpenCart, onNavigate, onSh
         result?.message ||
           'Si el correo está registrado en Las Glorias de Azomalli, recibirás un enlace para restablecer tu contraseña en los próximos minutos.'
       );
-      if (onShowToast) {
-        onShowToast('Solicitud de recuperación enviada', 'success');
-      }
     } catch (err) {
       setErrorMessage(
         err.message || 'No fue posible enviar el correo de recuperación. Intenta nuevamente.'

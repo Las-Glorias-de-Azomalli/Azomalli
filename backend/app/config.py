@@ -126,6 +126,14 @@ class Config:
         "WHATSAPP_TEMPLATE_ORDER_STATUS",
         "pedido_estado_actualizado",
     )
+    WHATSAPP_TEMPLATE_ORDER_CONFIRMED = os.getenv(
+        "WHATSAPP_TEMPLATE_ORDER_CONFIRMED",
+        "confirmacion_pedido",
+    )
+    WHATSAPP_TEMPLATE_ORDER_CANCELLED = os.getenv(
+        "WHATSAPP_TEMPLATE_ORDER_CANCELLED",
+        "pedido_cancelado",
+    )
     WHATSAPP_TEMPLATE_LANG = os.getenv("WHATSAPP_TEMPLATE_LANG", "es_MX")
     WHATSAPP_DEFAULT_COUNTRY_CODE = os.getenv("WHATSAPP_DEFAULT_COUNTRY_CODE", "52")
     WHATSAPP_TIMEOUT_SECONDS = os.getenv("WHATSAPP_TIMEOUT_SECONDS", "5")

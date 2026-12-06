@@ -109,9 +109,10 @@ export async function fetchOrderById(orderId, token = null) {
  * @param {number|string} orderId
  * @param {string} estado - 'PENDIENTE' | 'LISTO_PARA_RECOGER' | 'ENTREGADO' | 'CANCELADO'
  * @param {string} [token]
+ * @param {string} [motivo] - Motivo opcional cuando el estado es 'CANCELADO'
  * @returns {Promise<{ pedido: Object, whatsapp_notification: { sent: boolean, reason: string | null } | null }>}
  */
-export async function updateOrderStatus(orderId, estado, token = null) {
+export async function updateOrderStatus(orderId, estado, token = null, motivo = null) {
   const authToken = token || localStorage.getItem('azomalli_token');
   const headers = {
     'Content-Type': 'application/json',
@@ -121,10 +122,15 @@ export async function updateOrderStatus(orderId, estado, token = null) {
     headers['Authorization'] = `Bearer ${authToken}`;
   }
 
+  const payload = { estado };
+  if (motivo && String(motivo).trim()) {
+    payload.motivo = String(motivo).trim();
+  }
+
   const response = await fetch(API_ENDPOINTS.ORDERS.UPDATE_STATUS(orderId), {
     method: 'PATCH',
     headers,
-    body: JSON.stringify({ estado })
+    body: JSON.stringify(payload)
   });
 
   const data = await response.json().catch(() => ({}));
@@ -136,35 +142,5 @@ export async function updateOrderStatus(orderId, estado, token = null) {
   return {
     pedido: data.pedido,
     whatsapp_notification: data.whatsapp_notification || null
-  };
-}
-
-/**
- * Formatea el resultado real de la notificación por WhatsApp devuelto por el backend
- * para mostrarlo en avisos y toasts administrativos sin simular envíos.
- *
- * @param {{ sent?: boolean, reason?: string | null } | null | undefined} whatsappNotification
- * @returns {{ bannerSuffix: string, toastSuffix: string }}
- */
-export function formatWhatsAppNotificationSummary(whatsappNotification) {
-  if (!whatsappNotification || typeof whatsappNotification !== 'object') {
-    return { bannerSuffix: '', toastSuffix: '' };
-  }
-
-  if (whatsappNotification.sent === true) {
-    return {
-      bannerSuffix: ' Se envió aviso por WhatsApp al cliente.',
-      toastSuffix: ' · WhatsApp enviado'
-    };
-  }
-
-  const reason = String(whatsappNotification.reason || '').trim();
-  return {
-    bannerSuffix: reason
-      ? ` No se envió aviso por WhatsApp: ${reason}`
-      : ' No se envió aviso por WhatsApp.',
-    toastSuffix: reason
-      ? ` · WhatsApp no enviado (${reason})`
-      : ' · WhatsApp no enviado'
   };
 }

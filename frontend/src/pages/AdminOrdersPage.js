@@ -4,8 +4,7 @@ import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchUserOrders,
-  updateOrderStatus,
-  formatWhatsAppNotificationSummary
+  updateOrderStatus
 } from '../services/orderService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
 import { getPaymentStatusInfo } from '../services/paymentService';
@@ -54,6 +53,7 @@ export function AdminOrdersPage({
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [banner, setBanner] = useState(null);
   const [pendingConfirm, setPendingConfirm] = useState(null); // { order, nextStatus }
+  const [cancelReason, setCancelReason] = useState('');
 
   const handleNav = useCallback(
     (path) => {
@@ -150,18 +150,19 @@ export function AdminOrdersPage({
     });
   }, [orders, statusTab, searchTerm]);
 
-  const applyStatusUpdate = async (order, nextStatus) => {
+  const applyStatusUpdate = async (order, nextStatus, motivo = '') => {
     const code = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
     const nextLabel = getStatusInfo(nextStatus).label;
 
     try {
       setUpdatingOrderId(order.pedido_id);
       setError('');
-      const result = await updateOrderStatus(order.pedido_id, nextStatus, token);
+      const cleanMotivo = nextStatus === 'CANCELADO' ? String(motivo || '').trim() : '';
+      const result = cleanMotivo
+        ? await updateOrderStatus(order.pedido_id, nextStatus, token, cleanMotivo)
+        : await updateOrderStatus(order.pedido_id, nextStatus, token);
       const updated = result && result.pedido ? result.pedido : result;
-      const whatsappNotification = result?.whatsapp_notification || null;
       const merged = updated ? { ...order, ...updated } : { ...order, estado: nextStatus };
-      const { bannerSuffix, toastSuffix } = formatWhatsAppNotificationSummary(whatsappNotification);
 
       setOrders((prev) =>
         prev.map((item) => (item.pedido_id === order.pedido_id ? merged : item))
@@ -169,11 +170,11 @@ export function AdminOrdersPage({
 
       setBanner({
         title: `Estado del pedido ${code} actualizado`,
-        detail: `El pedido ahora se encuentra en "${nextLabel}" y el cambio ya es visible para el cliente.${bannerSuffix}`
+        detail: `El pedido ahora se encuentra en "${nextLabel}" y el cambio ya es visible para el cliente.`
       });
 
       if (onShowToast) {
-        onShowToast(`Estado del pedido ${code} actualizado a ${nextLabel}${toastSuffix}`);
+        onShowToast(`Estado del pedido ${code} actualizado a ${nextLabel}`);
       }
     } catch (err) {
       const message = err.message || 'Error al actualizar el estado del pedido.';
@@ -184,6 +185,7 @@ export function AdminOrdersPage({
     } finally {
       setUpdatingOrderId(null);
       setPendingConfirm(null);
+      setCancelReason('');
     }
   };
 
@@ -193,6 +195,7 @@ export function AdminOrdersPage({
     if (!targetStatus || targetStatus === currentStatus) return;
 
     if (TERMINAL_ORDER_STATUSES.has(targetStatus)) {
+      setCancelReason('');
       setPendingConfirm({ order, nextStatus: targetStatus });
       return;
     }
@@ -600,13 +603,34 @@ export function AdminOrdersPage({
               </span>
             </div>
 
+            {pendingConfirm.nextStatus === 'CANCELADO' && (
+              <div className="admin-modal-reason-group">
+                <label htmlFor="cancel-order-reason-input" className="admin-modal-reason-label">
+                  Motivo de cancelación (opcional)
+                </label>
+                <input
+                  id="cancel-order-reason-input"
+                  type="text"
+                  className="admin-modal-reason-input"
+                  placeholder="Ej. Producto agotado o solicitud del cliente"
+                  maxLength={200}
+                  value={cancelReason}
+                  disabled={updatingOrderId === pendingConfirm.order.pedido_id}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                />
+              </div>
+            )}
+
             <div className="admin-modal-actions">
               <button
                 type="button"
                 className="admin-btn admin-btn-secondary admin-modal-btn"
                 id="btn-cancel-order-status"
                 disabled={updatingOrderId === pendingConfirm.order.pedido_id}
-                onClick={() => setPendingConfirm(null)}
+                onClick={() => {
+                  setPendingConfirm(null);
+                  setCancelReason('');
+                }}
               >
                 Cancelar
               </button>
@@ -616,7 +640,7 @@ export function AdminOrdersPage({
                 id="btn-confirm-order-status"
                 disabled={updatingOrderId === pendingConfirm.order.pedido_id}
                 onClick={() =>
-                  applyStatusUpdate(pendingConfirm.order, pendingConfirm.nextStatus)
+                  applyStatusUpdate(pendingConfirm.order, pendingConfirm.nextStatus, cancelReason)
                 }
               >
                 {updatingOrderId === pendingConfirm.order.pedido_id

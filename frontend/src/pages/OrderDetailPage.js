@@ -5,8 +5,7 @@ import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchOrderById,
-  updateOrderStatus,
-  formatWhatsAppNotificationSummary
+  updateOrderStatus
 } from '../services/orderService';
 import {
   createMercadoPagoPreference,
@@ -48,7 +47,8 @@ export function OrderDetailPage({
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState(null); // { type: 'success' | 'error', text: string }
   const [confirmTerminalStatus, setConfirmTerminalStatus] = useState(null);
-  const [paymentFeedback, setPaymentFeedback] = useState(null); // { type: 'success' | 'info' | 'error', text: string }
+  const [cancelReason, setCancelReason] = useState('');
+  const [paymentFeedback, setPaymentFeedback] = useState(null); // { type: 'error', text: string }
   const [initiatingPayment, setInitiatingPayment] = useState(false);
 
   const isAdmin = Boolean(user?.rol === 'ADMINISTRADOR');
@@ -118,39 +118,11 @@ export function OrderDetailPage({
               if (isMounted && confirmedOrder) {
                 setOrder(confirmedOrder);
                 setSelectedStatus(String(confirmedOrder.estado || '').toUpperCase());
-                const ep = String(confirmedOrder.estado_pago || '').toUpperCase();
-                if (ep === 'APROBADO') {
-                  const msg = 'Pago confirmado por Mercado Pago.';
-                  setPaymentFeedback({ type: 'success', text: msg });
-                  if (onShowToast) onShowToast(msg);
-                } else if (ep === 'RECHAZADO') {
-                  const msg = 'El pago fue rechazado por Mercado Pago. Puedes intentarlo nuevamente.';
-                  setPaymentFeedback({ type: 'error', text: msg });
-                  if (onShowToast) onShowToast(msg, 'error');
-                } else if (ep === 'PENDIENTE') {
-                  const msg = 'Tu pago está pendiente de acreditación en Mercado Pago.';
-                  setPaymentFeedback({ type: 'info', text: msg });
-                } else if (ep === 'REEMBOLSADO') {
-                  setPaymentFeedback({
-                    type: 'info',
-                    text: 'El pago de este pedido se encuentra reembolsado.'
-                  });
-                }
                 return;
               }
-            } catch (confirmErr) {
-              if (isMounted) {
-                const errMsg =
-                  confirmErr.message || 'No se pudo verificar el pago con Mercado Pago.';
-                setPaymentFeedback({ type: 'error', text: errMsg });
-                if (onShowToast) onShowToast(errMsg, 'error');
-              }
+            } catch {
+              // Continuar cargando el pedido desde el backend sin mostrar leyendas técnicas de pasarela
             }
-          } else if (mpReturn === 'failure' && isMounted) {
-            setPaymentFeedback({
-              type: 'error',
-              text: 'El pago en Mercado Pago no se completó. Puedes intentarlo nuevamente desde aquí.'
-            });
           }
         }
 
@@ -187,7 +159,7 @@ export function OrderDetailPage({
       window.removeEventListener('focus', handleRefresh);
       document.removeEventListener('visibilitychange', handleRefresh);
     };
-  }, [orderId, token, isAuthenticated, onShowToast]);
+  }, [orderId, token, isAuthenticated]);
 
   const handlePayWithMercadoPago = async () => {
     if (!order) return;
@@ -207,7 +179,7 @@ export function OrderDetailPage({
     }
   };
 
-  const executeStatusUpdate = async (targetStatus) => {
+  const executeStatusUpdate = async (targetStatus, motivo = '') => {
     if (!order) return;
     const code = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
     const label = getStatusInfo(targetStatus).label;
@@ -215,20 +187,21 @@ export function OrderDetailPage({
     try {
       setUpdatingStatus(true);
       setStatusFeedback(null);
-      const result = await updateOrderStatus(order.pedido_id, targetStatus, token);
+      const cleanMotivo = targetStatus === 'CANCELADO' ? String(motivo || '').trim() : '';
+      const result = cleanMotivo
+        ? await updateOrderStatus(order.pedido_id, targetStatus, token, cleanMotivo)
+        : await updateOrderStatus(order.pedido_id, targetStatus, token);
       const updated = result && result.pedido ? result.pedido : result;
-      const whatsappNotification = result?.whatsapp_notification || null;
       const merged = updated ? { ...order, ...updated } : { ...order, estado: targetStatus };
-      const { bannerSuffix, toastSuffix } = formatWhatsAppNotificationSummary(whatsappNotification);
 
       setOrder(merged);
       setSelectedStatus(String(merged.estado || targetStatus).toUpperCase());
       setStatusFeedback({
         type: 'success',
-        text: `Estado actualizado a "${label}". El cambio ya se refleja en el perfil del cliente.${bannerSuffix}`
+        text: `Estado actualizado a "${label}". El cambio ya se refleja en el perfil del cliente.`
       });
       if (onShowToast) {
-        onShowToast(`Estado del pedido ${code} actualizado a ${label}${toastSuffix}`);
+        onShowToast(`Estado del pedido ${code} actualizado a ${label}`);
       }
     } catch (err) {
       const msg = err.message || 'No se pudo actualizar el estado del pedido.';
@@ -239,6 +212,7 @@ export function OrderDetailPage({
     } finally {
       setUpdatingStatus(false);
       setConfirmTerminalStatus(null);
+      setCancelReason('');
     }
   };
 
@@ -249,6 +223,7 @@ export function OrderDetailPage({
     if (nextUpper === currentUpper) return;
 
     if (TERMINAL_ORDER_STATUSES.has(nextUpper)) {
+      setCancelReason('');
       setConfirmTerminalStatus(nextUpper);
       return;
     }
@@ -755,13 +730,34 @@ export function OrderDetailPage({
           <strong>Cancelado</strong> quedan finalizados y no podrán volver a cambiar de estado.
         </p>
 
+        {confirmTerminalStatus === 'CANCELADO' && (
+          <div className="admin-modal-reason-group">
+            <label htmlFor="detail-cancel-order-reason-input" className="admin-modal-reason-label">
+              Motivo de cancelación (opcional)
+            </label>
+            <input
+              id="detail-cancel-order-reason-input"
+              type="text"
+              className="admin-modal-reason-input"
+              placeholder="Ej. Producto agotado o solicitud del cliente"
+              maxLength={200}
+              value={cancelReason}
+              disabled={updatingStatus}
+              onChange={(e) => setCancelReason(e.target.value)}
+            />
+          </div>
+        )}
+
         <div className="admin-modal-actions">
           <button
             type="button"
             className="admin-btn admin-btn-secondary admin-modal-btn"
             id="btn-detail-cancel-status"
             disabled={updatingStatus}
-            onClick={() => setConfirmTerminalStatus(null)}
+            onClick={() => {
+              setConfirmTerminalStatus(null);
+              setCancelReason('');
+            }}
           >
             Cancelar
           </button>
@@ -770,7 +766,7 @@ export function OrderDetailPage({
             className="admin-btn admin-btn-primary admin-modal-btn"
             id="btn-detail-confirm-status"
             disabled={updatingStatus}
-            onClick={() => executeStatusUpdate(confirmTerminalStatus)}
+            onClick={() => executeStatusUpdate(confirmTerminalStatus, cancelReason)}
           >
             {updatingStatus ? 'Actualizando...' : 'Confirmar cambio'}
           </button>

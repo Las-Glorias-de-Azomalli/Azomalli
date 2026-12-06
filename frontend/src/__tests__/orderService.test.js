@@ -1,9 +1,6 @@
-import {
-  updateOrderStatus,
-  formatWhatsAppNotificationSummary
-} from '../services/orderService';
+import { updateOrderStatus } from '../services/orderService';
 
-describe('Servicio orderService — updateOrderStatus y WhatsApp', () => {
+describe('Servicio orderService — updateOrderStatus', () => {
   const originalFetch = global.fetch;
 
   afterEach(() => {
@@ -11,7 +8,7 @@ describe('Servicio orderService — updateOrderStatus y WhatsApp', () => {
     jest.restoreAllMocks();
   });
 
-  test('updateOrderStatus retorna pedido y whatsapp_notification desde la respuesta del backend', async () => {
+  test('updateOrderStatus envía PATCH con estado y retorna pedido y whatsapp_notification', async () => {
     const mockPedido = { pedido_id: 42, codigo_pedido: 'AG-0042', estado: 'LISTO_PARA_RECOGER' };
     const mockWa = { sent: true, reason: null };
 
@@ -44,27 +41,25 @@ describe('Servicio orderService — updateOrderStatus y WhatsApp', () => {
     });
   });
 
-  test('formatWhatsAppNotificationSummary formatea envío exitoso, fallo con motivo y ausencia sin simular', () => {
-    expect(formatWhatsAppNotificationSummary(null)).toEqual({
-      bannerSuffix: '',
-      toastSuffix: ''
-    });
-
-    expect(formatWhatsAppNotificationSummary({ sent: true, reason: null })).toEqual({
-      bannerSuffix: ' Se envió aviso por WhatsApp al cliente.',
-      toastSuffix: ' · WhatsApp enviado'
-    });
-
-    expect(
-      formatWhatsAppNotificationSummary({
-        sent: false,
-        reason: 'Notificaciones de WhatsApp no configuradas en el servidor.'
+  test('updateOrderStatus incluye motivo recortado cuando se cancela un pedido con motivo', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        pedido: { pedido_id: 42, estado: 'CANCELADO' },
+        whatsapp_notification: { sent: true, reason: null }
       })
-    ).toEqual({
-      bannerSuffix:
-        ' No se envió aviso por WhatsApp: Notificaciones de WhatsApp no configuradas en el servidor.',
-      toastSuffix:
-        ' · WhatsApp no enviado (Notificaciones de WhatsApp no configuradas en el servidor.)'
     });
+
+    await updateOrderStatus(42, 'CANCELADO', 'admin-jwt', '  Producto agotado  ');
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/orders/42/status'),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ estado: 'CANCELADO', motivo: 'Producto agotado' })
+      })
+    );
   });
 });

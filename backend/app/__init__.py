@@ -1,3 +1,4 @@
+import logging
 import os
 from flask import Flask, jsonify
 from flask_cors import CORS
@@ -21,6 +22,21 @@ limiter = Limiter(
 )
 
 
+def _configure_app_logging():
+    """Conecta los loggers del paquete ``app.*`` a Gunicorn o stdout para que sean visibles en Docker."""
+    pkg_logger = logging.getLogger("app")
+    gunicorn_logger = logging.getLogger("gunicorn.error")
+    if gunicorn_logger.handlers:
+        pkg_logger.handlers = gunicorn_logger.handlers
+        pkg_logger.setLevel(gunicorn_logger.level)
+        pkg_logger.propagate = False
+    elif not pkg_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("[%(asctime)s] [%(levelname)s] %(name)s: %(message)s"))
+        pkg_logger.addHandler(handler)
+        pkg_logger.setLevel(logging.INFO)
+
+
 def create_app(config_object=None):
     templates_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates")
     app = Flask(__name__, template_folder=templates_dir)
@@ -31,6 +47,9 @@ def create_app(config_object=None):
             app.config.update(config_object)
         else:
             app.config.from_object(config_object)
+
+    if not app.config.get("TESTING"):
+        _configure_app_logging()
 
     # Validación fail-fast de secretos criptográficos antes de inicializar extensiones
     validate_security_config(app.config)
