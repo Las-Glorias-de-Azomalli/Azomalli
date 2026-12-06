@@ -4,6 +4,7 @@ from sqlalchemy.dialects.postgresql import ENUM as PgENUM
 
 from app.database import db
 from app.models.enums import EstadoPedido, MetodoDePago, EstadoPago
+from app.time_utils import get_business_today
 
 
 class Pedido(db.Model):
@@ -16,9 +17,14 @@ class Pedido(db.Model):
         db.Integer,
         db.ForeignKey("Cuenta.cuenta_id"),
         nullable=False,
+        index=True,
     )
-    fecha_pedido = db.Column(db.Date, nullable=False)
+    fecha_pedido = db.Column(db.Date, nullable=False, index=True)
     fecha_entrega = db.Column(db.Date, nullable=False)
+    fecha_entrega_original = db.Column(db.Date, nullable=True)
+    reprogramado_veces = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    motivo_resolucion = db.Column(db.String(500), nullable=True)
+    fecha_resolucion = db.Column(db.DateTime, nullable=True)
     lugar_entrega = db.Column(db.String(500), nullable=False)
     estado = db.Column(
         PgENUM(EstadoPedido, name="estado_pedido", create_type=False),
@@ -45,7 +51,47 @@ class Pedido(db.Model):
     cuenta = db.relationship("Cuenta", back_populates="pedidos")
     detalles = db.relationship("DetallePedido", back_populates="pedido", cascade="all, delete-orphan")
 
-    def to_dict(self):
+    def get_delivery_status(self, today=None) -> dict:
+        """Calcula en tiempo real la situación de entrega respecto a la fecha del negocio."""
+        hoy = today or get_business_today()
+        estado_val = self.estado.value if hasattr(self.estado, "value") else str(self.estado)
+        es_en_curso = estado_val in (
+            EstadoPedido.PENDIENTE.value,
+            EstadoPedido.LISTO_PARA_RECOGER.value,
+        )
+
+        if not es_en_curso or not self.fecha_entrega:
+            return {
+                "esta_vencido": False,
+                "vence_hoy": False,
+                "dias_retraso": 0,
+                "situacion_entrega": "FINALIZADO",
+            }
+
+        if self.fecha_entrega < hoy:
+            return {
+                "esta_vencido": True,
+                "vence_hoy": False,
+                "dias_retraso": (hoy - self.fecha_entrega).days,
+                "situacion_entrega": "VENCIDO",
+            }
+
+        if self.fecha_entrega == hoy:
+            return {
+                "esta_vencido": False,
+                "vence_hoy": True,
+                "dias_retraso": 0,
+                "situacion_entrega": "HOY",
+            }
+
+        return {
+            "esta_vencido": False,
+            "vence_hoy": False,
+            "dias_retraso": 0,
+            "situacion_entrega": "PROXIMO",
+        }
+
+    def to_dict(self, today=None):
         """Serializa el pedido y sus líneas de detalle a JSON."""
         cliente_nombre = None
         cliente_email = None
@@ -65,6 +111,7 @@ class Pedido(db.Model):
             if hasattr(self.estado_pago, "value")
             else (str(self.estado_pago) if self.estado_pago is not None else EstadoPago.NO_APLICA.value)
         )
+        delivery_status = self.get_delivery_status(today=today)
 
         return {
             "pedido_id": self.pedido_id,
@@ -75,6 +122,13 @@ class Pedido(db.Model):
             "cliente_telefono": cliente_telefono,
             "fecha_pedido": self.fecha_pedido.isoformat() if self.fecha_pedido else None,
             "fecha_entrega": self.fecha_entrega.isoformat() if self.fecha_entrega else None,
+            "fecha_entrega_original": (
+                self.fecha_entrega_original.isoformat() if self.fecha_entrega_original else None
+            ),
+            "reprogramado_veces": int(self.reprogramado_veces or 0),
+            "motivo_resolucion": self.motivo_resolucion,
+            "fecha_resolucion": self.fecha_resolucion.isoformat() if self.fecha_resolucion else None,
+            **delivery_status,
             "lugar_entrega": self.lugar_entrega,
             "estado": self.estado.value if hasattr(self.estado, "value") else str(self.estado),
             "pago": self.pago.value if hasattr(self.pago, "value") else str(self.pago),

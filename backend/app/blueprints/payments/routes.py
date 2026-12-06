@@ -94,6 +94,15 @@ def create_mp_preference():
             "error": "No es posible iniciar el pago de un pedido cancelado o entregado.",
         }), 400
 
+    if order.get("esta_vencido"):
+        return jsonify({
+            "success": False,
+            "error": (
+                "La fecha de entrega de este pedido ya venció. "
+                "Comunícate con la panadería para reprogramarlo antes de realizar el pago."
+            ),
+        }), 409
+
     if order.get("estado_pago") == EstadoPago.APROBADO.value:
         return jsonify({
             "success": False,

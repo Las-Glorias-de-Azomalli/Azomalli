@@ -8327,3 +8327,453 @@ cart-drawer,
   align-items: flex-start;
   gap: 6px;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   MEJORAS DE PEDIDOS VENCIDOS, REPROGRAMACIÓN Y DASHBOARD INTERACTIVO
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Badges de vencimiento y entrega hoy */
+.status-badge-overdue {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.status-badge-today {
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.order-inline-overdue-pill {
+  margin-top: 4px;
+  display: inline-flex;
+}
+
+/* Alerta operativa en /admin/pedidos */
+.admin-overdue-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #b91c1c;
+}
+
+.admin-overdue-alert-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-overdue-alert-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #991b1b;
+}
+
+.admin-overdue-alert-desc {
+  margin: 0;
+  font-size: 13px;
+  color: #7f1d1d;
+}
+
+.admin-overdue-alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-tab-btn.is-alert {
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+.admin-tab-btn.is-alert.is-active {
+  background-color: #b91c1c;
+  color: #ffffff;
+  border-color: #b91c1c;
+}
+
+.admin-orders-sort-select {
+  min-width: 155px;
+}
+
+.admin-order-row.is-overdue td:first-child,
+.admin-dashboard-recent-row.is-overdue td:first-child {
+  box-shadow: inset 3px 0 0 #b91c1c;
+}
+
+.admin-order-row.is-overdue {
+  background-color: #fff8f7;
+}
+
+.admin-orders-delivery-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.admin-orders-actions-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.btn-reschedule-order {
+  border: 1px solid var(--color-border-beige, #ddcfc0);
+  background-color: #fbf7ef;
+  color: var(--color-text-dark, #3c2821);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-reschedule-order:hover:not(:disabled) {
+  border-color: var(--color-primary, #9c291d);
+  color: var(--color-primary, #9c291d);
+  background-color: #fffdf8;
+}
+
+.btn-reschedule-order:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Campos y advertencias en modales de pedidos */
+.admin-modal-warning-box {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background-color: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #78350f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.admin-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.admin-modal-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted, #79685c);
+}
+
+.admin-modal-input {
+  border: 1px solid var(--color-border-beige, #ddcfc0);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  color: var(--color-text-dark, #3c2821);
+  background-color: #fffdf8;
+}
+
+.admin-modal-input:focus {
+  outline: 2px solid var(--color-primary, #9c291d);
+  outline-offset: 1px;
+}
+
+/* Detalle de pedido vencido */
+.order-status-banner-card.is-overdue {
+  border-color: #fecaca;
+  background-color: #fff8f7;
+}
+
+.status-banner-headline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.order-overdue-payment-card {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+}
+
+/* Dashboard — Controles, alertas operativas, KPIs interactivos y gráfica */
+.admin-dashboard-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-dashboard-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-dashboard-ops-alerts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background-color: #fffdf8;
+  border: 1px solid var(--color-border-beige, #ddcfc0);
+}
+
+.admin-ops-alerts-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted, #79685c);
+}
+
+.admin-ops-alerts-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-ops-alert-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.admin-ops-alert-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(60, 40, 33, 0.1);
+}
+
+.admin-ops-alert-chip.is-danger {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+.admin-ops-alert-chip.is-warning {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.admin-ops-alert-chip.is-info {
+  background-color: #f6e2d0;
+  color: #6b2d1f;
+  border-color: #e5c9b1;
+}
+
+.admin-kpi-card.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.admin-kpi-card.is-clickable:hover,
+.admin-kpi-card.is-clickable:focus-visible {
+  border-color: var(--color-primary, #9c291d);
+  box-shadow: 0 6px 18px rgba(156, 41, 29, 0.08);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.admin-kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-kpi-delta {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.admin-kpi-delta.is-positive {
+  background-color: #eaf0e6;
+  color: #3a5640;
+}
+
+.admin-kpi-delta.is-negative {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.admin-kpi-delta.is-neutral {
+  background-color: #f5efe6;
+  color: var(--color-text-muted, #79685c);
+}
+
+/* Gráfica interactiva + tooltip + leyenda */
+.admin-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--color-text-muted, #79685c);
+}
+
+.admin-chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.legend-dot.is-max {
+  background-color: var(--color-primary, #9c291d);
+}
+
+.legend-dot.is-regular {
+  background-color: var(--color-cinnamon, #efb587);
+}
+
+.admin-dashboard-chart-interactive {
+  position: relative;
+}
+
+.admin-chart-tooltip {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background-color: #3c2821;
+  color: #fffdf8;
+  font-size: 12px;
+  box-shadow: 0 8px 20px rgba(60, 40, 33, 0.22);
+  white-space: nowrap;
+}
+
+.admin-chart-tooltip-date {
+  font-size: 11px;
+  color: #f6e2d0;
+}
+
+.admin-chart-tooltip-amount {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.admin-chart-tooltip-orders {
+  font-size: 11px;
+  color: #e5d5c6;
+}
+
+.admin-dashboard-chart-svg .chart-bar-group {
+  cursor: pointer;
+  outline: none;
+}
+
+.admin-dashboard-chart-svg .chart-bar-group.is-active .chart-bar {
+  filter: brightness(0.88);
+}
+
+/* Favoritos enriquecidos */
+.admin-favorite-rank {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-primary, #9c291d);
+  min-width: 22px;
+}
+
+.admin-favorite-name-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  color: var(--color-text-dark, #3c2821);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-favorite-name-btn:hover {
+  color: var(--color-primary, #9c291d);
+  text-decoration: underline;
+}
+
+.admin-favorite-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background-color: rgba(156, 41, 29, 0.12);
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.admin-favorite-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--color-primary, #9c291d);
+}
+
+/* Skeleton de carga inicial del Dashboard */
+.admin-dashboard-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.admin-skeleton-block {
+  min-height: 112px;
+  background: linear-gradient(90deg, #f5efe6 25%, #fbf7ef 50%, #f5efe6 75%);
+  background-size: 200% 100%;
+  animation: admin-skeleton-shimmer 1.4s infinite linear;
+}
+
+.admin-skeleton-tall {
+  min-height: 280px;
+}
+
+@keyframes admin-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

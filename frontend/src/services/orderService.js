@@ -111,7 +111,7 @@ export async function fetchOrderById(orderId, token = null) {
  * @param {string} [token]
  * @returns {Promise<{ pedido: Object, whatsapp_notification: { sent: boolean, reason: string | null } | null }>}
  */
-export async function updateOrderStatus(orderId, estado, token = null) {
+export async function updateOrderStatus(orderId, estado, token = null, motivoResolucion = null) {
   const authToken = token || localStorage.getItem('azomalli_token');
   const headers = {
     'Content-Type': 'application/json',
@@ -121,10 +121,15 @@ export async function updateOrderStatus(orderId, estado, token = null) {
     headers['Authorization'] = `Bearer ${authToken}`;
   }
 
+  const payload = { estado };
+  if (motivoResolucion && String(motivoResolucion).trim()) {
+    payload.motivo_resolucion = String(motivoResolucion).trim();
+  }
+
   const response = await fetch(API_ENDPOINTS.ORDERS.UPDATE_STATUS(orderId), {
     method: 'PATCH',
     headers,
-    body: JSON.stringify({ estado })
+    body: JSON.stringify(payload)
   });
 
   const data = await response.json().catch(() => ({}));
@@ -136,6 +141,81 @@ export async function updateOrderStatus(orderId, estado, token = null) {
   return {
     pedido: data.pedido,
     whatsapp_notification: data.whatsapp_notification || null
+  };
+}
+
+/**
+ * Reprograma la fecha de entrega de un pedido no terminal (solo ADMINISTRADOR).
+ *
+ * @param {number|string} orderId
+ * @param {string} fechaEntrega - Nueva fecha YYYY-MM-DD
+ * @param {string|null} [motivo]
+ * @param {string|null} [token]
+ * @returns {Promise<{ pedido: Object, whatsapp_notification: { sent: boolean, reason: string | null } | null }>}
+ */
+export async function rescheduleOrder(orderId, fechaEntrega, motivo = null, token = null) {
+  const authToken = token || localStorage.getItem('azomalli_token');
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const payload = { fecha_entrega: fechaEntrega };
+  if (motivo && String(motivo).trim()) {
+    payload.motivo = String(motivo).trim();
+  }
+
+  const response = await fetch(API_ENDPOINTS.ORDERS.RESCHEDULE(orderId), {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(payload)
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || `Error al reprogramar el pedido (${response.status})`);
+  }
+
+  return {
+    pedido: data.pedido,
+    whatsapp_notification: data.whatsapp_notification || null
+  };
+}
+
+/**
+ * Cancela de forma segura pedidos vencidos cuyo pago en línea (Mercado Pago) nunca fue aprobado.
+ *
+ * @param {string|null} [token]
+ * @returns {Promise<{ cancelled_count: number, cancelled_orders: Array }>}
+ */
+export async function expireUnpaidOrders(token = null) {
+  const authToken = token || localStorage.getItem('azomalli_token');
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(API_ENDPOINTS.ORDERS.EXPIRE_UNPAID, {
+    method: 'POST',
+    headers
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || `Error al cancelar pedidos impagos vencidos (${response.status})`);
+  }
+
+  return {
+    cancelled_count: data.cancelled_count || 0,
+    cancelled_orders: data.cancelled_orders || []
   };
 }
 

@@ -165,3 +165,8 @@ class Config:
 
     # Límite de tamaño de carga HTTP (6 MB para dar margen a overhead multipart sobre 5 MB)
     MAX_CONTENT_LENGTH = 6 * 1024 * 1024
+
+    # Zona horaria operativa del negocio y reglas de fecha de entrega
+    APP_TIMEZONE = os.getenv("APP_TIMEZONE", "America/Mexico_City").strip() or "America/Mexico_City"
+    ORDER_MIN_LEAD_DAYS = int(os.getenv("ORDER_MIN_LEAD_DAYS", "0") or 0)
+    ORDER_MAX_ADVANCE_DAYS = int(os.getenv("ORDER_MAX_ADVANCE_DAYS", "90") or 90)

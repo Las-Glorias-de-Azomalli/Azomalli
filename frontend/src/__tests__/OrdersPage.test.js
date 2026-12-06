@@ -297,4 +297,34 @@ describe('Pantalla OrdersPage (Figma 15:10586 y 81:1619)', () => {
     expect(screen.getByText('2 pedidos')).toBeInTheDocument();
     expect(screen.getByText('2 entregas en este mes')).toBeInTheDocument();
   });
+
+  test('Muestra badge Fecha vencida en pedidos vencidos y evita anclar el calendario en meses pasados', async () => {
+    const overdueOnly = [
+      {
+        pedido_id: 4001,
+        codigo_pedido: 'AG-4001',
+        fecha_pedido: '2026-08-01',
+        fecha_entrega: '2026-08-05',
+        lugar_entrega: 'Panadería',
+        estado: 'PENDIENTE',
+        pago: 'EFECTIVO',
+        esta_vencido: true,
+        dias_retraso: 90,
+        monto_total: 150.0,
+        total_piezas: 3
+      }
+    ];
+    jest.spyOn(OrderServiceModule, 'fetchUserOrders').mockResolvedValueOnce(overdueOnly);
+
+    render(<OrdersPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('AG-4001')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Fecha vencida')).toBeInTheDocument();
+
+    // Al cambiar a Calendario no queda atrapado en Agosto 2026 sino en el mes actual
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendario' }));
+    expect(screen.queryByText('Agosto 2026')).not.toBeInTheDocument();
+  });
 });

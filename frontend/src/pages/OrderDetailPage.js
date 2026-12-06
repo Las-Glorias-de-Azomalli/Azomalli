@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   fetchOrderById,
   updateOrderStatus,
+  rescheduleOrder,
   formatWhatsAppNotificationSummary
 } from '../services/orderService';
 import {
@@ -18,8 +19,23 @@ import {
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
 import { ORDER_STATUS_OPTIONS, TERMINAL_ORDER_STATUSES } from './AdminOrdersPage';
 
-function getStatusBannerCaption(estado) {
+function getTodayIsoLocal() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getStatusBannerCaption(estado, order = null) {
   const s = String(estado || '').toUpperCase();
+  const isOverdue = order?.esta_vencido === true;
+  if (isOverdue && s === 'LISTO_PARA_RECOGER') {
+    return 'Tu pedido estuvo listo para la fecha acordada y aún no se registra su entrega. Comunícate con la panadería para coordinar la recogida.';
+  }
+  if (isOverdue && s === 'PENDIENTE') {
+    return 'La fecha de entrega marcada ya pasó. Comunícate con la panadería para confirmar o reprogramar tu encargo.';
+  }
   if (s === 'LISTO_PARA_RECOGER') {
     return 'Tu pedido ya está listo para recoger en panadería.';
   }
@@ -48,6 +64,10 @@ export function OrderDetailPage({
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState(null); // { type: 'success' | 'error', text: string }
   const [confirmTerminalStatus, setConfirmTerminalStatus] = useState(null);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+  const [rescheduleError, setRescheduleError] = useState('');
   const [paymentFeedback, setPaymentFeedback] = useState(null); // { type: 'success' | 'info' | 'error', text: string }
   const [initiatingPayment, setInitiatingPayment] = useState(false);
 
@@ -256,6 +276,67 @@ export function OrderDetailPage({
     executeStatusUpdate(nextUpper);
   };
 
+  const handleOpenReschedule = () => {
+    if (!order) return;
+    const todayIso = getTodayIsoLocal();
+    const currentDelivery = String(order.fecha_entrega || '').split('T')[0];
+    setRescheduleDate(currentDelivery && currentDelivery >= todayIso ? currentDelivery : todayIso);
+    setRescheduleReason('');
+    setRescheduleError('');
+    setRescheduleOpen(true);
+  };
+
+  const handleSubmitReschedule = async (e) => {
+    e.preventDefault();
+    if (!order) return;
+    const todayIso = getTodayIsoLocal();
+    if (!rescheduleDate) {
+      setRescheduleError('Selecciona una nueva fecha de entrega.');
+      return;
+    }
+    if (rescheduleDate < todayIso) {
+      setRescheduleError('La nueva fecha de entrega no puede ser anterior a hoy.');
+      return;
+    }
+
+    const code = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
+    try {
+      setUpdatingStatus(true);
+      setRescheduleError('');
+      setStatusFeedback(null);
+      const result = await rescheduleOrder(
+        order.pedido_id,
+        rescheduleDate,
+        rescheduleReason || null,
+        token
+      );
+      const updated = result && result.pedido ? result.pedido : result;
+      const whatsappNotification = result?.whatsapp_notification || null;
+      const merged = updated
+        ? { ...order, ...updated }
+        : { ...order, fecha_entrega: rescheduleDate, esta_vencido: false, dias_retraso: 0 };
+      const { bannerSuffix, toastSuffix } = formatWhatsAppNotificationSummary(whatsappNotification);
+
+      setOrder(merged);
+      setRescheduleOpen(false);
+      setRescheduleReason('');
+      setStatusFeedback({
+        type: 'success',
+        text: `Entrega reprogramada para el ${formatOrderDate(rescheduleDate)}.${bannerSuffix}`
+      });
+      if (onShowToast) {
+        onShowToast(
+          `Pedido ${code} reprogramado para el ${formatOrderDate(rescheduleDate)}${toastSuffix}`
+        );
+      }
+    } catch (err) {
+      const msg = err.message || 'No se pudo reprogramar la fecha de entrega.';
+      setRescheduleError(msg);
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   const items = useMemo(() => {
     if (!order || !order.detalles) return [];
     return order.detalles;
@@ -357,16 +438,20 @@ export function OrderDetailPage({
 
   const currentStatusUpper = String(order.estado || '').toUpperCase();
   const isTerminalStatus = TERMINAL_ORDER_STATUSES.has(currentStatusUpper);
+  const isOrderOverdue = order.esta_vencido === true;
+  const isDueToday = order.vence_hoy === true && !isOrderOverdue;
+  const daysOverdue = Number(order.dias_retraso) || 0;
   const st = getStatusInfo(currentStatusUpper);
   const pagoUpper = String(order.pago || '').toUpperCase();
   const isOnlinePayment = pagoUpper === 'TRANSFERENCIA';
   const estadoPagoUpper = String(order.estado_pago || '').toUpperCase();
   const paymentStatusInfo = isOnlinePayment ? getPaymentStatusInfo(estadoPagoUpper) : null;
-  const canPayOnlineNow =
+  const hasUnpaidOnlineBalance =
     isOnlinePayment &&
-    !useAdminShell &&
     !isTerminalStatus &&
     (estadoPagoUpper === 'PENDIENTE' || estadoPagoUpper === 'RECHAZADO');
+  const canPayOnlineNow = hasUnpaidOnlineBalance && !useAdminShell && !isOrderOverdue;
+  const isPaymentBlockedByOverdue = hasUnpaidOnlineBalance && !useAdminShell && isOrderOverdue;
   const formattedCode = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
   const buyerName =
     order.cliente_nombre ||
@@ -407,7 +492,7 @@ export function OrderDetailPage({
         </div>
 
         {/* Estado de preparación / Banner de seguimiento (Figma 81:1857) */}
-        <div className="order-status-banner-card">
+        <div className={`order-status-banner-card ${isOrderOverdue ? 'is-overdue' : ''}`}>
           <div className="chef-icon-circle">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M6 13.8a4.5 4.5 0 1 1 8.2-2.6 4.5 4.5 0 0 1 7.8 3.8A4.5 4.5 0 0 1 18 19H6a4 4 0 0 1 0-8c.3 0 .7 0 1 .1"></path>
@@ -416,9 +501,19 @@ export function OrderDetailPage({
           </div>
 
           <div className="status-banner-info">
-            <h2 className="status-banner-headline">{st.label}</h2>
+            <div className="status-banner-headline-row">
+              <h2 className="status-banner-headline">{st.label}</h2>
+              {isOrderOverdue && (
+                <span className="status-pill status-badge-overdue" id="detail-overdue-badge">
+                  Fecha vencida{daysOverdue > 0 ? ` · hace ${daysOverdue} ${daysOverdue === 1 ? 'día' : 'días'}` : ''}
+                </span>
+              )}
+              {isDueToday && (
+                <span className="status-pill status-badge-today">Entrega hoy</span>
+              )}
+            </div>
             <p className="status-banner-caption">
-              {getStatusBannerCaption(currentStatusUpper)}
+              {getStatusBannerCaption(currentStatusUpper, order)}
             </p>
           </div>
 
@@ -427,8 +522,28 @@ export function OrderDetailPage({
             <strong className="registered-delivery-date">
               {formatOrderDate(order.fecha_entrega)}
             </strong>
+            {order.fecha_entrega_original && (
+              <span className="info-cell-hint" id="detail-original-delivery-date">
+                Original: {formatOrderDate(order.fecha_entrega_original)}
+              </span>
+            )}
           </div>
         </div>
+
+        {/* Aviso cuando el pago en línea está bloqueado por fecha vencida */}
+        {isPaymentBlockedByOverdue && (
+          <section
+            className="order-payment-action-card order-overdue-payment-card"
+            id="order-overdue-payment-blocked"
+            role="alert"
+            aria-label="Pago en línea pausado por fecha vencida"
+          >
+            <h3 className="order-payment-cta-title">Pago en línea pausado por fecha vencida</h3>
+            <p className="order-payment-cta-desc">
+              La fecha de entrega de este pedido ({formatOrderDate(order.fecha_entrega)}) ya pasó. Por tu seguridad no es posible procesarlo en Mercado Pago hasta que la panadería reprograme una nueva fecha o realices un nuevo pedido.
+            </p>
+          </section>
+        )}
 
         {/* Aviso y acción de pago en línea con Mercado Pago */}
         {(paymentFeedback || canPayOnlineNow) && (
@@ -517,6 +632,15 @@ export function OrderDetailPage({
                     onClick={handleRequestStatusUpdate}
                   >
                     {updatingStatus ? 'Actualizando...' : 'Actualizar estado'}
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-open-reschedule-order"
+                    className="admin-btn admin-btn-secondary"
+                    disabled={updatingStatus}
+                    onClick={handleOpenReschedule}
+                  >
+                    Reprogramar fecha
                   </button>
                 </div>
               ) : (
@@ -636,15 +760,27 @@ export function OrderDetailPage({
                 const tag = item.producto_categoria === 'SALADO' ? 'Pan salado' : 'Pan dulce';
                 const tagFull = isCustomized && (saborVal || toppingVal || rellenoVal) ? `${tag} · Personalizado` : tag;
 
-                // Cálculo visual de desglose base + extras si aplica
+                // Cálculo visual de desglose base + extras reales almacenados
                 let breakdownNote = 'Sin personalización';
                 if (isCustomized && (saborVal || toppingVal || rellenoVal)) {
-                  const basePrice = item.producto_precio_base || item.precio_unitario;
-                  if (toppingVal && toppingVal !== 'Sin topping') {
-                    breakdownNote = `Base $${basePrice.toFixed(2)} + topping ${toppingVal} $3.00`;
-                  } else {
-                    breakdownNote = `Base $${basePrice.toFixed(2)}`;
+                  const basePrice = Number(item.producto_precio_base ?? item.precio_unitario ?? 0);
+                  const extrasParts = [];
+                  const saborExtra = Number(item.sabor?.extra || 0);
+                  const toppingExtra = Number(item.topping?.extra || 0);
+                  const rellenoExtra = Number(item.relleno?.extra || 0);
+                  if (saborVal && saborExtra > 0) {
+                    extrasParts.push(`sabor ${saborVal} +$${saborExtra.toFixed(2)}`);
                   }
+                  if (toppingVal && toppingVal !== 'Sin topping' && toppingExtra > 0) {
+                    extrasParts.push(`topping ${toppingVal} +$${toppingExtra.toFixed(2)}`);
+                  }
+                  if (rellenoVal && rellenoVal !== 'Sin relleno' && rellenoExtra > 0) {
+                    extrasParts.push(`relleno ${rellenoVal} +$${rellenoExtra.toFixed(2)}`);
+                  }
+                  breakdownNote =
+                    extrasParts.length > 0
+                      ? `Base $${basePrice.toFixed(2)} · ${extrasParts.join(' · ')}`
+                      : `Base $${basePrice.toFixed(2)}`;
                 }
 
                 return (
@@ -779,6 +915,82 @@ export function OrderDetailPage({
     </div>
   ) : null;
 
+  const rescheduleModal = rescheduleOpen ? (
+    <div
+      className="admin-modal-backdrop"
+      id="detail-reschedule-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="detail-reschedule-modal-title"
+    >
+      <form
+        className="admin-modal-card"
+        id="detail-reschedule-modal"
+        onSubmit={handleSubmitReschedule}
+      >
+        <span className="admin-modal-eyebrow">REPROGRAMAR ENTREGA</span>
+        <h2 className="admin-modal-title" id="detail-reschedule-modal-title">
+          Reprogramar pedido {formattedCode}
+        </h2>
+        <p className="admin-modal-desc">
+          Selecciona la nueva fecha de recogida acordada con el cliente. La fecha original quedará registrada.
+        </p>
+
+        <div className="admin-modal-field">
+          <label htmlFor="detail-reschedule-date">Nueva fecha de entrega *</label>
+          <input
+            type="date"
+            id="detail-reschedule-date"
+            className="admin-modal-input"
+            min={getTodayIsoLocal()}
+            value={rescheduleDate}
+            onChange={(e) => setRescheduleDate(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="admin-modal-field">
+          <label htmlFor="detail-reschedule-reason">Motivo o nota (opcional)</label>
+          <input
+            type="text"
+            id="detail-reschedule-reason"
+            className="admin-modal-input"
+            placeholder="Ej. Reagendado con el cliente"
+            maxLength={500}
+            value={rescheduleReason}
+            onChange={(e) => setRescheduleReason(e.target.value)}
+          />
+        </div>
+
+        {rescheduleError && (
+          <p className="admin-dashboard-range-error" role="alert" id="detail-reschedule-error">
+            {rescheduleError}
+          </p>
+        )}
+
+        <div className="admin-modal-actions">
+          <button
+            type="button"
+            className="admin-btn admin-btn-secondary admin-modal-btn"
+            id="btn-detail-cancel-reschedule"
+            disabled={updatingStatus}
+            onClick={() => setRescheduleOpen(false)}
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="admin-btn admin-btn-primary admin-modal-btn"
+            id="btn-detail-confirm-reschedule"
+            disabled={updatingStatus}
+          >
+            {updatingStatus ? 'Guardando...' : 'Guardar nueva fecha'}
+          </button>
+        </div>
+      </form>
+    </div>
+  ) : null;
+
   if (useAdminShell) {
     return (
       <div className="admin-page-container">
@@ -797,6 +1009,7 @@ export function OrderDetailPage({
           </footer>
         </div>
         {confirmModal}
+        {rescheduleModal}
       </div>
     );
   }
@@ -810,6 +1023,7 @@ export function OrderDetailPage({
         <span className="footer-credits">Las Glorias de Azomalli · MXN</span>
       </footer>
       {confirmModal}
+      {rescheduleModal}
     </div>
   );
 }

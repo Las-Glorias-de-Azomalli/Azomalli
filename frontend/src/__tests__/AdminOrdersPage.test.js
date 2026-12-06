@@ -306,4 +306,104 @@ describe('Pantalla AdminOrdersPage (/admin/pedidos)', () => {
     expect(screen.getByTestId('payment-status-badge-303')).toHaveTextContent('Pago rechazado');
     expect(screen.queryByTestId('payment-status-badge-304')).not.toBeInTheDocument();
   });
+
+  test('Detecta pedidos vencidos, permite reprogramar, cancelar impagos vencidos y muestra advertencias financieras', async () => {
+    const overdueOrders = [
+      {
+        ...SAMPLE_ORDERS[0],
+        pedido_id: 401,
+        codigo_pedido: 'AG-0401',
+        fecha_entrega: '2026-12-02',
+        estado: 'PENDIENTE',
+        pago: 'TRANSFERENCIA',
+        estado_pago: 'PENDIENTE',
+        esta_vencido: true,
+        vence_hoy: false,
+        dias_retraso: 4
+      },
+      {
+        ...SAMPLE_ORDERS[1],
+        pedido_id: 402,
+        codigo_pedido: 'AG-0402',
+        fecha_entrega: '2026-12-03',
+        estado: 'LISTO_PARA_RECOGER',
+        pago: 'TRANSFERENCIA',
+        estado_pago: 'APROBADO',
+        esta_vencido: true,
+        vence_hoy: false,
+        dias_retraso: 3
+      }
+    ];
+
+    jest.spyOn(OrderServiceModule, 'rescheduleOrder').mockResolvedValueOnce({
+      pedido: {
+        ...overdueOrders[0],
+        fecha_entrega: '2026-12-12',
+        fecha_entrega_original: '2026-12-02',
+        esta_vencido: false,
+        dias_retraso: 0
+      },
+      whatsapp_notification: { sent: true, reason: null }
+    });
+    jest.spyOn(OrderServiceModule, 'expireUnpaidOrders').mockResolvedValueOnce({
+      cancelled_count: 1,
+      cancelled_orders: [
+        { ...overdueOrders[0], estado: 'CANCELADO', esta_vencido: false, dias_retraso: 0 }
+      ]
+    });
+
+    render(<AdminOrdersPage initialOrders={overdueOrders} onShowToast={jest.fn()} />);
+
+    // Banner de alerta de vencidos y badges de retraso
+    expect(document.getElementById('orders-overdue-alert')).toHaveTextContent(
+      '2 pedidos tienen la fecha de entrega vencida'
+    );
+    expect(screen.getByTestId('overdue-badge-401')).toHaveTextContent('Vencido · hace 4 días');
+    expect(screen.getByTestId('overdue-badge-402')).toHaveTextContent('Vencido · hace 3 días');
+
+    // Al intentar cancelar un pedido pagado (402) muestra advertencia de reembolso MP
+    fireEvent.change(screen.getByLabelText('Cambiar estado del pedido AG-0402'), {
+      target: { value: 'CANCELADO' }
+    });
+    expect(document.getElementById('modal-refund-warning')).toHaveTextContent(
+      'aprobado en Mercado Pago'
+    );
+    fireEvent.click(document.getElementById('btn-cancel-order-status'));
+
+    // Al intentar entregar un pedido MP impago (401) muestra advertencia de pago no aprobado
+    fireEvent.change(screen.getByLabelText('Cambiar estado del pedido AG-0401'), {
+      target: { value: 'ENTREGADO' }
+    });
+    expect(document.getElementById('modal-unpaid-delivery-warning')).toHaveTextContent(
+      'aún no figura como aprobado'
+    );
+    fireEvent.click(document.getElementById('btn-cancel-order-status'));
+
+    // Reprogramar pedido 401 desde el modal
+    fireEvent.click(document.getElementById('btn-admin-order-reschedule-401'));
+    expect(document.getElementById('reschedule-order-modal')).toBeInTheDocument();
+    fireEvent.change(document.getElementById('input-reschedule-date'), {
+      target: { value: '2026-12-12' }
+    });
+    fireEvent.change(document.getElementById('input-reschedule-reason'), {
+      target: { value: 'Acordado con el cliente' }
+    });
+    fireEvent.click(document.getElementById('btn-confirm-reschedule'));
+
+    await waitFor(() => {
+      expect(OrderServiceModule.rescheduleOrder).toHaveBeenCalledWith(
+        401,
+        '2026-12-12',
+        'Acordado con el cliente',
+        'fake-admin-jwt'
+      );
+    });
+
+    // Ahora solo queda 1 vencido (402)
+    await waitFor(() => {
+      expect(document.getElementById('orders-overdue-alert')).toHaveTextContent(
+        '1 pedido tiene la fecha de entrega vencida'
+      );
+    });
+  });
 });

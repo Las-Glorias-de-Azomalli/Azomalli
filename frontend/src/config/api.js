@@ -32,6 +32,8 @@ export const API_ENDPOINTS = {
     BY_ID: (id) => `${API_BASE_URL}/api/orders/${id}`,
     BY_USER: (userId) => `${API_BASE_URL}/api/orders/user/${userId}`,
     UPDATE_STATUS: (id) => `${API_BASE_URL}/api/orders/${id}/status`,
+    RESCHEDULE: (id) => `${API_BASE_URL}/api/orders/${id}/reschedule`,
+    EXPIRE_UNPAID: `${API_BASE_URL}/api/orders/expire-unpaid`,
   },
 
   // Pagos en línea (Mercado Pago Checkout Pro)

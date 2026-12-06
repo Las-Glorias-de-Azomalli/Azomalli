@@ -23,13 +23,18 @@ function getAuthHeaders(token = null) {
  * @param {string} [token]
  * @returns {Promise<Object>} { rango, kpis, ventas_por_dia, top_productos, pedidos_recientes }
  */
-export async function fetchDashboard({ desde, hasta } = {}, token = null) {
+export async function fetchDashboard({ desde, hasta } = {}, token = null, options = {}) {
   const url = buildApiUrl(API_ENDPOINTS.ADMIN.DASHBOARD, { desde, hasta });
 
-  const response = await fetch(url, {
+  const fetchOptions = {
     method: 'GET',
     headers: getAuthHeaders(token)
-  });
+  };
+  if (options && options.signal) {
+    fetchOptions.signal = options.signal;
+  }
+
+  const response = await fetch(url, fetchOptions);
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

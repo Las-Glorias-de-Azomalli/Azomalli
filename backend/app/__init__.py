@@ -98,4 +98,12 @@ def create_app(config_object=None):
             "error": "Demasiadas solicitudes. Por favor, espera unos momentos e intenta de nuevo."
         }), 429
 
+    @app.cli.command("expire-unpaid-orders")
+    def expire_unpaid_orders_cmd():
+        """Cancela pedidos vencidos con pago en línea no aprobado (Mercado Pago)."""
+        from app.services import expire_overdue_unpaid_orders
+
+        cancelados = expire_overdue_unpaid_orders()
+        print(f"Pedidos impagos vencidos cancelados: {len(cancelados)}")
+
     return app

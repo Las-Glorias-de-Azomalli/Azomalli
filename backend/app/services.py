@@ -8,7 +8,8 @@ import re
 import secrets
 from flask import current_app
 from flask_jwt_extended import create_access_token
-from sqlalchemy import func
+from sqlalchemy import and_, case, func, or_
+from sqlalchemy.orm import joinedload, selectinload
 from app.database import db
 from app.models.producto import Producto
 from app.models.persona import Persona
@@ -19,6 +20,7 @@ from app.models.token_recuperacion import TokenRecuperacion
 from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago, EstadoPago
 from app.mercadopago_service import map_mp_status_to_estado_pago
 from app.email_service import get_frontend_base_url, send_password_recovery_email
+from app.time_utils import get_business_today
 
 # Estados que se consideran "en curso" (aún no entregados ni cancelados)
 ESTADOS_EN_CURSO = (EstadoPedido.PENDIENTE, EstadoPedido.LISTO_PARA_RECOGER)
@@ -663,6 +665,43 @@ def _resolve_customization_option(producto_field, raw_selected, field_name: str,
     return normalized, extra_cost
 
 
+def _get_order_date_bounds(today=None) -> tuple[datetime.date, datetime.date, int, int]:
+    """Obtiene los límites mínimo y máximo permitidos para fecha_entrega."""
+    hoy = today or get_business_today()
+    min_lead = 0
+    max_advance = 90
+    try:
+        min_lead = int(current_app.config.get("ORDER_MIN_LEAD_DAYS", 0) or 0)
+        max_advance = int(current_app.config.get("ORDER_MAX_ADVANCE_DAYS", 90) or 90)
+    except (RuntimeError, TypeError, ValueError):
+        min_lead = int(os.getenv("ORDER_MIN_LEAD_DAYS", "0") or 0)
+        max_advance = int(os.getenv("ORDER_MAX_ADVANCE_DAYS", "90") or 90)
+    min_lead = max(0, min_lead)
+    max_advance = max(min_lead + 1, max_advance)
+    return (
+        hoy + datetime.timedelta(days=min_lead),
+        hoy + datetime.timedelta(days=max_advance),
+        min_lead,
+        max_advance,
+    )
+
+
+def _validate_delivery_date(parsed_fecha_entrega: datetime.date, today=None) -> None:
+    """Valida que la fecha de entrega no esté en el pasado ni exceda el horizonte permitido."""
+    min_date, max_date, min_lead, max_advance = _get_order_date_bounds(today=today)
+    if parsed_fecha_entrega < min_date:
+        if min_lead == 0:
+            raise ValueError("La fecha de entrega no puede ser anterior a hoy.")
+        raise ValueError(
+            f"La fecha de entrega debe tener al menos {min_lead} "
+            f"{'día' if min_lead == 1 else 'días'} de anticipación."
+        )
+    if parsed_fecha_entrega > max_date:
+        raise ValueError(
+            f"La fecha de entrega no puede exceder {max_advance} días a partir de hoy."
+        )
+
+
 def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · recogida sin costo", pago="EFECTIVO"):
     """
     Crea un nuevo pedido asociado a la cuenta del usuario logeado.
@@ -690,7 +729,7 @@ def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · r
     if not items or not isinstance(items, list) or len(items) == 0:
         raise ValueError("El pedido debe contener al menos un producto.")
 
-    # Validar fecha de entrega
+    # Validar fecha de entrega (formato y rango permitido respecto al día del negocio)
     if not fecha_entrega:
         raise ValueError("La fecha de entrega es obligatoria.")
 
@@ -699,10 +738,15 @@ def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · r
             parsed_fecha_entrega = datetime.date.fromisoformat(fecha_entrega.split("T")[0])
         except (ValueError, TypeError):
             raise ValueError("Formato de fecha de entrega inválido (se esperaba YYYY-MM-DD).")
+    elif isinstance(fecha_entrega, datetime.datetime):
+        parsed_fecha_entrega = fecha_entrega.date()
     elif isinstance(fecha_entrega, datetime.date):
         parsed_fecha_entrega = fecha_entrega
     else:
         raise ValueError("Formato de fecha de entrega no válido.")
+
+    hoy = get_business_today()
+    _validate_delivery_date(parsed_fecha_entrega, today=hoy)
 
     lugar = (lugar_entrega or "Panadería · recogida sin costo").strip()
     if not lugar:
@@ -711,7 +755,7 @@ def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · r
     # Crear la cabecera del Pedido
     nuevo_pedido = Pedido(
         cuenta_id=cuenta.cuenta_id,
-        fecha_pedido=datetime.date.today(),
+        fecha_pedido=hoy,
         fecha_entrega=parsed_fecha_entrega,
         lugar_entrega=lugar,
         estado=EstadoPedido.PENDIENTE,
@@ -787,28 +831,88 @@ def create_order(cuenta_id, items, fecha_entrega, lugar_entrega="Panadería · r
     return nuevo_pedido.to_dict()
 
 
-def get_orders_by_user(cuenta_id=None, estado=None, include_all=False):
-    """Retorna el listado de pedidos realizados por una cuenta, o todos los pedidos si include_all=True."""
-    query = Pedido.query
+def get_orders_by_user(
+    cuenta_id=None,
+    estado=None,
+    include_all=False,
+    situacion=None,
+    estado_pago=None,
+    orden=None,
+    today=None,
+):
+    """Retorna el listado de pedidos de una cuenta (o todos si include_all=True) con filtros operativos."""
+    hoy = today or get_business_today()
+    query = Pedido.query.options(
+        joinedload(Pedido.cuenta).joinedload(Cuenta.persona),
+        selectinload(Pedido.detalles).joinedload(DetallePedido.producto),
+    )
+
     if not include_all and cuenta_id is not None:
-        query = query.filter_by(cuenta_id=int(cuenta_id))
+        query = query.filter(Pedido.cuenta_id == int(cuenta_id))
+
     if estado:
         estado_clean = str(estado).strip().upper()
         if estado_clean in ("CURSO", "EN CURSO", "EN_CURSO"):
             query = query.filter(Pedido.estado.in_(ESTADOS_EN_CURSO))
         elif hasattr(EstadoPedido, estado_clean):
             query = query.filter(Pedido.estado == EstadoPedido[estado_clean])
-    pedidos = (
-        query
-        .order_by(Pedido.fecha_entrega.desc(), Pedido.pedido_id.desc())
-        .all()
-    )
-    return [p.to_dict() for p in pedidos]
+
+    if situacion:
+        sit_clean = str(situacion).strip().upper()
+        if sit_clean in ("VENCIDO", "VENCIDOS"):
+            query = query.filter(
+                Pedido.estado.in_(ESTADOS_EN_CURSO),
+                Pedido.fecha_entrega < hoy,
+            )
+        elif sit_clean == "HOY":
+            query = query.filter(
+                Pedido.estado.in_(ESTADOS_EN_CURSO),
+                Pedido.fecha_entrega == hoy,
+            )
+        elif sit_clean in ("PROXIMO", "PROXIMOS"):
+            query = query.filter(
+                Pedido.estado.in_(ESTADOS_EN_CURSO),
+                Pedido.fecha_entrega > hoy,
+            )
+
+    if estado_pago:
+        ep_clean = str(estado_pago).strip().upper()
+        if hasattr(EstadoPago, ep_clean):
+            query = query.filter(Pedido.estado_pago == EstadoPago[ep_clean])
+
+    orden_clean = str(orden or "").strip().lower()
+    if orden_clean == "operativo":
+        prioridad = case(
+            (and_(Pedido.estado.in_(ESTADOS_EN_CURSO), Pedido.fecha_entrega < hoy), 0),
+            (and_(Pedido.estado.in_(ESTADOS_EN_CURSO), Pedido.fecha_entrega == hoy), 1),
+            (and_(Pedido.estado.in_(ESTADOS_EN_CURSO), Pedido.fecha_entrega > hoy), 2),
+            else_=3,
+        )
+        fecha_asc_activos = case(
+            (Pedido.estado.in_(ESTADOS_EN_CURSO), Pedido.fecha_entrega),
+            else_=None,
+        )
+        query = query.order_by(
+            prioridad.asc(),
+            fecha_asc_activos.asc(),
+            Pedido.fecha_entrega.desc(),
+            Pedido.pedido_id.desc(),
+        )
+    elif orden_clean == "pedido_desc":
+        query = query.order_by(Pedido.fecha_pedido.desc(), Pedido.pedido_id.desc())
+    else:
+        query = query.order_by(Pedido.fecha_entrega.desc(), Pedido.pedido_id.desc())
+
+    pedidos = query.all()
+    return [p.to_dict(today=hoy) for p in pedidos]
 
 
 def get_order_by_id(pedido_id, cuenta_id=None):
     """Obtiene un pedido por su identificador primario."""
-    query = Pedido.query.filter_by(pedido_id=int(pedido_id))
+    query = Pedido.query.options(
+        joinedload(Pedido.cuenta).joinedload(Cuenta.persona),
+        selectinload(Pedido.detalles).joinedload(DetallePedido.producto),
+    ).filter_by(pedido_id=int(pedido_id))
     if cuenta_id is not None:
         query = query.filter_by(cuenta_id=int(cuenta_id))
     pedido = query.first()
@@ -823,7 +927,7 @@ class TransicionEstadoInvalida(Exception):
     """El pedido está en un estado terminal y no admite el cambio solicitado."""
 
 
-def update_order_status(pedido_id, nuevo_estado):
+def update_order_status(pedido_id, nuevo_estado, motivo_resolucion=None):
     """
     Cambia el estado de un pedido (uso administrativo).
 
@@ -853,8 +957,107 @@ def update_order_status(pedido_id, nuevo_estado):
         )
 
     pedido.estado = estado_enum
+    if motivo_resolucion is not None:
+        motivo_limpio = str(motivo_resolucion).strip()
+        if motivo_limpio:
+            pedido.motivo_resolucion = motivo_limpio[:500]
+
+    if estado_enum in ESTADOS_TERMINALES:
+        pedido.fecha_resolucion = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+
     db.session.commit()
     return pedido.to_dict()
+
+
+def reschedule_order(pedido_id, nueva_fecha_entrega, motivo=None, today=None):
+    """
+    Reprograma la fecha de entrega de un pedido no terminal (uso administrativo).
+
+    - Conserva la fecha original en ``fecha_entrega_original`` la primera vez.
+    - Valida que la nueva fecha sea >= hoy (zona horaria del negocio) y dentro del límite permitido.
+    - Incrementa ``reprogramado_veces`` y registra ``motivo_resolucion`` si se envía.
+    """
+    if not nueva_fecha_entrega:
+        raise ValueError("La nueva fecha de entrega es obligatoria.")
+
+    if isinstance(nueva_fecha_entrega, str):
+        try:
+            parsed_fecha = datetime.date.fromisoformat(nueva_fecha_entrega.split("T")[0].strip())
+        except (ValueError, TypeError):
+            raise ValueError("Formato de fecha de entrega inválido (se esperaba YYYY-MM-DD).")
+    elif isinstance(nueva_fecha_entrega, datetime.datetime):
+        parsed_fecha = nueva_fecha_entrega.date()
+    elif isinstance(nueva_fecha_entrega, datetime.date):
+        parsed_fecha = nueva_fecha_entrega
+    else:
+        raise ValueError("Formato de fecha de entrega no válido.")
+
+    hoy = today or get_business_today()
+    _validate_delivery_date(parsed_fecha, today=hoy)
+
+    pedido = db.session.get(Pedido, int(pedido_id))
+    if not pedido:
+        return None
+
+    estado_actual = EstadoPedido(
+        pedido.estado.value if hasattr(pedido.estado, "value") else str(pedido.estado)
+    )
+    if estado_actual in ESTADOS_TERMINALES:
+        raise TransicionEstadoInvalida(
+            f"El pedido AG-{pedido.pedido_id:04d} ya está {estado_actual.value} y no puede reprogramarse."
+        )
+
+    if pedido.fecha_entrega_original is None and pedido.fecha_entrega != parsed_fecha:
+        pedido.fecha_entrega_original = pedido.fecha_entrega
+
+    if pedido.fecha_entrega != parsed_fecha:
+        pedido.fecha_entrega = parsed_fecha
+        pedido.reprogramado_veces = int(pedido.reprogramado_veces or 0) + 1
+
+    if motivo is not None:
+        motivo_limpio = str(motivo).strip()
+        if motivo_limpio:
+            pedido.motivo_resolucion = motivo_limpio[:500]
+
+    db.session.commit()
+    return pedido.to_dict(today=hoy)
+
+
+def expire_overdue_unpaid_orders(today=None) -> list[dict]:
+    """
+    Cancela de forma segura e idempotente únicamente los pedidos vencidos cuyo pago en línea
+    (Mercado Pago) nunca fue aprobado.
+
+    Regla estricta de protección:
+      - Solo afecta pedidos en estado PENDIENTE, pago TRANSFERENCIA,
+        estado_pago IN (PENDIENTE, RECHAZADO) y fecha_entrega < hoy.
+      - Jamás modifica pedidos EFECTIVO ni pedidos con pago APROBADO.
+    """
+    hoy = today or get_business_today()
+    candidatos = (
+        Pedido.query.filter(
+            Pedido.estado == EstadoPedido.PENDIENTE,
+            Pedido.pago == MetodoDePago.TRANSFERENCIA,
+            Pedido.estado_pago.in_((EstadoPago.PENDIENTE, EstadoPago.RECHAZADO)),
+            Pedido.fecha_entrega < hoy,
+        )
+        .order_by(Pedido.fecha_entrega.asc(), Pedido.pedido_id.asc())
+        .all()
+    )
+
+    if not candidatos:
+        return []
+
+    ahora_utc = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    cancelados = []
+    for pedido in candidatos:
+        pedido.estado = EstadoPedido.CANCELADO
+        pedido.motivo_resolucion = "EXPIRADO_SIN_PAGO"
+        pedido.fecha_resolucion = ahora_utc
+        cancelados.append(pedido)
+
+    db.session.commit()
+    return [p.to_dict(today=hoy) for p in cancelados]
 
 
 def attach_mp_preference(pedido_id, preference_id):
@@ -993,9 +1196,10 @@ def _parse_iso_date(value, field_name):
 def parse_dashboard_range(desde=None, hasta=None, today=None):
     """
     Resuelve el rango del dashboard.
-    Por defecto: los últimos 7 días terminando hoy. Valida formato, orden y tamaño máximo.
+    Por defecto: los últimos 7 días terminando hoy (zona horaria del negocio).
+    Valida formato, orden y tamaño máximo.
     """
-    today = today or datetime.date.today()
+    today = today or get_business_today()
     fecha_hasta = _parse_iso_date(hasta, "hasta") if hasta else today
     fecha_desde = (
         _parse_iso_date(desde, "desde")
@@ -1015,27 +1219,52 @@ def _estado_str(estado):
     return estado.value if hasattr(estado, "value") else str(estado)
 
 
+def _calc_delta_pct(current_val: float, previous_val: float) -> float | None:
+    """Calcula la variación porcentual respecto al periodo anterior (None si el anterior fue 0)."""
+    if previous_val == 0:
+        return 0.0 if current_val == 0 else None
+    return round(((current_val - previous_val) / previous_val) * 100.0, 1)
+
+
 def get_admin_dashboard(desde=None, hasta=None, today=None):
     """
     Construye los datos del dashboard administrativo para el rango [desde, hasta]
     tomando como referencia la fecha en que se recibió el pedido (fecha_pedido).
 
-    Importe, pedidos, piezas, clientes compradores y top de productos excluyen CANCELADO.
-    "En curso" = PENDIENTE + LISTO_PARA_RECOGER.
+    - Ventas, pedidos válidos, piezas, clientes y top productos excluyen CANCELADO y
+      excluyen pedidos TRANSFERENCIA cuyo pago aún no está APROBADO (se reportan aparte en
+      ``importe_pendiente_pago``).
+    - ``operacion_actual`` y los conteos de ``en_curso`` reflejan el estado operativo GLOBAL
+      del obrador (sin truncar por el rango de ``fecha_pedido``), incluyendo entregas de hoy
+      y pedidos con fecha de entrega vencida.
     """
-    fecha_desde, fecha_hasta = parse_dashboard_range(desde, hasta, today=today)
+    hoy = today or get_business_today()
+    fecha_desde, fecha_hasta = parse_dashboard_range(desde, hasta, today=hoy)
 
     en_rango = (Pedido.fecha_pedido >= fecha_desde, Pedido.fecha_pedido <= fecha_hasta)
-    no_cancelado = Pedido.estado != EstadoPedido.CANCELADO
 
-    # Ventas agrupadas por día (sin cancelados)
+    # Venta válida: no cancelada y (en efectivo o transferencia con pago aprobado)
+    venta_valida = and_(
+        Pedido.estado != EstadoPedido.CANCELADO,
+        or_(
+            Pedido.pago == MetodoDePago.EFECTIVO,
+            Pedido.estado_pago == EstadoPago.APROBADO,
+        ),
+    )
+    pago_mp_pendiente = and_(
+        Pedido.estado != EstadoPedido.CANCELADO,
+        Pedido.pago == MetodoDePago.TRANSFERENCIA,
+        Pedido.estado_pago.in_((EstadoPago.PENDIENTE, EstadoPago.RECHAZADO)),
+    )
+
+    # Ventas válidas agrupadas por día
     filas_dia = (
         db.session.query(
             Pedido.fecha_pedido,
             func.coalesce(func.sum(Pedido.monto_total), 0),
             func.count(Pedido.pedido_id),
         )
-        .filter(*en_rango, no_cancelado)
+        .filter(*en_rango, venta_valida)
         .group_by(Pedido.fecha_pedido)
         .all()
     )
@@ -1050,34 +1279,103 @@ def get_admin_dashboard(desde=None, hasta=None, today=None):
 
     importe_total = round(sum(v["importe"] for v in ventas_por_dia), 2)
     pedidos_total = sum(v["pedidos"] for v in ventas_por_dia)
+    ticket_promedio = round(importe_total / pedidos_total, 2) if pedidos_total > 0 else 0.0
 
-    # Conteo por estado (todos los estados del rango)
-    conteo_estados = {e.value: 0 for e in EstadoPedido}
+    # Importe de pedidos MP no confirmados en el rango (visibilidad sin inflar ventas)
+    importe_pendiente_pago = round(
+        float(
+            db.session.query(func.coalesce(func.sum(Pedido.monto_total), 0))
+            .filter(*en_rango, pago_mp_pendiente)
+            .scalar()
+            or 0
+        ),
+        2,
+    )
+
+    # Cancelados en el rango
+    cancelados_rango = int(
+        db.session.query(func.count(Pedido.pedido_id))
+        .filter(*en_rango, Pedido.estado == EstadoPedido.CANCELADO)
+        .scalar()
+        or 0
+    )
+
+    # Operación actual GLOBAL (independiente del rango de fecha_pedido)
+    conteo_global_en_curso = {e.value: 0 for e in ESTADOS_EN_CURSO}
     for estado, n in (
         db.session.query(Pedido.estado, func.count(Pedido.pedido_id))
-        .filter(*en_rango)
+        .filter(Pedido.estado.in_(ESTADOS_EN_CURSO))
         .group_by(Pedido.estado)
         .all()
     ):
-        conteo_estados[_estado_str(estado)] = int(n)
+        conteo_global_en_curso[_estado_str(estado)] = int(n)
 
-    piezas_total = (
-        db.session.query(func.coalesce(func.sum(DetallePedido.cantidad), 0))
+    en_preparacion_global = conteo_global_en_curso[EstadoPedido.PENDIENTE.value]
+    listos_global = conteo_global_en_curso[EstadoPedido.LISTO_PARA_RECOGER.value]
+    en_curso_global = en_preparacion_global + listos_global
+
+    entregas_hoy = int(
+        db.session.query(func.count(Pedido.pedido_id))
+        .filter(Pedido.estado.in_(ESTADOS_EN_CURSO), Pedido.fecha_entrega == hoy)
+        .scalar()
+        or 0
+    )
+    vencidos_total = int(
+        db.session.query(func.count(Pedido.pedido_id))
+        .filter(Pedido.estado.in_(ESTADOS_EN_CURSO), Pedido.fecha_entrega < hoy)
+        .scalar()
+        or 0
+    )
+    pagos_pendientes_mp_global = int(
+        db.session.query(func.count(Pedido.pedido_id))
+        .filter(Pedido.estado.in_(ESTADOS_EN_CURSO), pago_mp_pendiente)
+        .scalar()
+        or 0
+    )
+
+    # Piezas totales y productos distintos en una sola consulta agregada
+    piezas_total, productos_distintos = (
+        db.session.query(
+            func.coalesce(func.sum(DetallePedido.cantidad), 0),
+            func.count(func.distinct(DetallePedido.Producto_producto_id)),
+        )
         .join(Pedido, DetallePedido.Pedido_pedido_id == Pedido.pedido_id)
-        .filter(*en_rango, no_cancelado)
-        .scalar()
+        .filter(*en_rango, venta_valida)
+        .first()
+        or (0, 0)
     )
 
-    clientes_compradores = (
+    clientes_compradores = int(
         db.session.query(func.count(func.distinct(Pedido.cuenta_id)))
-        .filter(*en_rango, no_cancelado)
+        .filter(*en_rango, venta_valida)
         .scalar()
+        or 0
     )
 
-    # Productos más pedidos (por piezas; desempate por importe)
+    # Comparativa contra el periodo inmediatamente anterior de igual duración
+    duracion_dias = (fecha_hasta - fecha_desde).days + 1
+    prev_hasta = fecha_desde - datetime.timedelta(days=1)
+    prev_desde = prev_hasta - datetime.timedelta(days=duracion_dias - 1)
+    en_rango_prev = (Pedido.fecha_pedido >= prev_desde, Pedido.fecha_pedido <= prev_hasta)
+
+    prev_importe_raw, prev_pedidos_raw, prev_clientes_raw = (
+        db.session.query(
+            func.coalesce(func.sum(Pedido.monto_total), 0),
+            func.count(Pedido.pedido_id),
+            func.count(func.distinct(Pedido.cuenta_id)),
+        )
+        .filter(*en_rango_prev, venta_valida)
+        .first()
+        or (0, 0, 0)
+    )
+    prev_importe = round(float(prev_importe_raw or 0), 2)
+    prev_pedidos = int(prev_pedidos_raw or 0)
+    prev_clientes = int(prev_clientes_raw or 0)
+
+    # Productos más pedidos (top 5 por piezas; desempate por importe)
     piezas_col = func.sum(DetallePedido.cantidad)
     importe_col = func.sum(DetallePedido.cantidad * DetallePedido.precio_unitario)
-    productos_q = (
+    top_rows = (
         db.session.query(
             Producto.producto_id,
             Producto.nombre,
@@ -1087,10 +1385,12 @@ def get_admin_dashboard(desde=None, hasta=None, today=None):
         )
         .join(DetallePedido, DetallePedido.Producto_producto_id == Producto.producto_id)
         .join(Pedido, DetallePedido.Pedido_pedido_id == Pedido.pedido_id)
-        .filter(*en_rango, no_cancelado)
+        .filter(*en_rango, venta_valida)
         .group_by(Producto.producto_id, Producto.nombre, Producto.imagen_url)
+        .order_by(piezas_col.desc(), importe_col.desc(), Producto.producto_id.asc())
+        .limit(5)
+        .all()
     )
-    productos_distintos = productos_q.count()
     top_productos = [
         {
             "producto_id": pid,
@@ -1099,17 +1399,15 @@ def get_admin_dashboard(desde=None, hasta=None, today=None):
             "piezas": int(piezas or 0),
             "importe": round(float(importe or 0), 2),
         }
-        for pid, nombre, imagen_url, piezas, importe in (
-            productos_q
-            .order_by(piezas_col.desc(), importe_col.desc(), Producto.producto_id.asc())
-            .limit(3)
-            .all()
-        )
+        for pid, nombre, imagen_url, piezas, importe in top_rows
     ]
 
-    # Pedidos más recientes del rango (cualquier estado)
+    # Pedidos más recientes del rango (eager loading para evitar N+1)
     recientes = (
-        Pedido.query
+        Pedido.query.options(
+            joinedload(Pedido.cuenta).joinedload(Cuenta.persona),
+            selectinload(Pedido.detalles),
+        )
         .filter(*en_rango)
         .order_by(Pedido.fecha_pedido.desc(), Pedido.pedido_id.desc())
         .limit(5)
@@ -1117,30 +1415,59 @@ def get_admin_dashboard(desde=None, hasta=None, today=None):
     )
     pedidos_recientes = []
     for p in recientes:
-        d = p.to_dict()
+        d = p.to_dict(today=hoy)
         pedidos_recientes.append({
             key: d[key]
             for key in (
-                "pedido_id", "codigo_pedido", "cliente_nombre", "fecha_pedido",
-                "fecha_entrega", "estado", "monto_total", "total_piezas",
+                "pedido_id",
+                "codigo_pedido",
+                "cliente_nombre",
+                "fecha_pedido",
+                "fecha_entrega",
+                "estado",
+                "pago",
+                "estado_pago",
+                "esta_vencido",
+                "vence_hoy",
+                "dias_retraso",
+                "situacion_entrega",
+                "monto_total",
+                "total_piezas",
             )
         })
 
-    en_preparacion = conteo_estados[EstadoPedido.PENDIENTE.value]
-    listos = conteo_estados[EstadoPedido.LISTO_PARA_RECOGER.value]
-
     return {
-        "rango": {"desde": fecha_desde.isoformat(), "hasta": fecha_hasta.isoformat()},
+        "rango": {
+            "desde": fecha_desde.isoformat(),
+            "hasta": fecha_hasta.isoformat(),
+        },
+        "operacion_actual": {
+            "en_curso": en_curso_global,
+            "en_preparacion": en_preparacion_global,
+            "listos_para_recoger": listos_global,
+            "entregas_hoy": entregas_hoy,
+            "vencidos": vencidos_total,
+            "pagos_pendientes_mp": pagos_pendientes_mp_global,
+        },
         "kpis": {
             "importe": importe_total,
+            "importe_pendiente_pago": importe_pendiente_pago,
             "pedidos": pedidos_total,
             "piezas": int(piezas_total or 0),
-            "cancelados": conteo_estados[EstadoPedido.CANCELADO.value],
-            "en_curso": en_preparacion + listos,
-            "en_preparacion": en_preparacion,
-            "listos_para_recoger": listos,
-            "clientes_compradores": int(clientes_compradores or 0),
+            "ticket_promedio": ticket_promedio,
+            "cancelados": cancelados_rango,
+            "en_curso": en_curso_global,
+            "en_preparacion": en_preparacion_global,
+            "listos_para_recoger": listos_global,
+            "clientes_compradores": clientes_compradores,
             "productos_distintos": int(productos_distintos or 0),
+        },
+        "comparativa": {
+            "desde": prev_desde.isoformat(),
+            "hasta": prev_hasta.isoformat(),
+            "importe_delta_pct": _calc_delta_pct(importe_total, prev_importe),
+            "pedidos_delta_pct": _calc_delta_pct(pedidos_total, prev_pedidos),
+            "clientes_delta_pct": _calc_delta_pct(clientes_compradores, prev_clientes),
         },
         "ventas_por_dia": ventas_por_dia,
         "top_productos": top_productos,
@@ -1343,7 +1670,7 @@ def create_client(data):
         nombre=nombre,
         primer_apellido=primer_apellido,
         segundo_apellido=segundo_apellido,
-        fecha_registro=datetime.date.today(),
+        fecha_registro=get_business_today(),
     )
     db.session.add(nueva_persona)
     db.session.flush()

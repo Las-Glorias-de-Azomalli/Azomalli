@@ -6,8 +6,9 @@ from app.models.persona import Persona
 from app.models.cuenta import Cuenta
 from app.models.producto import Producto
 from app.models.pedido import Pedido
-from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago
+from app.models.enums import CategoriaProducto, RolDeUsuario, EstadoPedido, MetodoDePago, EstadoPago
 from app.services import authenticate_user
+from app.time_utils import get_business_today
 
 
 def test_create_order_unauthorized(client):
@@ -78,10 +79,12 @@ def test_create_order_accepts_cash_and_transfer_and_rejects_invalid(client, db_s
     token, _ = authenticate_user("test_pago@azomalli.com", "Pass123!")
     headers = {"Authorization": f"Bearer {token}"}
 
+    future_date = (get_business_today() + datetime.timedelta(days=5)).isoformat()
+
     # 1. Método inválido -> 400
     res_invalid = client.post('/api/orders', json={
         "items": [{"producto_id": producto.producto_id, "cantidad": 1}],
-        "fecha_entrega": "2026-10-26",
+        "fecha_entrega": future_date,
         "pago": "CRIPTOMONEDA"
     }, headers=headers)
     assert res_invalid.status_code == 400
@@ -90,7 +93,7 @@ def test_create_order_accepts_cash_and_transfer_and_rejects_invalid(client, db_s
     # 2. EFECTIVO -> 201 con estado_pago = NO_APLICA
     res_cash = client.post('/api/orders', json={
         "items": [{"producto_id": producto.producto_id, "cantidad": 2}],
-        "fecha_entrega": "2026-10-26",
+        "fecha_entrega": future_date,
         "pago": "EFECTIVO"
     }, headers=headers)
     assert res_cash.status_code == 201
@@ -101,7 +104,7 @@ def test_create_order_accepts_cash_and_transfer_and_rejects_invalid(client, db_s
     # 3. TRANSFERENCIA (Mercado Pago) -> 201 con estado_pago = PENDIENTE
     res_mp = client.post('/api/orders', json={
         "items": [{"producto_id": producto.producto_id, "cantidad": 3}],
-        "fecha_entrega": "2026-10-26",
+        "fecha_entrega": future_date,
         "pago": "TRANSFERENCIA"
     }, headers=headers)
     assert res_mp.status_code == 201
@@ -165,8 +168,9 @@ def test_complete_order_flow_with_customization_and_jsonb(client, db_session):
     headers = {"Authorization": f"Bearer {token}"}
 
     # 4. Enviar pedido con personalizaciones JSONB y notas
+    future_date = (get_business_today() + datetime.timedelta(days=5)).isoformat()
     order_payload = {
-        "fecha_entrega": "2026-10-26",
+        "fecha_entrega": future_date,
         "lugar_entrega": "Panadería · recogida sin costo",
         "pago": "EFECTIVO",
         "items": [
@@ -197,7 +201,7 @@ def test_complete_order_flow_with_customization_and_jsonb(client, db_session):
     assert pedido["cuenta_id"] == cuenta.cuenta_id
     assert pedido["estado"] == "PENDIENTE"
     assert pedido["pago"] == "EFECTIVO"
-    assert pedido["fecha_entrega"] == "2026-10-26"
+    assert pedido["fecha_entrega"] == future_date
     assert pedido["lugar_entrega"] == "Panadería · recogida sin costo"
     # Monto total: 4 * 25.00 + 2 * 38.00 = 100 + 76 = 176.00
     assert pedido["monto_total"] == 176.00
@@ -787,3 +791,268 @@ def test_create_order_ignores_client_price_tampering_and_calculates_server_side(
         headers=h_cli,
     )
     assert res_non_custom.status_code == 400
+
+
+def test_create_order_rejects_past_and_too_far_delivery_dates(client, db_session):
+    """Valida que POST /api/orders rechace fechas pasadas o que excedan ORDER_MAX_ADVANCE_DAYS."""
+    _, h_cli = _create_account(
+        db_session, "cli_date_bounds@azomalli.com", "9217000001", RolDeUsuario.CLIENTE, "Carla", "Fechas"
+    )
+    prod = Producto(
+        nombre="Concha Fecha",
+        descripcion="Pan dulce",
+        precio_unitario=20.00,
+        es_personalizable=False,
+        activo=True,
+        categoria=CategoriaProducto.DULCE,
+        es_temporada=False,
+    )
+    db_session.add(prod)
+    db_session.commit()
+
+    hoy = get_business_today()
+    ayer = (hoy - datetime.timedelta(days=1)).isoformat()
+    muy_lejos = (hoy + datetime.timedelta(days=120)).isoformat()
+
+    res_past = client.post(
+        '/api/orders',
+        json={"items": [{"producto_id": prod.producto_id, "cantidad": 1}], "fecha_entrega": ayer},
+        headers=h_cli,
+    )
+    assert res_past.status_code == 400
+    assert "anterior a hoy" in res_past.get_json()["error"].lower()
+
+    res_far = client.post(
+        '/api/orders',
+        json={"items": [{"producto_id": prod.producto_id, "cantidad": 1}], "fecha_entrega": muy_lejos},
+        headers=h_cli,
+    )
+    assert res_far.status_code == 400
+    assert "exceder" in res_far.get_json()["error"].lower()
+
+    res_today = client.post(
+        '/api/orders',
+        json={"items": [{"producto_id": prod.producto_id, "cantidad": 1}], "fecha_entrega": hoy.isoformat()},
+        headers=h_cli,
+    )
+    assert res_today.status_code == 201
+    ped = res_today.get_json()["pedido"]
+    assert ped["esta_vencido"] is False
+    assert ped["vence_hoy"] is True
+    assert ped["situacion_entrega"] == "HOY"
+
+
+def test_overdue_order_fields_reschedule_and_operational_sorting(client, db_session):
+    """Verifica cálculo derivado de vencimiento, ordenamiento operativo y reprogramación administrativa."""
+    c_cli, h_cli = _create_account(
+        db_session, "cli_overdue@azomalli.com", "9217000002", RolDeUsuario.CLIENTE, "Raúl", "Vencido"
+    )
+    _, h_admin = _create_account(
+        db_session, "admin_overdue@azomalli.com", "9217000099", RolDeUsuario.ADMINISTRADOR, "Admin", "Vencido"
+    )
+
+    hoy = get_business_today()
+    ped_vencido = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=hoy - datetime.timedelta(days=5),
+        fecha_entrega=hoy - datetime.timedelta(days=3),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=150.00,
+    )
+    ped_hoy = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=hoy - datetime.timedelta(days=1),
+        fecha_entrega=hoy,
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.LISTO_PARA_RECOGER,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=95.00,
+    )
+    ped_proximo = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=hoy,
+        fecha_entrega=hoy + datetime.timedelta(days=4),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=210.00,
+    )
+    ped_entregado_pasado = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=hoy - datetime.timedelta(days=10),
+        fecha_entrega=hoy - datetime.timedelta(days=8),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.ENTREGADO,
+        pago=MetodoDePago.EFECTIVO,
+        monto_total=80.00,
+    )
+    db_session.add_all([ped_vencido, ped_hoy, ped_proximo, ped_entregado_pasado])
+    db_session.commit()
+
+    # 1. Consultar detalle de pedido vencido y entregado pasado
+    d_venc = client.get(f'/api/orders/{ped_vencido.pedido_id}', headers=h_cli).get_json()["pedido"]
+    assert d_venc["esta_vencido"] is True
+    assert d_venc["dias_retraso"] == 3
+    assert d_venc["situacion_entrega"] == "VENCIDO"
+
+    d_ent = client.get(f'/api/orders/{ped_entregado_pasado.pedido_id}', headers=h_cli).get_json()["pedido"]
+    assert d_ent["esta_vencido"] is False
+    assert d_ent["dias_retraso"] == 0
+    assert d_ent["situacion_entrega"] == "FINALIZADO"
+
+    # 2. Filtros situacion=VENCIDO / HOY y orden=operativo
+    res_venc = client.get('/api/orders?situacion=VENCIDO', headers=h_cli)
+    assert res_venc.status_code == 200
+    assert [o["pedido_id"] for o in res_venc.get_json()["orders"]] == [ped_vencido.pedido_id]
+
+    res_hoy = client.get('/api/orders?situacion=HOY', headers=h_cli)
+    assert res_hoy.status_code == 200
+    assert [o["pedido_id"] for o in res_hoy.get_json()["orders"]] == [ped_hoy.pedido_id]
+
+    res_op = client.get('/api/orders?orden=operativo', headers=h_cli)
+    assert res_op.status_code == 200
+    op_ids = [o["pedido_id"] for o in res_op.get_json()["orders"]]
+    assert op_ids == [
+        ped_vencido.pedido_id,
+        ped_hoy.pedido_id,
+        ped_proximo.pedido_id,
+        ped_entregado_pasado.pedido_id,
+    ]
+
+    # 3. Reprogramar: cliente -> 403, fecha pasada -> 400, terminal -> 409, admin fecha válida -> 200
+    nueva_fecha = (hoy + datetime.timedelta(days=2)).isoformat()
+    res_cli_forb = client.patch(
+        f'/api/orders/{ped_vencido.pedido_id}/reschedule',
+        json={"fecha_entrega": nueva_fecha},
+        headers=h_cli,
+    )
+    assert res_cli_forb.status_code == 403
+
+    res_past_resch = client.patch(
+        f'/api/orders/{ped_vencido.pedido_id}/reschedule',
+        json={"fecha_entrega": (hoy - datetime.timedelta(days=1)).isoformat()},
+        headers=h_admin,
+    )
+    assert res_past_resch.status_code == 400
+
+    res_term_resch = client.patch(
+        f'/api/orders/{ped_entregado_pasado.pedido_id}/reschedule',
+        json={"fecha_entrega": nueva_fecha},
+        headers=h_admin,
+    )
+    assert res_term_resch.status_code == 409
+
+    with patch(
+        'app.blueprints.orders.routes.send_order_status_whatsapp',
+        return_value={"sent": True, "reason": None},
+    ) as mock_wa:
+        res_ok = client.patch(
+            f'/api/orders/{ped_vencido.pedido_id}/reschedule',
+            json={"fecha_entrega": nueva_fecha, "motivo": "Acordado por WhatsApp"},
+            headers=h_admin,
+        )
+    assert res_ok.status_code == 200
+    body_ok = res_ok.get_json()
+    ped_ok = body_ok["pedido"]
+    assert ped_ok["fecha_entrega"] == nueva_fecha
+    assert ped_ok["fecha_entrega_original"] == (hoy - datetime.timedelta(days=3)).isoformat()
+    assert ped_ok["reprogramado_veces"] == 1
+    assert ped_ok["motivo_resolucion"] == "Acordado por WhatsApp"
+    assert ped_ok["esta_vencido"] is False
+    assert ped_ok["dias_retraso"] == 0
+    assert body_ok["whatsapp_notification"]["sent"] is True
+    mock_wa.assert_called_once()
+
+
+def test_expire_overdue_unpaid_orders_protects_cash_and_approved_payments(client, db_session):
+    """Verifica que POST /api/orders/expire-unpaid solo cancele TRANSFERENCIA impagos en PENDIENTE vencidos."""
+    c_cli, h_cli = _create_account(
+        db_session, "cli_expire@azomalli.com", "9217000010", RolDeUsuario.CLIENTE, "Elena", "Expire"
+    )
+    _, h_admin = _create_account(
+        db_session, "admin_expire@azomalli.com", "9217000090", RolDeUsuario.ADMINISTRADOR, "Admin", "Expire"
+    )
+
+    hoy = get_business_today()
+    ayer = hoy - datetime.timedelta(days=2)
+
+    ped_mp_pend = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=ayer,
+        fecha_entrega=ayer,
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.TRANSFERENCIA,
+        estado_pago=EstadoPago.PENDIENTE,
+        monto_total=100.00,
+    )
+    ped_mp_rej = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=ayer,
+        fecha_entrega=ayer,
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.TRANSFERENCIA,
+        estado_pago=EstadoPago.RECHAZADO,
+        monto_total=110.00,
+    )
+    ped_mp_ok = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=ayer,
+        fecha_entrega=ayer,
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.TRANSFERENCIA,
+        estado_pago=EstadoPago.APROBADO,
+        monto_total=120.00,
+    )
+    ped_cash = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=ayer,
+        fecha_entrega=ayer,
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.EFECTIVO,
+        estado_pago=EstadoPago.NO_APLICA,
+        monto_total=130.00,
+    )
+    ped_ready_unpaid = Pedido(
+        cuenta_id=c_cli.cuenta_id,
+        fecha_pedido=ayer,
+        fecha_entrega=ayer,
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.LISTO_PARA_RECOGER,
+        pago=MetodoDePago.TRANSFERENCIA,
+        estado_pago=EstadoPago.PENDIENTE,
+        monto_total=140.00,
+    )
+    db_session.add_all([ped_mp_pend, ped_mp_rej, ped_mp_ok, ped_cash, ped_ready_unpaid])
+    db_session.commit()
+
+    # Cliente no puede ejecutar expire-unpaid -> 403
+    assert client.post('/api/orders/expire-unpaid', headers=h_cli).status_code == 403
+
+    # Admin ejecuta expire-unpaid -> cancela solo ped_mp_pend y ped_mp_rej
+    res = client.post('/api/orders/expire-unpaid', headers=h_admin)
+    assert res.status_code == 200
+    body = res.get_json()
+    cancelled_ids = {o["pedido_id"] for o in body["cancelled_orders"]}
+    assert ped_mp_pend.pedido_id in cancelled_ids
+    assert ped_mp_rej.pedido_id in cancelled_ids
+    assert ped_mp_ok.pedido_id not in cancelled_ids
+    assert ped_cash.pedido_id not in cancelled_ids
+    assert ped_ready_unpaid.pedido_id not in cancelled_ids
+
+    db_session.expire_all()
+    assert db_session.get(Pedido, ped_mp_pend.pedido_id).estado == EstadoPedido.CANCELADO
+    assert db_session.get(Pedido, ped_mp_pend.pedido_id).motivo_resolucion == "EXPIRADO_SIN_PAGO"
+    assert db_session.get(Pedido, ped_mp_ok.pedido_id).estado == EstadoPedido.PENDIENTE
+    assert db_session.get(Pedido, ped_cash.pedido_id).estado == EstadoPedido.PENDIENTE
+    assert db_session.get(Pedido, ped_ready_unpaid.pedido_id).estado == EstadoPedido.LISTO_PARA_RECOGER
+
+    # Idempotente en segunda ejecución
+    res2 = client.post('/api/orders/expire-unpaid', headers=h_admin)
+    assert res2.status_code == 200
+    assert res2.get_json()["cancelled_count"] == 0

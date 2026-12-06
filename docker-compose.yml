@@ -11,6 +11,9 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       DATABASE_URL_POOLED: ${DATABASE_URL_POOLED:-}
       APP_ENV: ${APP_ENV:-development}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Mexico_City}
+      ORDER_MIN_LEAD_DAYS: ${ORDER_MIN_LEAD_DAYS:-0}
+      ORDER_MAX_ADVANCE_DAYS: ${ORDER_MAX_ADVANCE_DAYS:-90}
       ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
       SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY (>=32 caracteres aleatorios) en .env}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Define JWT_SECRET_KEY (>=32 caracteres aleatorios y distinta de SECRET_KEY) en .env}

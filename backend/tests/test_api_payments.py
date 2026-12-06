@@ -378,3 +378,71 @@ def test_confirm_payment_syncs_and_validates_reference(client, app, db_session):
         assert pedido_ok["fecha_pago"] is not None
     finally:
         app.config["MERCADOPAGO_ACCESS_TOKEN"] = prev_token
+
+
+def test_create_mp_preference_blocks_overdue_order(client, app, db_session):
+    """Verifica que POST /api/payments/mercadopago/preference bloquee con 409 un pedido con fecha vencida."""
+    from app.time_utils import get_business_today
+
+    c1, h1 = _create_user(
+        db_session, "cli_mp_overdue@azomalli.com", "9218000011", RolDeUsuario.CLIENTE
+    )
+    _, h_admin = _create_user(
+        db_session, "admin_mp_overdue@azomalli.com", "9218000099", RolDeUsuario.ADMINISTRADOR
+    )
+    hoy = get_business_today()
+    ped = Pedido(
+        cuenta_id=c1.cuenta_id,
+        fecha_pedido=hoy - datetime.timedelta(days=4),
+        fecha_entrega=hoy - datetime.timedelta(days=1),
+        lugar_entrega="Panadería",
+        estado=EstadoPedido.PENDIENTE,
+        pago=MetodoDePago.TRANSFERENCIA,
+        estado_pago=EstadoPago.PENDIENTE,
+        monto_total=150.00,
+    )
+    db_session.add(ped)
+    db_session.commit()
+
+    prev_token = app.config.get("MERCADOPAGO_ACCESS_TOKEN")
+    try:
+        app.config["MERCADOPAGO_ACCESS_TOKEN"] = "TEST-token-overdue"
+
+        # 1. Vencido -> 409 Conflict
+        res_blocked = client.post(
+            "/api/payments/mercadopago/preference",
+            json={"pedido_id": ped.pedido_id},
+            headers=h1,
+        )
+        assert res_blocked.status_code == 409
+        assert "venció" in res_blocked.get_json()["error"].lower()
+
+        # 2. Tras reprogramar a fecha futura -> vuelve a permitir crear preferencia
+        res_resch = client.patch(
+            f"/api/orders/{ped.pedido_id}/reschedule",
+            json={"fecha_entrega": (hoy + datetime.timedelta(days=2)).isoformat()},
+            headers=h_admin,
+        )
+        assert res_resch.status_code == 200
+
+        fake_pref = _mock_response(
+            201,
+            {
+                "id": "PREF-RESCH-1",
+                "init_point": "https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=PREF-RESCH-1",
+                "sandbox_init_point": "https://sandbox.mercadopago.com.mx/checkout/v1/redirect?pref_id=PREF-RESCH-1",
+            },
+        )
+        with patch(
+            "app.mercadopago_service.requests",
+            SimpleNamespace(post=MagicMock(return_value=fake_pref)),
+        ):
+            res_ok = client.post(
+                "/api/payments/mercadopago/preference",
+                json={"pedido_id": ped.pedido_id},
+                headers=h1,
+            )
+        assert res_ok.status_code == 200
+        assert res_ok.get_json()["preference_id"] == "PREF-RESCH-1"
+    finally:
+        app.config["MERCADOPAGO_ACCESS_TOKEN"] = prev_token

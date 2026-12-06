@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import {
   fetchUserOrders,
   updateOrderStatus,
+  rescheduleOrder,
+  expireUnpaidOrders,
   formatWhatsAppNotificationSummary
 } from '../services/orderService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
@@ -18,6 +20,75 @@ export const ORDER_STATUS_OPTIONS = [
 ];
 
 export const TERMINAL_ORDER_STATUSES = new Set(['ENTREGADO', 'CANCELADO']);
+
+const VALID_STATUS_TABS = new Set([
+  'TODOS',
+  'VENCIDOS',
+  'HOY',
+  'EN_CURSO',
+  'PENDIENTE',
+  'LISTO_PARA_RECOGER',
+  'ENTREGADO',
+  'CANCELADO'
+]);
+
+export const CANCEL_REASON_OPTIONS = [
+  { value: '', label: 'Sin motivo específico (opcional)' },
+  { value: 'NO_RECOGIDO', label: 'Cliente no recogió el pedido' },
+  { value: 'ACUERDO_CLIENTE', label: 'Cancelado por acuerdo con el cliente' },
+  { value: 'EXPIRADO_SIN_PAGO', label: 'Pago en línea no completado' },
+  { value: 'OBRADOR', label: 'Incidencia en obrador' }
+];
+
+function getTodayIsoLocal() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getOrderDeliveryInfo(order) {
+  if (!order) {
+    return { isOverdue: false, isDueToday: false, daysOverdue: 0 };
+  }
+  if (typeof order.esta_vencido === 'boolean') {
+    return {
+      isOverdue: order.esta_vencido,
+      isDueToday: Boolean(order.vence_hoy),
+      daysOverdue: Number(order.dias_retraso) || 0
+    };
+  }
+  const statusUpper = String(order.estado || '').toUpperCase();
+  if (TERMINAL_ORDER_STATUSES.has(statusUpper) || !order.fecha_entrega) {
+    return { isOverdue: false, isDueToday: false, daysOverdue: 0 };
+  }
+  const deliveryIso = String(order.fecha_entrega).split('T')[0];
+  const todayIso = getTodayIsoLocal();
+  if (!deliveryIso || deliveryIso > todayIso) {
+    return { isOverdue: false, isDueToday: false, daysOverdue: 0 };
+  }
+  if (deliveryIso === todayIso) {
+    return { isOverdue: false, isDueToday: true, daysOverdue: 0 };
+  }
+  const [y1, m1, d1] = deliveryIso.split('-').map(Number);
+  const [y2, m2, d2] = todayIso.split('-').map(Number);
+  const diffMs = new Date(y2, m2 - 1, d2) - new Date(y1, m1 - 1, d1);
+  const daysOverdue = Math.max(1, Math.round(diffMs / 86400000));
+  return { isOverdue: true, isDueToday: false, daysOverdue };
+}
+
+function readInitialQueryFilters() {
+  if (typeof window === 'undefined' || !window.location?.search) {
+    return { tab: 'TODOS', paymentFilter: '', dateFilter: '' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = String(params.get('tab') || '').trim().toUpperCase();
+  const tab = VALID_STATUS_TABS.has(rawTab) ? rawTab : 'TODOS';
+  const paymentFilter = String(params.get('pago') || '').trim().toUpperCase();
+  const dateFilter = String(params.get('fecha') || '').trim();
+  return { tab, paymentFilter, dateFilter };
+}
 
 function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -46,14 +117,24 @@ export function AdminOrdersPage({
   const isAuthLoading = auth ? Boolean(auth.isLoading) : false;
   const isAdmin = !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
 
+  const initialFilters = useMemo(() => readInitialQueryFilters(), []);
   const [orders, setOrders] = useState(initialOrders || []);
   const [loading, setLoading] = useState(!initialOrders);
   const [error, setError] = useState('');
-  const [statusTab, setStatusTab] = useState('TODOS');
+  const [statusTab, setStatusTab] = useState(initialFilters.tab);
+  const [paymentFilter, setPaymentFilter] = useState(initialFilters.paymentFilter);
+  const [dateFilter, setDateFilter] = useState(initialFilters.dateFilter);
+  const [sortMode, setSortMode] = useState('operativo'); // 'operativo' | 'entrega_desc' | 'pedido_desc'
   const [searchTerm, setSearchTerm] = useState('');
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  const [expiringUnpaid, setExpiringUnpaid] = useState(false);
   const [banner, setBanner] = useState(null);
   const [pendingConfirm, setPendingConfirm] = useState(null); // { order, nextStatus }
+  const [confirmReason, setConfirmReason] = useState('');
+  const [rescheduleTarget, setRescheduleTarget] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+  const [rescheduleError, setRescheduleError] = useState('');
 
   const handleNav = useCallback(
     (path) => {
@@ -76,17 +157,23 @@ export function AdminOrdersPage({
     }
   }, [auth, isAuthLoading, isAuthenticated, user, handleNav]);
 
-  const loadOrders = useCallback(async () => {
+  const loadOrders = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
-      setError('');
+      if (!silent) {
+        setLoading(true);
+        setError('');
+      }
       const data = await fetchUserOrders(token);
       setOrders(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err.message || 'No pudimos cargar los pedidos.');
-      setOrders([]);
+      if (!silent) {
+        setError(err.message || 'No pudimos cargar los pedidos.');
+        setOrders([]);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [token]);
 
@@ -97,7 +184,19 @@ export function AdminOrdersPage({
       setLoading(false);
       return;
     }
-    loadOrders();
+    loadOrders(false);
+
+    const handleRefresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadOrders(true);
+    };
+
+    window.addEventListener('focus', handleRefresh);
+    document.addEventListener('visibilitychange', handleRefresh);
+    return () => {
+      window.removeEventListener('focus', handleRefresh);
+      document.removeEventListener('visibilitychange', handleRefresh);
+    };
   }, [auth, isAdmin, initialOrders, loadOrders]);
 
   const counts = useMemo(() => {
@@ -106,12 +205,30 @@ export function AdminOrdersPage({
       PENDIENTE: 0,
       LISTO_PARA_RECOGER: 0,
       ENTREGADO: 0,
-      CANCELADO: 0
+      CANCELADO: 0,
+      VENCIDOS: 0,
+      HOY: 0,
+      VENCIDOS_IMPAGOS_MP: 0
     };
     orders.forEach((o) => {
       const key = String(o.estado || '').toUpperCase();
       if (Object.prototype.hasOwnProperty.call(summary, key)) {
         summary[key] += 1;
+      }
+      const delivery = getOrderDeliveryInfo(o);
+      if (delivery.isOverdue) {
+        summary.VENCIDOS += 1;
+        const pagoUpper = String(o.pago || '').toUpperCase();
+        const estadoPagoUpper = String(o.estado_pago || '').toUpperCase();
+        if (
+          key === 'PENDIENTE' &&
+          pagoUpper === 'TRANSFERENCIA' &&
+          (estadoPagoUpper === 'PENDIENTE' || estadoPagoUpper === 'RECHAZADO')
+        ) {
+          summary.VENCIDOS_IMPAGOS_MP += 1;
+        }
+      } else if (delivery.isDueToday) {
+        summary.HOY += 1;
       }
     });
     summary.EN_CURSO = summary.PENDIENTE + summary.LISTO_PARA_RECOGER;
@@ -119,10 +236,42 @@ export function AdminOrdersPage({
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
+    const filtered = orders.filter((o) => {
       const statusUpper = String(o.estado || '').toUpperCase();
-      if (statusTab !== 'TODOS' && statusUpper !== statusTab) {
+      const delivery = getOrderDeliveryInfo(o);
+
+      if (statusTab === 'VENCIDOS') {
+        if (!delivery.isOverdue) return false;
+      } else if (statusTab === 'HOY') {
+        if (!delivery.isDueToday) return false;
+      } else if (statusTab === 'EN_CURSO') {
+        if (statusUpper !== 'PENDIENTE' && statusUpper !== 'LISTO_PARA_RECOGER') return false;
+      } else if (statusTab !== 'TODOS' && statusUpper !== statusTab) {
         return false;
+      }
+
+      if (paymentFilter) {
+        const pagoUpper = String(o.pago || '').toUpperCase();
+        const epUpper = String(o.estado_pago || '').toUpperCase();
+        if (paymentFilter === 'PENDIENTE') {
+          if (
+            pagoUpper !== 'TRANSFERENCIA' ||
+            (epUpper !== 'PENDIENTE' && epUpper !== 'RECHAZADO') ||
+            TERMINAL_ORDER_STATUSES.has(statusUpper)
+          ) {
+            return false;
+          }
+        } else if (epUpper !== paymentFilter) {
+          return false;
+        }
+      }
+
+      if (dateFilter) {
+        const orderDate = String(o.fecha_pedido || '').split('T')[0];
+        const delivDate = String(o.fecha_entrega || '').split('T')[0];
+        if (orderDate !== dateFilter && delivDate !== dateFilter) {
+          return false;
+        }
       }
 
       if (searchTerm.trim()) {
@@ -148,19 +297,61 @@ export function AdminOrdersPage({
 
       return true;
     });
-  }, [orders, statusTab, searchTerm]);
 
-  const applyStatusUpdate = async (order, nextStatus) => {
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      if (sortMode === 'operativo') {
+        const getPriority = (ord) => {
+          const st = String(ord.estado || '').toUpperCase();
+          if (TERMINAL_ORDER_STATUSES.has(st)) return 3;
+          const del = getOrderDeliveryInfo(ord);
+          if (del.isOverdue) return 0;
+          if (del.isDueToday) return 1;
+          return 2;
+        };
+        const pa = getPriority(a);
+        const pb = getPriority(b);
+        if (pa !== pb) return pa - pb;
+        const da = String(a.fecha_entrega || '');
+        const db = String(b.fecha_entrega || '');
+        if (pa < 3) {
+          if (da !== db) return da.localeCompare(db);
+        } else {
+          if (da !== db) return db.localeCompare(da);
+        }
+        return (b.pedido_id || 0) - (a.pedido_id || 0);
+      }
+      if (sortMode === 'pedido_desc') {
+        const pa = String(a.fecha_pedido || '');
+        const pb = String(b.fecha_pedido || '');
+        if (pa !== pb) return pb.localeCompare(pa);
+        return (b.pedido_id || 0) - (a.pedido_id || 0);
+      }
+      const da = String(a.fecha_entrega || '');
+      const db = String(b.fecha_entrega || '');
+      if (da !== db) return db.localeCompare(da);
+      return (b.pedido_id || 0) - (a.pedido_id || 0);
+    });
+
+    return sorted;
+  }, [orders, statusTab, paymentFilter, dateFilter, searchTerm, sortMode]);
+
+  const applyStatusUpdate = async (order, nextStatus, reason = '') => {
     const code = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
     const nextLabel = getStatusInfo(nextStatus).label;
 
     try {
       setUpdatingOrderId(order.pedido_id);
       setError('');
-      const result = await updateOrderStatus(order.pedido_id, nextStatus, token);
+      const cleanReason = String(reason || '').trim();
+      const result = cleanReason
+        ? await updateOrderStatus(order.pedido_id, nextStatus, token, cleanReason)
+        : await updateOrderStatus(order.pedido_id, nextStatus, token);
       const updated = result && result.pedido ? result.pedido : result;
       const whatsappNotification = result?.whatsapp_notification || null;
-      const merged = updated ? { ...order, ...updated } : { ...order, estado: nextStatus };
+      const merged = updated
+        ? { ...order, ...updated }
+        : { ...order, estado: nextStatus, esta_vencido: false, dias_retraso: 0 };
       const { bannerSuffix, toastSuffix } = formatWhatsAppNotificationSummary(whatsappNotification);
 
       setOrders((prev) =>
@@ -184,6 +375,7 @@ export function AdminOrdersPage({
     } finally {
       setUpdatingOrderId(null);
       setPendingConfirm(null);
+      setConfirmReason('');
     }
   };
 
@@ -193,11 +385,124 @@ export function AdminOrdersPage({
     if (!targetStatus || targetStatus === currentStatus) return;
 
     if (TERMINAL_ORDER_STATUSES.has(targetStatus)) {
+      setConfirmReason('');
       setPendingConfirm({ order, nextStatus: targetStatus });
       return;
     }
 
     applyStatusUpdate(order, targetStatus);
+  };
+
+  const openRescheduleModal = (order) => {
+    const todayIso = getTodayIsoLocal();
+    const currentDelivery = String(order.fecha_entrega || '').split('T')[0];
+    setRescheduleTarget(order);
+    setRescheduleDate(currentDelivery && currentDelivery >= todayIso ? currentDelivery : todayIso);
+    setRescheduleReason('');
+    setRescheduleError('');
+  };
+
+  const handleSubmitReschedule = async (e) => {
+    e.preventDefault();
+    if (!rescheduleTarget) return;
+    const todayIso = getTodayIsoLocal();
+    if (!rescheduleDate) {
+      setRescheduleError('Selecciona una nueva fecha de entrega.');
+      return;
+    }
+    if (rescheduleDate < todayIso) {
+      setRescheduleError('La nueva fecha de entrega no puede ser anterior a hoy.');
+      return;
+    }
+
+    const code =
+      rescheduleTarget.codigo_pedido ||
+      `AG-${String(rescheduleTarget.pedido_id).padStart(4, '0')}`;
+
+    try {
+      setUpdatingOrderId(rescheduleTarget.pedido_id);
+      setRescheduleError('');
+      setError('');
+      const result = await rescheduleOrder(
+        rescheduleTarget.pedido_id,
+        rescheduleDate,
+        rescheduleReason || null,
+        token
+      );
+      const updated = result && result.pedido ? result.pedido : result;
+      const whatsappNotification = result?.whatsapp_notification || null;
+      const merged = updated
+        ? { ...rescheduleTarget, ...updated }
+        : {
+            ...rescheduleTarget,
+            fecha_entrega: rescheduleDate,
+            esta_vencido: false,
+            dias_retraso: 0
+          };
+      const { bannerSuffix, toastSuffix } = formatWhatsAppNotificationSummary(whatsappNotification);
+
+      setOrders((prev) =>
+        prev.map((item) => (item.pedido_id === rescheduleTarget.pedido_id ? merged : item))
+      );
+
+      setBanner({
+        title: `Entrega del pedido ${code} reprogramada`,
+        detail: `Nueva fecha de entrega: ${formatOrderDate(rescheduleDate)}.${bannerSuffix}`
+      });
+      if (onShowToast) {
+        onShowToast(
+          `Pedido ${code} reprogramado para el ${formatOrderDate(rescheduleDate)}${toastSuffix}`
+        );
+      }
+      setRescheduleTarget(null);
+      setRescheduleReason('');
+    } catch (err) {
+      const msg = err.message || 'No se pudo reprogramar la fecha de entrega.';
+      setRescheduleError(msg);
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
+
+  const handleExpireUnpaidOrders = async () => {
+    try {
+      setExpiringUnpaid(true);
+      setError('');
+      const result = await expireUnpaidOrders(token);
+      const cancelledMap = new Map(
+        (result.cancelled_orders || []).map((ord) => [ord.pedido_id, ord])
+      );
+      if (cancelledMap.size > 0) {
+        setOrders((prev) =>
+          prev.map((item) =>
+            cancelledMap.has(item.pedido_id) ? { ...item, ...cancelledMap.get(item.pedido_id) } : item
+          )
+        );
+      }
+      const n = result.cancelled_count || 0;
+      setBanner({
+        title:
+          n > 0
+            ? `Se cancelaron ${n} ${n === 1 ? 'pedido impago vencido' : 'pedidos impagos vencidos'}`
+            : 'Sin pedidos impagos por cancelar',
+        detail:
+          n > 0
+            ? 'Solo se cancelaron pedidos con pago en línea no aprobado cuya fecha de entrega ya pasó.'
+            : 'No se encontraron pedidos vencidos pendientes de pago en Mercado Pago.'
+      });
+      if (onShowToast) {
+        onShowToast(
+          n > 0
+            ? `${n} ${n === 1 ? 'pedido impago vencido cancelado' : 'pedidos impagos vencidos cancelados'}`
+            : 'No hay pedidos impagos vencidos.'
+        );
+      }
+    } catch (err) {
+      const msg = err.message || 'No se pudieron cancelar los pedidos impagos vencidos.';
+      setError(msg);
+    } finally {
+      setExpiringUnpaid(false);
+    }
   };
 
   if (auth && !isAuthLoading && !isAdmin) {
@@ -229,6 +534,50 @@ export function AdminOrdersPage({
             </div>
           </section>
 
+          {/* Alerta operativa de pedidos vencidos */}
+          {counts.VENCIDOS > 0 && (
+            <section
+              className="admin-overdue-alert-banner"
+              id="orders-overdue-alert"
+              role="region"
+              aria-label="Alerta de pedidos con entrega vencida"
+            >
+              <div className="admin-overdue-alert-copy">
+                <strong className="admin-overdue-alert-title">
+                  {counts.VENCIDOS === 1
+                    ? '1 pedido tiene la fecha de entrega vencida'
+                    : `${counts.VENCIDOS} pedidos tienen la fecha de entrega vencida`}
+                </strong>
+                <p className="admin-overdue-alert-desc">
+                  Revisa estos encargos para entregarlos, reprogramar su fecha de recogida o cerrarlos con motivo.
+                </p>
+              </div>
+              <div className="admin-overdue-alert-actions">
+                <button
+                  type="button"
+                  id="btn-filter-overdue-banner"
+                  className="admin-btn admin-btn-primary"
+                  onClick={() => setStatusTab('VENCIDOS')}
+                >
+                  Ver vencidos ({counts.VENCIDOS})
+                </button>
+                {counts.VENCIDOS_IMPAGOS_MP > 0 && (
+                  <button
+                    type="button"
+                    id="btn-expire-unpaid-orders"
+                    className="admin-btn admin-btn-secondary"
+                    disabled={expiringUnpaid}
+                    onClick={handleExpireUnpaidOrders}
+                  >
+                    {expiringUnpaid
+                      ? 'Cancelando impagos...'
+                      : `Cancelar impagos vencidos (${counts.VENCIDOS_IMPAGOS_MP})`}
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
           {/* Métricas de pedidos */}
           <section className="admin-metrics-grid admin-orders-metrics-grid" aria-label="Resumen de pedidos">
             <div className="admin-metric-card" id="metric-orders-in-progress">
@@ -238,7 +587,11 @@ export function AdminOrdersPage({
                 </span>
                 <span className="admin-metric-label">En curso</span>
               </div>
-              <p className="admin-metric-hint">En preparación y listos para recoger</p>
+              <p className="admin-metric-hint">
+                {counts.VENCIDOS > 0
+                  ? `${counts.VENCIDOS} ${counts.VENCIDOS === 1 ? 'vencido' : 'vencidos'} · ${counts.HOY} para hoy`
+                  : 'En preparación y listos para recoger'}
+              </p>
             </div>
 
             <div className="admin-metric-card" id="metric-orders-pending">
@@ -327,6 +680,26 @@ export function AdminOrdersPage({
               <button
                 type="button"
                 role="tab"
+                id="tab-orders-overdue"
+                aria-selected={statusTab === 'VENCIDOS'}
+                className={`admin-tab-btn ${counts.VENCIDOS > 0 ? 'is-alert' : ''} ${statusTab === 'VENCIDOS' ? 'is-active' : ''}`}
+                onClick={() => setStatusTab('VENCIDOS')}
+              >
+                Vencidos ({counts.VENCIDOS})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-orders-today"
+                aria-selected={statusTab === 'HOY'}
+                className={`admin-tab-btn ${statusTab === 'HOY' ? 'is-active' : ''}`}
+                onClick={() => setStatusTab('HOY')}
+              >
+                Entregas hoy ({counts.HOY})
+              </button>
+              <button
+                type="button"
+                role="tab"
                 id="tab-orders-pending"
                 aria-selected={statusTab === 'PENDIENTE'}
                 className={`admin-tab-btn ${statusTab === 'PENDIENTE' ? 'is-active' : ''}`}
@@ -367,6 +740,30 @@ export function AdminOrdersPage({
             </div>
 
             <div className="admin-filters-controls">
+              {(paymentFilter || dateFilter) && (
+                <button
+                  type="button"
+                  className="admin-dashboard-chip"
+                  id="btn-clear-extra-filters"
+                  onClick={() => {
+                    setPaymentFilter('');
+                    setDateFilter('');
+                  }}
+                >
+                  Limpiar filtro ({dateFilter || `Pago ${paymentFilter.toLowerCase()}`}) ×
+                </button>
+              )}
+              <select
+                id="select-orders-sort"
+                className="admin-orders-status-select admin-orders-sort-select"
+                aria-label="Ordenar pedidos"
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value)}
+              >
+                <option value="operativo">Prioridad operativa</option>
+                <option value="entrega_desc">Entrega más lejana</option>
+                <option value="pedido_desc">Pedido más reciente</option>
+              </select>
               <div className="admin-search-wrapper">
                 <svg
                   className="admin-search-icon"
@@ -456,12 +853,13 @@ export function AdminOrdersPage({
                       const paymentStatusInfo = isOnlinePayment
                         ? getPaymentStatusInfo(order.estado_pago)
                         : null;
+                      const delivery = getOrderDeliveryInfo(order);
 
                       return (
                         <tr
                           key={order.pedido_id}
                           id={`admin-order-row-${order.pedido_id}`}
-                          className="admin-order-row"
+                          className={`admin-order-row ${delivery.isOverdue ? 'is-overdue' : ''} ${delivery.isDueToday ? 'is-due-today' : ''}`}
                         >
                           <td>
                             <div className="admin-orders-code-cell">
@@ -493,7 +891,30 @@ export function AdminOrdersPage({
                           <td className="admin-dashboard-muted">
                             {formatOrderDate(order.fecha_pedido)}
                           </td>
-                          <td>{formatOrderDate(order.fecha_entrega)}</td>
+                          <td>
+                            <div className="admin-orders-delivery-cell">
+                              <span>{formatOrderDate(order.fecha_entrega)}</span>
+                              {delivery.isOverdue && (
+                                <span
+                                  className="status-pill status-badge-overdue"
+                                  data-testid={`overdue-badge-${order.pedido_id}`}
+                                >
+                                  Vencido · hace {delivery.daysOverdue}{' '}
+                                  {delivery.daysOverdue === 1 ? 'día' : 'días'}
+                                </span>
+                              )}
+                              {!delivery.isOverdue && delivery.isDueToday && (
+                                <span className="status-pill status-badge-today">
+                                  Entrega hoy
+                                </span>
+                              )}
+                              {order.fecha_entrega_original && (
+                                <span className="admin-orders-customer-meta">
+                                  Original: {formatOrderDate(order.fecha_entrega_original)}
+                                </span>
+                              )}
+                            </div>
+                          </td>
                           <td className="admin-dashboard-amount">
                             <div className="admin-orders-amount-cell">
                               <span>{formatPrice(order.monto_total)}</span>
@@ -533,14 +954,27 @@ export function AdminOrdersPage({
                             </div>
                           </td>
                           <td>
-                            <button
-                              type="button"
-                              className="btn-view-order-detail"
-                              id={`btn-admin-order-detail-${order.pedido_id}`}
-                              onClick={() => handleNav(`/admin/pedidos/${order.pedido_id}`)}
-                            >
-                              Ver detalle
-                            </button>
+                            <div className="admin-orders-actions-cell">
+                              <button
+                                type="button"
+                                className="btn-view-order-detail"
+                                id={`btn-admin-order-detail-${order.pedido_id}`}
+                                onClick={() => handleNav(`/admin/pedidos/${order.pedido_id}`)}
+                              >
+                                Ver detalle
+                              </button>
+                              {!isTerminal && (
+                                <button
+                                  type="button"
+                                  className="btn-reschedule-order"
+                                  id={`btn-admin-order-reschedule-${order.pedido_id}`}
+                                  disabled={isUpdating}
+                                  onClick={() => openRescheduleModal(order)}
+                                >
+                                  Reprogramar
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -600,13 +1034,49 @@ export function AdminOrdersPage({
               </span>
             </div>
 
+            {pendingConfirm.nextStatus === 'CANCELADO' &&
+              String(pendingConfirm.order.estado_pago || '').toUpperCase() === 'APROBADO' && (
+                <div className="admin-modal-warning-box" role="alert" id="modal-refund-warning">
+                  Este pedido cuenta con pago <strong>aprobado en Mercado Pago</strong>. Recuerda gestionar el reembolso correspondiente al cliente.
+                </div>
+              )}
+
+            {pendingConfirm.nextStatus === 'ENTREGADO' &&
+              String(pendingConfirm.order.pago || '').toUpperCase() === 'TRANSFERENCIA' &&
+              String(pendingConfirm.order.estado_pago || '').toUpperCase() !== 'APROBADO' && (
+                <div className="admin-modal-warning-box" role="alert" id="modal-unpaid-delivery-warning">
+                  Atención: el pago en línea (Mercado Pago) de este pedido <strong>aún no figura como aprobado</strong>. Confirma antes de entregarlo.
+                </div>
+              )}
+
+            {pendingConfirm.nextStatus === 'CANCELADO' && (
+              <div className="admin-modal-field">
+                <label htmlFor="select-cancel-reason">Motivo de cierre (opcional)</label>
+                <select
+                  id="select-cancel-reason"
+                  className="admin-orders-status-select"
+                  value={confirmReason}
+                  onChange={(e) => setConfirmReason(e.target.value)}
+                >
+                  {CANCEL_REASON_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="admin-modal-actions">
               <button
                 type="button"
                 className="admin-btn admin-btn-secondary admin-modal-btn"
                 id="btn-cancel-order-status"
                 disabled={updatingOrderId === pendingConfirm.order.pedido_id}
-                onClick={() => setPendingConfirm(null)}
+                onClick={() => {
+                  setPendingConfirm(null);
+                  setConfirmReason('');
+                }}
               >
                 Cancelar
               </button>
@@ -616,7 +1086,11 @@ export function AdminOrdersPage({
                 id="btn-confirm-order-status"
                 disabled={updatingOrderId === pendingConfirm.order.pedido_id}
                 onClick={() =>
-                  applyStatusUpdate(pendingConfirm.order, pendingConfirm.nextStatus)
+                  applyStatusUpdate(
+                    pendingConfirm.order,
+                    pendingConfirm.nextStatus,
+                    confirmReason
+                  )
                 }
               >
                 {updatingOrderId === pendingConfirm.order.pedido_id
@@ -625,6 +1099,87 @@ export function AdminOrdersPage({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Modal de reprogramación de fecha de entrega */}
+      {rescheduleTarget && (
+        <div
+          className="admin-modal-backdrop"
+          id="reschedule-order-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reschedule-order-modal-title"
+        >
+          <form
+            className="admin-modal-card"
+            id="reschedule-order-modal"
+            onSubmit={handleSubmitReschedule}
+          >
+            <span className="admin-modal-eyebrow">REPROGRAMAR ENTREGA</span>
+            <h2 className="admin-modal-title" id="reschedule-order-modal-title">
+              Reprogramar pedido{' '}
+              {rescheduleTarget.codigo_pedido ||
+                `AG-${String(rescheduleTarget.pedido_id).padStart(4, '0')}`}
+            </h2>
+            <p className="admin-modal-desc">
+              Elige la nueva fecha de recogida acordada con el cliente. Se conservará la fecha original en el historial y se enviará aviso por WhatsApp si está configurado.
+            </p>
+
+            <div className="admin-modal-field">
+              <label htmlFor="input-reschedule-date">Nueva fecha de entrega *</label>
+              <input
+                type="date"
+                id="input-reschedule-date"
+                className="admin-modal-input"
+                min={getTodayIsoLocal()}
+                value={rescheduleDate}
+                onChange={(e) => setRescheduleDate(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="admin-modal-field">
+              <label htmlFor="input-reschedule-reason">Motivo o nota (opcional)</label>
+              <input
+                type="text"
+                id="input-reschedule-reason"
+                className="admin-modal-input"
+                placeholder="Ej. Cliente solicitó recoger al día siguiente"
+                maxLength={500}
+                value={rescheduleReason}
+                onChange={(e) => setRescheduleReason(e.target.value)}
+              />
+            </div>
+
+            {rescheduleError && (
+              <p className="admin-dashboard-range-error" role="alert" id="reschedule-order-error">
+                {rescheduleError}
+              </p>
+            )}
+
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-btn admin-btn-secondary admin-modal-btn"
+                id="btn-cancel-reschedule"
+                disabled={updatingOrderId === rescheduleTarget.pedido_id}
+                onClick={() => setRescheduleTarget(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="admin-btn admin-btn-primary admin-modal-btn"
+                id="btn-confirm-reschedule"
+                disabled={updatingOrderId === rescheduleTarget.pedido_id}
+              >
+                {updatingOrderId === rescheduleTarget.pedido_id
+                  ? 'Guardando...'
+                  : 'Guardar nueva fecha'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

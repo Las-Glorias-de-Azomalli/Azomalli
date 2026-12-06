@@ -296,12 +296,18 @@ export function getInitialCalendarDate(orderList) {
     return null;
   };
 
-  // 1. Filtrar pedidos activos (en preparación / pendientes)
+  // 1. Filtrar pedidos activos (en preparación / listos), priorizando vigentes sobre vencidos
   const activeOrders = orderList.filter((o) => getStatusInfo(o.estado).isInProgress);
+  const currentActiveOrders = activeOrders.filter((o) => o.esta_vencido !== true);
 
-  // Buscar el pedido activo más antiguo
-  if (activeOrders.length > 0) {
-    const sortedActive = [...activeOrders].sort((a, b) => {
+  // Si todos los pedidos activos están marcados como vencidos, abrir en el mes actual
+  if (activeOrders.length > 0 && currentActiveOrders.length === 0) {
+    return new Date();
+  }
+
+  // Buscar el pedido activo vigente más próximo/antiguo
+  if (currentActiveOrders.length > 0) {
+    const sortedActive = [...currentActiveOrders].sort((a, b) => {
       const da = parseOrderDate(a);
       const db = parseOrderDate(b);
       if (!da && !db) return 0;
@@ -696,7 +702,12 @@ export function OrdersPage({
                             {formatOrderDate(pedido.fecha_pedido)}
                           </span>
                           <span className={`col-cell col-date order-date-cell ${isGrouped ? 'is-grouped-date' : ''}`}>
-                            {formatOrderDate(pedido.fecha_entrega)}
+                            <span>{formatOrderDate(pedido.fecha_entrega)}</span>
+                            {pedido.esta_vencido === true && (
+                              <span className="status-pill status-badge-overdue order-inline-overdue-pill">
+                                Fecha vencida
+                              </span>
+                            )}
                           </span>
                           <span className="col-cell col-place order-place-cell" title={pedido.lugar_entrega || 'Panadería'}>
                             {pedido.lugar_entrega || 'Panadería'}
@@ -898,6 +909,11 @@ export function OrdersPage({
                                 </div>
 
                                 <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+                                {ord.esta_vencido === true && (
+                                  <span className="status-pill status-badge-overdue">
+                                    Fecha vencida
+                                  </span>
+                                )}
 
                                 <div className="day-order-details">
                                   <span className="day-order-amount-pieces">

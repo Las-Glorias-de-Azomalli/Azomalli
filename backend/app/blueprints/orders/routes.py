@@ -10,6 +10,8 @@ from app.services import (
     get_orders_by_user,
     get_order_by_id,
     update_order_status,
+    reschedule_order,
+    expire_overdue_unpaid_orders,
     TransicionEstadoInvalida,
 )
 from app.models.pedido import Pedido
@@ -135,7 +137,17 @@ def list_orders():
     current_cuenta_id = get_jwt_identity()
     is_admin = is_current_user_admin()
     estado = request.args.get('estado')
-    orders = get_orders_by_user(current_cuenta_id, estado=estado, include_all=is_admin)
+    situacion = request.args.get('situacion')
+    estado_pago = request.args.get('estado_pago')
+    orden = request.args.get('orden')
+    orders = get_orders_by_user(
+        current_cuenta_id,
+        estado=estado,
+        include_all=is_admin,
+        situacion=situacion,
+        estado_pago=estado_pago,
+        orden=orden,
+    )
     return jsonify({"success": True, "orders": orders}), 200
 
 
@@ -219,6 +231,7 @@ def change_order_status(pedido_id):
 
     data = request.get_json(silent=True) or {}
     nuevo_estado = data.get('estado')
+    motivo_resolucion = data.get('motivo_resolucion')
     if not nuevo_estado:
         return jsonify({"success": False, "error": "El campo 'estado' es obligatorio."}), 400
 
@@ -234,7 +247,7 @@ def change_order_status(pedido_id):
     )
 
     try:
-        pedido = update_order_status(pedido_id, nuevo_estado)
+        pedido = update_order_status(pedido_id, nuevo_estado, motivo_resolucion=motivo_resolucion)
     except TransicionEstadoInvalida as e:
         return jsonify({"success": False, "error": str(e)}), 409
     except ValueError as e:
@@ -262,6 +275,85 @@ def change_order_status(pedido_id):
         "success": True,
         "pedido": pedido,
         "whatsapp_notification": whatsapp_notification,
+    }), 200
+
+
+@orders_bp.route('/<int:pedido_id>/reschedule', methods=['PATCH'])
+@jwt_required()
+def reschedule_order_route(pedido_id):
+    """
+    Reprogramar la fecha de entrega de un pedido no terminal (solo ADMINISTRADOR).
+    ---
+    tags:
+      - Pedidos
+    security:
+      - BearerAuth: []
+    """
+    forbidden = require_admin()
+    if forbidden:
+        return forbidden
+
+    data = request.get_json(silent=True) or {}
+    nueva_fecha = data.get('fecha_entrega')
+    motivo = data.get('motivo') or data.get('motivo_resolucion')
+    if not nueva_fecha:
+        return jsonify({"success": False, "error": "El campo 'fecha_entrega' es obligatorio."}), 400
+
+    pedido_previo = db.session.get(Pedido, int(pedido_id))
+    fecha_anterior = pedido_previo.fecha_entrega.isoformat() if (pedido_previo and pedido_previo.fecha_entrega) else None
+
+    try:
+        pedido = reschedule_order(pedido_id, nueva_fecha, motivo=motivo)
+    except TransicionEstadoInvalida as e:
+        return jsonify({"success": False, "error": str(e)}), 409
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    if pedido is None:
+        return jsonify({"success": False, "error": "Pedido no encontrado"}), 404
+
+    fecha_cambio = fecha_anterior is not None and fecha_anterior != pedido["fecha_entrega"]
+    if fecha_cambio:
+        try:
+            whatsapp_notification = send_order_status_whatsapp(pedido)
+        except Exception:
+            whatsapp_notification = {
+                "sent": False,
+                "reason": "Error inesperado al enviar la notificación de WhatsApp.",
+            }
+    else:
+        whatsapp_notification = {
+            "sent": False,
+            "reason": "La fecha de entrega no cambió.",
+        }
+
+    return jsonify({
+        "success": True,
+        "pedido": pedido,
+        "whatsapp_notification": whatsapp_notification,
+    }), 200
+
+
+@orders_bp.route('/expire-unpaid', methods=['POST'])
+@jwt_required()
+def expire_unpaid_orders_route():
+    """
+    Cancela de forma segura los pedidos vencidos cuyo pago en línea nunca se aprobó (solo ADMINISTRADOR).
+    ---
+    tags:
+      - Pedidos
+    security:
+      - BearerAuth: []
+    """
+    forbidden = require_admin()
+    if forbidden:
+        return forbidden
+
+    cancelados = expire_overdue_unpaid_orders()
+    return jsonify({
+        "success": True,
+        "cancelled_count": len(cancelados),
+        "cancelled_orders": cancelados,
     }), 200
 
 

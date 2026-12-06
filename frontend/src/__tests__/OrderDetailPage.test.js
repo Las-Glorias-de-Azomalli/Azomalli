@@ -349,4 +349,45 @@ describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
       );
     });
   });
+
+  test('Bloquea pago en Mercado Pago, muestra aviso contextual en pedido vencido y calcula desglose real de extras', async () => {
+    jest.spyOn(OrderServiceModule, 'fetchOrderById').mockResolvedValueOnce({
+      ...DEMO_ORDERS[0],
+      estado: 'PENDIENTE',
+      pago: 'TRANSFERENCIA',
+      estado_pago: 'PENDIENTE',
+      esta_vencido: true,
+      dias_retraso: 3,
+      fecha_entrega_original: '2026-10-01',
+      detalles: [
+        {
+          ...DEMO_ORDERS[0].detalles[0],
+          producto_precio_base: 22.0,
+          precio_unitario: 35.0,
+          topping: { opcion: 'Nuez', extra: 6.0 },
+          relleno: { opcion: 'Crema pastelera', extra: 7.0 }
+        }
+      ]
+    });
+
+    render(<OrderDetailPage orderId={1048} />);
+
+    await waitFor(() => {
+      expect(document.getElementById('detail-overdue-badge')).toHaveTextContent(
+        'Fecha vencida · hace 3 días'
+      );
+    });
+
+    expect(
+      screen.getByText(/La fecha de entrega marcada ya pasó/i)
+    ).toBeInTheDocument();
+    expect(document.getElementById('order-overdue-payment-blocked')).toBeInTheDocument();
+    expect(document.getElementById('btn-pay-mercadopago')).not.toBeInTheDocument();
+    expect(document.getElementById('detail-original-delivery-date')).toHaveTextContent(
+      'Original: 01 oct 2026'
+    );
+    expect(
+      screen.getByText(/Base \$22\.00 · topping Nuez \+\$6\.00 · relleno Crema pastelera \+\$7\.00/i)
+    ).toBeInTheDocument();
+  });
 });
