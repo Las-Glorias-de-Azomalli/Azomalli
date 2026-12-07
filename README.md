@@ -4,7 +4,7 @@ Plataforma de comercio electrónico para la panadería artesanal **"Las Glorias 
 
 ---
 
-## 🛠️ Tecnologías Utilizadas
+## Tecnologías Utilizadas
 
 ### Backend
 * **Python 3.12+** con **Flask 3.0** (Arquitectura REST API / Headless).
@@ -30,7 +30,7 @@ Plataforma de comercio electrónico para la panadería artesanal **"Las Glorias 
 
 ---
 
-## 📁 Estructura del Proyecto
+## Estructura del Proyecto
 
 ```text
 Azomalli/
@@ -76,7 +76,7 @@ Azomalli/
 
 ---
 
-## 🌐 Centralización de Rutas en el Frontend
+## Centralización de Rutas en el Frontend
 
 Para evitar tener que buscar y reemplazar rutas en múltiples componentes y hooks, las peticiones HTTP están centralizadas en:
 
@@ -95,7 +95,7 @@ Para evitar tener que buscar y reemplazar rutas en múltiples componentes y hook
 
 ---
 
-## 🐳 Puesta en Marcha con Docker (Recomendado)
+## Puesta en Marcha con Docker (Recomendado)
 
 Docker Compose levanta de forma coordinada la API en Flask (con migraciones automáticas hacia **Neon Database**) y el cliente React con recarga en caliente (*hot-reload*).
 
@@ -142,7 +142,7 @@ docker compose down
 
 ---
 
-## 💻 Puesta en Marcha Local (Sin Docker)
+## Puesta en Marcha Local (Sin Docker)
 
 Si prefieres ejecutar el proyecto de forma manual en tu máquina local:
 
@@ -209,7 +209,7 @@ La aplicación abrirá automáticamente en [http://localhost:3000](http://localh
 
 ---
 
-## 💬 Notificaciones Automáticas por WhatsApp (Meta Cloud API)
+## Notificaciones Automáticas por WhatsApp (Meta Cloud API)
 
 El backend invoca el servicio desacoplado [`backend/app/whatsapp_service.py`](backend/app/whatsapp_service.py) para enviar plantillas transaccionales (**Utility**) al teléfono registrado del cliente (`Cuenta.telefono`) en tres eventos del ciclo de vida del pedido:
 
@@ -251,7 +251,7 @@ El código es idéntico en ambos entornos; solo cambia la configuración en Meta
 
 ---
 
-## 💳 Pagos en Línea con Mercado Pago (Checkout Pro)
+## Pagos en Línea con Mercado Pago (Checkout Pro)
 
 Además del flujo tradicional de pago en **Efectivo** al recoger en panadería, los clientes pueden seleccionar **Transferencia / Tarjeta (Mercado Pago)** (`TRANSFERENCIA`) en el checkout para pagar con tarjeta de débito/crédito o SPEI mediante **Mercado Pago Checkout Pro**, sin necesitar cuenta de Mercado Pago.
 
@@ -282,7 +282,7 @@ El código es idéntico en ambos entornos; solo cambian las variables de entorno
 
 ---
 
-## ✉️ Servicio de Correo SMTP (Recuperación de Contraseña)
+## Servicio de Correo SMTP (Recuperación de Contraseña)
 
 El sistema integra un servicio de correo SMTP desacoplado ([`backend/app/email_service.py`](backend/app/email_service.py)) basado en `smtplib` (STARTTLS en puerto `587` o SSL en puerto `465`) para respaldar el flujo completo de recuperación de contraseña de los usuarios.
 
@@ -309,7 +309,7 @@ El sistema integra un servicio de correo SMTP desacoplado ([`backend/app/email_s
 
 ---
 
-## 🧪 Suite de Pruebas Automatizadas y Docker
+## Suite de Pruebas Automatizadas y Docker
 
 El proyecto cuenta con una pirámide de pruebas completa (Unitarias, Integración y End-to-End con Playwright en Docker). Para consultar la documentación completa de pruebas y comandos, revisa el archivo [**`TESTS_README.md`**](TESTS_README.md).
 

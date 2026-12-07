@@ -193,7 +193,7 @@
   height: 44px;
   padding: 0 38px 0 42px;
   border-radius: var(--az-radius-pill);
-  border: 1px solid var(--az-border-default);
+  border: 1px solid var(--az-border-input);
   background-color: var(--az-bg-surface);
   color: var(--az-text-primary);
   font-size: var(--az-text-sm);
@@ -207,7 +207,7 @@
 }
 
 .searchInput:focus {
-  outline: none;
+  outline: 2px solid transparent;
   border-color: var(--az-border-focus);
   box-shadow: var(--az-focus-ring);
 }
@@ -247,7 +247,7 @@
   height: 44px;
   padding: 0 38px 0 16px;
   border-radius: var(--az-radius-pill);
-  border: 1px solid var(--az-border-default);
+  border: 1px solid var(--az-border-input);
   background-color: var(--az-bg-surface);
   color: var(--az-text-primary);
   font-size: var(--az-text-sm);
@@ -259,7 +259,7 @@
 }
 
 .sortSelect:focus {
-  outline: none;
+  outline: 2px solid transparent;
   border-color: var(--az-border-focus);
   box-shadow: var(--az-focus-ring);
 }

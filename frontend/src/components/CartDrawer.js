@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X, ShoppingBag, Minus, Plus, Trash2, ArrowRight } from 'lucide-react';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import {
   modalOverlayVariants,
   drawerRightVariants,
@@ -19,17 +20,7 @@ export function CartDrawer({
 }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const shouldReduceMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape' && onClose) {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useAccessibleDialog(isOpen, onClose);
 
   const formattedTotal = new Intl.NumberFormat('es-MX', {
     style: 'currency',
@@ -73,6 +64,8 @@ export function CartDrawer({
 
           <motion.aside
             key="cart-panel"
+            ref={dialogRef}
+            tabIndex={-1}
             className={styles.panel}
             aria-label="Carrito de compras"
             role="dialog"

@@ -205,7 +205,7 @@ export function CatalogPage({
         onNavigate={onNavigate}
       />
 
-      <main className={styles.main} id="catalog-page-main">
+      <main className={styles.main} id="main-content" tabIndex={-1} data-page="catalog-page-main">
         <div className={styles.container}>
           {/* Encabezado del Catálogo */}
           <section className={styles.header}>
@@ -219,7 +219,12 @@ export function CatalogPage({
             </div>
 
             {!loading && !error && (
-              <div className={styles.countPill} id="catalog-results-summary">
+              <div
+                className={styles.countPill}
+                id="catalog-results-summary"
+                role="status"
+                aria-live="polite"
+              >
                 Mostrando {displayedProducts.length} de {products.length}{' '}
                 {products.length === 1 ? 'producto' : 'productos'}
               </div>
@@ -257,6 +262,9 @@ export function CatalogPage({
 
             <div className={styles.controls}>
               <div className={styles.searchBox}>
+                <label htmlFor="catalog-page-search" className="az-sr-only">
+                  Buscar pan en el catálogo
+                </label>
                 <Search
                   size={16}
                   strokeWidth={1.85}
@@ -286,6 +294,9 @@ export function CatalogPage({
               </div>
 
               <div className={styles.sortWrapper}>
+                <label htmlFor="catalog-page-sort" className="az-sr-only">
+                  Ordenar productos
+                </label>
                 <select
                   id="catalog-page-sort"
                   className={styles.sortSelect}
@@ -377,7 +388,7 @@ export function CatalogPage({
                 className={`${styles.stateIcon} ${styles.errorIcon}`}
                 aria-hidden="true"
               >
-                <AlertCircle size={28} strokeWidth={1.75} />
+                <AlertCircle size={28} strokeWidth={1.75} aria-hidden="true" />
               </div>
               <h2 className={styles.stateTitle}>
                 No pudimos cargar el catálogo
@@ -396,7 +407,7 @@ export function CatalogPage({
           ) : displayedProducts.length === 0 ? (
             <section className={styles.stateCard} id="catalog-empty-state">
               <div className={styles.stateIcon} aria-hidden="true">
-                <SearchX size={28} strokeWidth={1.75} />
+                <SearchX size={28} strokeWidth={1.75} aria-hidden="true" />
               </div>
               <h2 className={styles.stateTitle}>
                 No encontramos panes con esos filtros

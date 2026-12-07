@@ -268,7 +268,7 @@
   width: 100%;
   padding: 12px 14px;
   border-radius: var(--az-radius-md);
-  border: 1px solid var(--az-border-default);
+  border: 1px solid var(--az-border-input);
   background-color: var(--az-bg-canvas);
   color: var(--az-text-primary);
   font-size: var(--az-text-sm);
@@ -282,7 +282,7 @@
 }
 
 .textarea:focus {
-  outline: none;
+  outline: 2px solid transparent;
   background-color: var(--az-bg-surface);
   border-color: var(--az-border-focus);
   box-shadow: var(--az-focus-ring);

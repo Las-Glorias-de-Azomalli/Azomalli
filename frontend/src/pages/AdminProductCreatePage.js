@@ -271,7 +271,12 @@ export function AdminProductCreatePage({
           onNavigate={onNavigate}
         />
 
-        <main className={styles.content} id="admin-create-product-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-create-product-content"
+        >
           <section className={styles.pageHeader}>
             <div className={styles.headerPresentation}>
               <h1 className={styles.pageTitle}>Agregar producto</h1>
@@ -295,7 +300,11 @@ export function AdminProductCreatePage({
           </section>
 
           {error && (
-            <div className={styles.errorBanner} role="alert">
+            <div
+              className={styles.errorBanner}
+              id="admin-create-product-error"
+              role="alert"
+            >
               <span>{error}</span>
             </div>
           )}
@@ -316,6 +325,8 @@ export function AdminProductCreatePage({
                     placeholder="Ej. Conchas de chocolate"
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
+                    aria-invalid={Boolean(error && !nombre.trim()) || undefined}
+                    aria-describedby={error ? 'admin-create-product-error' : undefined}
                     required
                   />
                 </div>
@@ -331,6 +342,8 @@ export function AdminProductCreatePage({
                     placeholder="Describe los sabores, la textura y el aroma de este pan artesanal..."
                     value={descripcion}
                     onChange={(e) => setDescripcion(e.target.value)}
+                    aria-invalid={Boolean(error && !descripcion.trim()) || undefined}
+                    aria-describedby={error ? 'admin-create-product-error' : undefined}
                     required
                   />
                 </div>

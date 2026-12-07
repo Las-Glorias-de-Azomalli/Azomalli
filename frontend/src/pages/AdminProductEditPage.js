@@ -383,9 +383,9 @@ export function AdminProductEditPage({
             breadcrumb="Panel de gestión / Catálogo"
             onNavigate={onNavigate}
           />
-          <main className={styles.content}>
-            <div className={styles.loadingState}>
-              <div className={styles.spinner} />
+          <main id="main-content" tabIndex={-1} className={styles.content}>
+            <div className={styles.loadingState} role="status" aria-live="polite">
+              <div className={styles.spinner} aria-hidden="true" />
               <p>Cargando información del producto...</p>
             </div>
           </main>
@@ -404,7 +404,12 @@ export function AdminProductEditPage({
           onNavigate={onNavigate}
         />
 
-        <main className={styles.content} id="admin-edit-product-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-edit-product-content"
+        >
           <section className={styles.pageHeader}>
             <div className={styles.headerPresentation}>
               <h1 className={styles.pageTitle}>Editar producto</h1>
@@ -428,7 +433,11 @@ export function AdminProductEditPage({
           </section>
 
           {error && (
-            <div className={styles.errorBanner} role="alert">
+            <div
+              className={styles.errorBanner}
+              id="admin-edit-product-error"
+              role="alert"
+            >
               <span>{error}</span>
             </div>
           )}
@@ -451,6 +460,8 @@ export function AdminProductEditPage({
                     className={styles.input}
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
+                    aria-invalid={Boolean(error && !nombre.trim()) || undefined}
+                    aria-describedby={error ? 'admin-edit-product-error' : undefined}
                     required
                   />
                 </div>
@@ -468,6 +479,8 @@ export function AdminProductEditPage({
                     rows="3"
                     value={descripcion}
                     onChange={(e) => setDescripcion(e.target.value)}
+                    aria-invalid={Boolean(error && !descripcion.trim()) || undefined}
+                    aria-describedby={error ? 'admin-edit-product-error' : undefined}
                     required
                   />
                 </div>

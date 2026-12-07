@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Search,
@@ -12,6 +12,7 @@ import {
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import {
   fetchClients,
   deactivateClient,
@@ -126,6 +127,15 @@ export function AdminClientsPage({
   const [banner, setBanner] = useState(initialBanner);
   const [clientToDeactivate, setClientToDeactivate] = useState(null);
   const [statusActionLoading, setStatusActionLoading] = useState(false);
+
+  const handleCloseDeactivateModal = useCallback(() => {
+    setClientToDeactivate(null);
+  }, []);
+
+  const deactivateDialogRef = useAccessibleDialog(
+    Boolean(clientToDeactivate),
+    handleCloseDeactivateModal
+  );
 
   useEffect(() => {
     if (initialBanner) {
@@ -373,7 +383,12 @@ export function AdminClientsPage({
           onNavigate={onNavigate}
         />
 
-        <main className={styles.content} id="admin-clients-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-clients-content"
+        >
           <section className={styles.pageHeader}>
             <div className={styles.headerPresentation}>
               <h1 className={styles.pageTitle}>Nuestros clientes</h1>
@@ -466,6 +481,9 @@ export function AdminClientsPage({
 
             <div className={styles.filtersControls}>
               <div className={styles.searchWrap}>
+                <label htmlFor="input-search-client" className="az-sr-only">
+                  Buscar cliente por nombre o correo
+                </label>
                 <Search
                   size={16}
                   strokeWidth={1.85}
@@ -485,6 +503,7 @@ export function AdminClientsPage({
                     type="button"
                     className={styles.searchClear}
                     onClick={() => setSearchTerm('')}
+                    aria-label="Limpiar búsqueda"
                     title="Limpiar búsqueda"
                   >
                     <X size={13} strokeWidth={2} aria-hidden="true" />
@@ -493,6 +512,9 @@ export function AdminClientsPage({
               </div>
 
               <div className={styles.selectWrap}>
+                <label htmlFor="select-client-filter" className="az-sr-only">
+                  Filtrar clientes
+                </label>
                 <select
                   className={styles.selectControl}
                   id="select-client-filter"
@@ -519,7 +541,11 @@ export function AdminClientsPage({
             <div className={styles.columnStack}>
               <div className={styles.tablePanel}>
                 <div className={styles.tableScroll}>
-                  <table className={styles.table} id="admin-clients-table">
+                  <table
+                    className={styles.table}
+                    id="admin-clients-table"
+                    aria-label="Directorio administrativo de clientes"
+                  >
                     <thead>
                       <tr>
                         <th scope="col">CLIENTE</th>
@@ -557,10 +583,18 @@ export function AdminClientsPage({
                             <tr
                               key={client.cuenta_id}
                               id={`client-row-${client.cuenta_id}`}
+                              tabIndex={0}
+                              aria-selected={isSelected}
                               className={`${styles.rowClickable} ${isSelected ? styles.rowSelected : ''} ${isInactive ? styles.rowArchived : ''}`}
                               onClick={() =>
                                 setSelectedClientId(client.cuenta_id)
                               }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setSelectedClientId(client.cuenta_id);
+                                }
+                              }}
                             >
                               <td>
                                 <div className={styles.stackCell}>
@@ -615,12 +649,12 @@ export function AdminClientsPage({
 
               <div className={styles.guideCard}>
                 <div className={styles.guideIcon} aria-hidden="true">
-                  <ShieldCheck size={20} strokeWidth={1.85} />
+                  <ShieldCheck size={20} strokeWidth={1.85} aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className={styles.guideTitle}>
+                  <h2 className={styles.guideTitle}>
                     La confianza también se cuida.
-                  </h3>
+                  </h2>
                   <p className={styles.guideText}>
                     Usa los datos únicamente para gestionar cuentas y pedidos.
                   </p>
@@ -895,6 +929,8 @@ export function AdminClientsPage({
         {clientToDeactivate && (
           <motion.div
             key="deactivate-client-backdrop"
+            ref={deactivateDialogRef}
+            tabIndex={-1}
             className={styles.modalBackdrop}
             id="deactivate-client-modal-backdrop"
             role="dialog"

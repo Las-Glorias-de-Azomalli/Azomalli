@@ -5,6 +5,7 @@ import { Navbar } from '../components/Navbar';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { fetchOrderById, updateOrderStatus } from '../services/orderService';
 import {
   createMercadoPagoPreference,
@@ -76,6 +77,16 @@ export function OrderDetailPage({
   const [cancelReason, setCancelReason] = useState('');
   const [paymentFeedback, setPaymentFeedback] = useState(null);
   const [initiatingPayment, setInitiatingPayment] = useState(false);
+
+  const handleCloseConfirmModal = useCallback(() => {
+    setConfirmTerminalStatus(null);
+    setCancelReason('');
+  }, []);
+
+  const confirmDialogRef = useAccessibleDialog(
+    Boolean(confirmTerminalStatus),
+    handleCloseConfirmModal
+  );
 
   const isAdmin = Boolean(user?.rol === 'ADMINISTRADOR');
   const useAdminShell = Boolean(isAdminView && isAdmin);
@@ -306,7 +317,7 @@ export function OrderDetailPage({
 
   if (loading) {
     const loadingMain = (
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <div className={styles.container}>
           <div className={styles.loadingBox}>
             <div className={styles.spinner} />
@@ -357,10 +368,10 @@ export function OrderDetailPage({
       ? 'Volver a Pedidos e historial'
       : 'Volver a Mis pedidos';
     const notFoundMain = (
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <div className={styles.container}>
           <div className={styles.notFoundBox}>
-            <h2 className={styles.infoTitle}>Pedido no encontrado</h2>
+            <h1 className={styles.infoTitle}>Pedido no encontrado</h1>
             <p className={styles.subtitle}>
               {error || 'No se encontró la información del pedido solicitado.'}
             </p>
@@ -428,7 +439,7 @@ export function OrderDetailPage({
     : 'Volver a Mis pedidos';
 
   const detailMainContent = (
-    <main className={styles.main}>
+    <main id="main-content" tabIndex={-1} className={styles.main}>
       <div className={styles.container}>
         <button
           type="button"
@@ -462,7 +473,7 @@ export function OrderDetailPage({
         {/* Banner de estado */}
         <div className={styles.bannerCard}>
           <div className={styles.bannerIconCircle} aria-hidden="true">
-            <ChefHat size={24} strokeWidth={1.85} />
+            <ChefHat size={24} strokeWidth={1.85} aria-hidden="true" />
           </div>
 
           <div className={styles.bannerInfo}>
@@ -756,9 +767,9 @@ export function OrderDetailPage({
                         }}
                       />
                       <div className={styles.itemTextInfo}>
-                        <h4 className={styles.itemName}>
+                        <h3 className={styles.itemName}>
                           {item.producto_nombre || 'Pan artesanal'}
-                        </h4>
+                        </h3>
                         <span className={styles.itemTag}>{tagFull}</span>
                         <span className={styles.itemBreakdown}>
                           {breakdownNote}
@@ -860,6 +871,8 @@ export function OrderDetailPage({
       {confirmTerminalStatus && (
         <motion.div
           key="detail-confirm-modal-backdrop"
+          ref={confirmDialogRef}
+          tabIndex={-1}
           className={styles.modalBackdrop}
           id="detail-confirm-status-modal-backdrop"
           role="dialog"

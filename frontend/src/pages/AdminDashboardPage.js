@@ -334,7 +334,12 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
           onNavigate={handleNav}
         />
 
-        <main className={styles.content} id="admin-dashboard-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-dashboard-content"
+        >
           {/* Encabezado */}
           <section className={styles.pageHeader}>
             <div className={styles.headerPresentation}>
@@ -662,7 +667,11 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
                 </header>
 
                 <div className={styles.tableScroll}>
-                  <table className={styles.table} id="dashboard-recent-table">
+                  <table
+                    className={styles.table}
+                    id="dashboard-recent-table"
+                    aria-label="Pedidos recientes del obrador"
+                  >
                     <thead>
                       <tr>
                         <th scope="col">Pedido</th>

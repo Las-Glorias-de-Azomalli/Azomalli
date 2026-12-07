@@ -63,6 +63,11 @@
 }
 
 .crumbInactive {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
   cursor: pointer;
   transition: color var(--az-duration-fast) var(--az-ease-out-expo);
 }

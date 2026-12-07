@@ -35,13 +35,28 @@
   flex: 1;
 }
 
+.dismissBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  border-radius: var(--az-radius-xs);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .dismissIcon {
   flex-shrink: 0;
-  opacity: 0.55;
+  opacity: 0.7;
   transition: opacity var(--az-duration-fast) var(--az-ease-out-expo);
 }
 
-.item:hover .dismissIcon {
+.item:hover .dismissIcon,
+.dismissBtn:hover .dismissIcon,
+.dismissBtn:focus-visible .dismissIcon {
   opacity: 1;
 }
 

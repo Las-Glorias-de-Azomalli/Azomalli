@@ -56,7 +56,7 @@ export function CartPage({
         onNavigate={onNavigate}
       />
 
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <div className={styles.container}>
           {/* Encabezado de página */}
           <div className={styles.header}>
@@ -161,7 +161,7 @@ export function CartPage({
                           />
 
                           <div className={styles.panInfo}>
-                            <h3 className={styles.panName}>{item.nombre}</h3>
+                            <h2 className={styles.panName}>{item.nombre}</h2>
                             <span className={styles.panMeta}>
                               {categoryText} · $
                               {Number(item.precio_unitario ?? 0).toFixed(2)} /

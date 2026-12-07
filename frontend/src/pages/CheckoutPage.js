@@ -266,7 +266,7 @@ export function CheckoutPage({
           onOpenCart={onOpenCart}
           onNavigate={onNavigate}
         />
-        <main className={styles.statusMain}>
+        <main id="main-content" tabIndex={-1} className={styles.statusMain}>
           <motion.div
             className={styles.statusCard}
             id="checkout-mp-error-card"
@@ -278,7 +278,7 @@ export function CheckoutPage({
               className={`${styles.statusIconBadge} ${styles.statusIconError}`}
               aria-hidden="true"
             >
-              <AlertCircle size={30} strokeWidth={1.85} />
+              <AlertCircle size={30} strokeWidth={1.85} aria-hidden="true" />
             </div>
             <span className={styles.eyebrow}>PAGO PENDIENTE</span>
             <h1 className={styles.statusTitle}>
@@ -332,7 +332,7 @@ export function CheckoutPage({
           onOpenCart={onOpenCart}
           onNavigate={onNavigate}
         />
-        <main className={styles.statusMain}>
+        <main id="main-content" tabIndex={-1} className={styles.statusMain}>
           <motion.div
             className={styles.statusCard}
             variants={cardMotion}
@@ -340,7 +340,7 @@ export function CheckoutPage({
             animate="visible"
           >
             <div className={styles.statusIconBadge} aria-hidden="true">
-              <Check size={32} strokeWidth={2.25} />
+              <Check size={32} strokeWidth={2.25} aria-hidden="true" />
             </div>
             <span className={styles.eyebrow}>PEDIDO REGISTRADO</span>
             <h1 className={styles.statusTitle}>¡Gracias por tu compra!</h1>
@@ -401,7 +401,7 @@ export function CheckoutPage({
         onNavigate={onNavigate}
       />
 
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <div className={styles.container}>
           {/* Volver y progreso */}
           <div className={styles.navProgress}>
@@ -415,16 +415,19 @@ export function CheckoutPage({
               <span>Volver al carrito</span>
             </button>
 
-            <div className={styles.breadcrumb}>
-              <span
+            <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
+              <button
+                type="button"
                 className={styles.crumbInactive}
                 onClick={() => onNavigate && onNavigate('/cart')}
               >
                 Carrito
+              </button>
+              <span aria-hidden="true">/</span>
+              <span className={styles.crumbActive} aria-current="page">
+                Fecha y confirmación
               </span>
-              <span>/</span>
-              <span className={styles.crumbActive}>Fecha y confirmación</span>
-            </div>
+            </nav>
           </div>
 
           {/* Presentación del checkout */}
@@ -550,7 +553,7 @@ export function CheckoutPage({
               {/* Tarjeta de Fecha Elegida */}
               <div className={styles.selectedDateCard} id="selected-date-card">
                 <div className={styles.dateIconBox} aria-hidden="true">
-                  <CalendarCheck size={24} strokeWidth={1.85} />
+                  <CalendarCheck size={24} strokeWidth={1.85} aria-hidden="true" />
                 </div>
 
                 <div className={styles.selectedDateInfo}>
@@ -689,7 +692,7 @@ export function CheckoutPage({
                         }}
                       />
                       <div className={styles.itemDetails}>
-                        <h4 className={styles.itemName}>{item.nombre}</h4>
+                        <h3 className={styles.itemName}>{item.nombre}</h3>
                         <span className={styles.itemCalc}>
                           {item.quantity} × $
                           {Number(item.precio_unitario ?? 0).toFixed(2)}

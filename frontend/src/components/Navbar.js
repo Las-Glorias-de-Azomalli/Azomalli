@@ -151,6 +151,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
             href="/catalogo"
             className={`${styles.navLink} ${isCatalogActive ? styles.navLinkActive : ''}`}
             id="nav-catalogo-link"
+            aria-current={isCatalogActive ? 'page' : undefined}
             onClick={(e) => {
               e.preventDefault();
               navigateTo('/catalogo');
@@ -163,6 +164,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
             href="#pedidos"
             className={`${styles.navLink} ${isOrdersActive ? styles.navLinkActive : ''}`}
             id="nav-pedidos-link"
+            aria-current={isOrdersActive ? 'page' : undefined}
             onClick={(e) => {
               e.preventDefault();
               navigateTo('/pedidos');
@@ -176,6 +178,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
               href="/admin"
               className={`${styles.navLink} ${isAdminActive ? styles.navLinkActive : ''}`}
               id="nav-admin-link"
+              aria-current={isAdminActive ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
                 navigateTo('/admin');
@@ -249,10 +252,11 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
                         )}
                       </div>
 
-                      <ul className={styles.dropdownList}>
-                        <li>
+                      <ul className={styles.dropdownList} role="none">
+                        <li role="none">
                           <button
                             type="button"
+                            role="menuitem"
                             className={styles.dropdownItem}
                             onClick={() => {
                               setDropdownOpen(false);
@@ -263,9 +267,10 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
                             <span>Catálogo de panes</span>
                           </button>
                         </li>
-                        <li>
+                        <li role="none">
                           <button
                             type="button"
+                            role="menuitem"
                             className={styles.dropdownItem}
                             id="nav-dropdown-pedidos-btn"
                             onClick={() => {
@@ -278,9 +283,10 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
                           </button>
                         </li>
                         {user?.rol === 'ADMINISTRADOR' && (
-                          <li>
+                          <li role="none">
                             <button
                               type="button"
+                              role="menuitem"
                               className={styles.dropdownItem}
                               id="nav-dropdown-admin-btn"
                               onClick={() => {
@@ -293,10 +299,11 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
                             </button>
                           </li>
                         )}
-                        <li className={styles.dropdownDivider} aria-hidden="true" />
-                        <li>
+                        <li className={styles.dropdownDivider} role="separator" aria-hidden="true" />
+                        <li role="none">
                           <button
                             type="button"
+                            role="menuitem"
                             className={`${styles.dropdownItem} ${styles.logoutItem}`}
                             id="btn-logout"
                             onClick={handleLogout}

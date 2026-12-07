@@ -177,7 +177,7 @@ export function ResetPasswordPage({
         onNavigate={onNavigate}
       />
 
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <motion.section
           className={styles.cardLayout}
           variants={cardMotion}
@@ -199,11 +199,11 @@ export function ResetPasswordPage({
             </div>
 
             <div className={styles.visualWelcome}>
-              <h2 className={styles.welcomeHeadline}>
+              <p className={styles.welcomeHeadline}>
                 Crea una nueva
                 <br />
                 contraseña.
-              </h2>
+              </p>
               <p className={styles.welcomeSubline}>
                 Protege tu cuenta y continúa disfrutando nuestros panes recién
                 horneados.
@@ -240,7 +240,7 @@ export function ResetPasswordPage({
                   className={`${styles.statusIcon} ${styles.statusIconError}`}
                   aria-hidden="true"
                 >
-                  <AlertCircle size={26} strokeWidth={1.85} />
+                  <AlertCircle size={26} strokeWidth={1.85} aria-hidden="true" />
                 </div>
 
                 <header className={styles.headerGroup}>
@@ -325,6 +325,12 @@ export function ResetPasswordPage({
                         onChange={(e) => setPassword(e.target.value)}
                         required
                         autoComplete="new-password"
+                        aria-invalid={Boolean(errorMessage) || undefined}
+                        aria-describedby={
+                          errorMessage
+                            ? 'reset-error-message reset-password-rules'
+                            : 'reset-password-rules'
+                        }
                       />
                       <button
                         type="button"
@@ -390,6 +396,16 @@ export function ResetPasswordPage({
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
                         autoComplete="new-password"
+                        aria-invalid={
+                          Boolean(errorMessage || (confirmPassword && !passwordsMatch)) || undefined
+                        }
+                        aria-describedby={
+                          errorMessage
+                            ? 'reset-error-message'
+                            : confirmPassword
+                            ? 'reset-confirm-match-hint'
+                            : undefined
+                        }
                       />
                       <button
                         type="button"
@@ -414,6 +430,8 @@ export function ResetPasswordPage({
                     </div>
                     {confirmPassword && (
                       <span
+                        id="reset-confirm-match-hint"
+                        aria-live="polite"
                         className={`${styles.matchHint} ${passwordsMatch ? styles.matchValid : styles.matchMismatch}`}
                       >
                         {passwordsMatch
@@ -454,7 +472,7 @@ export function ResetPasswordPage({
                   className={`${styles.statusIcon} ${styles.statusIconSuccess}`}
                   aria-hidden="true"
                 >
-                  <CheckCircle2 size={28} strokeWidth={2} />
+                  <CheckCircle2 size={28} strokeWidth={2} aria-hidden="true" />
                 </div>
 
                 <header className={styles.headerGroup}>

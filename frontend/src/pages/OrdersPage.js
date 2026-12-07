@@ -599,7 +599,7 @@ export function OrdersPage({
         onNavigate={onNavigate}
       />
 
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <div className={styles.container}>
           {/* Encabezado de página */}
           <div className={styles.header}>
@@ -798,7 +798,7 @@ export function OrdersPage({
                               className={styles.dayGroupIcon}
                               aria-hidden="true"
                             >
-                              <Calendar size={15} strokeWidth={2} />
+                              <Calendar size={15} strokeWidth={2} aria-hidden="true" />
                             </span>
                             <span className={styles.dayGroupDate}>
                               Entregas del {group.dateLabel}

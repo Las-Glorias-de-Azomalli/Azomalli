@@ -20,31 +20,31 @@ const TOAST_META = {
   info: { Icon: Info, className: styles.info },
 };
 
-export function Toast({ toasts, onRemove }) {
+export function Toast({ toasts = [], onRemove }) {
   const shouldReduceMotion = useReducedMotion();
-
-  if (!toasts || toasts.length === 0) return null;
-
   const variants = getAccessibleVariants(toastVariants, shouldReduceMotion);
+  const items = Array.isArray(toasts) ? toasts : [];
 
   return (
     <div
       className={styles.container}
       id="toast-container"
       aria-live="polite"
+      aria-atomic="false"
     >
       <AnimatePresence>
-        {toasts.map((toast) => {
+        {items.map((toast) => {
           const typeKey = toast.type || 'info';
           const meta = TOAST_META[typeKey] || TOAST_META.info;
           const IconComponent = meta.Icon;
+          const role = typeKey === 'error' ? 'alert' : 'status';
 
           return (
             <motion.div
               key={toast.id}
               className={`${styles.item} ${meta.className}`}
-              onClick={() => onRemove(toast.id)}
-              role="status"
+              onClick={() => onRemove && onRemove(toast.id)}
+              role={role}
               variants={variants}
               initial="hidden"
               animate="visible"
@@ -57,12 +57,22 @@ export function Toast({ toasts, onRemove }) {
                 aria-hidden="true"
               />
               <span className={styles.message}>{toast.message}</span>
-              <X
-                size={15}
-                strokeWidth={2}
-                className={styles.dismissIcon}
-                aria-hidden="true"
-              />
+              <button
+                type="button"
+                className={styles.dismissBtn}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onRemove) onRemove(toast.id);
+                }}
+                aria-label="Cerrar notificación"
+              >
+                <X
+                  size={15}
+                  strokeWidth={2}
+                  className={styles.dismissIcon}
+                  aria-hidden="true"
+                />
+              </button>
             </motion.div>
           );
         })}

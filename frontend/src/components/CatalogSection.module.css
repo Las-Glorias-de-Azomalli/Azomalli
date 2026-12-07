@@ -61,7 +61,7 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--az-brand-amber);
+  color: var(--az-warning-text);
 }
 
 .blockTitle {

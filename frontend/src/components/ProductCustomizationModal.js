@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X, Minus, Plus, Lock, ArrowRight } from 'lucide-react';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import {
   modalOverlayVariants,
   modalContentVariants,
@@ -155,17 +156,8 @@ export function ProductCustomizationModal({
     rellenoOptions,
   ]);
 
-  // Cerrar con tecla Escape
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape' && onClose) {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const isVisible = Boolean(isOpen && product);
+  const dialogRef = useAccessibleDialog(isVisible, onClose);
 
   const overlayMotion = getAccessibleVariants(
     modalOverlayVariants,
@@ -175,8 +167,6 @@ export function ProductCustomizationModal({
     modalContentVariants,
     shouldReduceMotion
   );
-
-  const isVisible = Boolean(isOpen && product);
 
   const basePrice = Number(product?.precio_unitario ?? 0);
   const toppingExtra =
@@ -236,6 +226,8 @@ export function ProductCustomizationModal({
       {isVisible && (
         <motion.div
           key="custom-modal-backdrop"
+          ref={dialogRef}
+          tabIndex={-1}
           className={styles.backdrop}
           id="custom-modal-backdrop"
           onClick={onClose}

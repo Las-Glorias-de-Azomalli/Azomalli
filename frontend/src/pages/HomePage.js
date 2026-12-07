@@ -77,7 +77,7 @@ export function HomePage({
         onNavigate={onNavigate}
       />
 
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <Hero
           onViewCart={() => onNavigate && onNavigate('/cart')}
           onOpenCart={openCart}

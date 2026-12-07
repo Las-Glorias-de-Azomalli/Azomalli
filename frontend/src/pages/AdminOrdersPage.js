@@ -4,6 +4,7 @@ import { Search, X } from 'lucide-react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { fetchUserOrders, updateOrderStatus } from '../services/orderService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
 import { getPaymentStatusInfo } from '../services/paymentService';
@@ -80,6 +81,16 @@ export function AdminOrdersPage({
   const [banner, setBanner] = useState(null);
   const [pendingConfirm, setPendingConfirm] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
+
+  const handleCloseConfirm = useCallback(() => {
+    setPendingConfirm(null);
+    setCancelReason('');
+  }, []);
+
+  const confirmDialogRef = useAccessibleDialog(
+    Boolean(pendingConfirm),
+    handleCloseConfirm
+  );
 
   const handleNav = useCallback(
     (path) => {
@@ -266,7 +277,12 @@ export function AdminOrdersPage({
           onNavigate={handleNav}
         />
 
-        <main className={styles.content} id="admin-orders-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-orders-content"
+        >
           <section className={styles.pageHeader}>
             <div className={styles.headerPresentation}>
               <h1 className={styles.pageTitle}>Pedidos e historial</h1>
@@ -422,7 +438,11 @@ export function AdminOrdersPage({
           {/* Tabla de pedidos */}
           <section className={styles.tablePanel}>
             <div className={styles.tableScroll}>
-              <table className={styles.table} id="admin-orders-table">
+              <table
+                className={styles.table}
+                id="admin-orders-table"
+                aria-label="Lista administrativa de pedidos"
+              >
                 <thead>
                   <tr>
                     <th scope="col">PEDIDO</th>
@@ -605,6 +625,8 @@ export function AdminOrdersPage({
         {pendingConfirm && (
           <motion.div
             key="confirm-order-modal-backdrop"
+            ref={confirmDialogRef}
+            tabIndex={-1}
             className={styles.modalBackdrop}
             id="confirm-order-status-modal-backdrop"
             role="dialog"

@@ -190,7 +190,12 @@ export function AdminCatalogPage({
           onNavigate={onNavigate}
         />
 
-        <main className={styles.content} id="admin-catalog-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-catalog-content"
+        >
           <section className={styles.pageHeader}>
             <div className={styles.headerPresentation}>
               <h1 className={styles.pageTitle}>Catálogo de panes</h1>
@@ -274,6 +279,9 @@ export function AdminCatalogPage({
 
             <div className={styles.filtersControls}>
               <div className={styles.searchWrap}>
+                <label htmlFor="input-search-product" className="az-sr-only">
+                  Buscar producto por nombre o código
+                </label>
                 <Search
                   size={16}
                   strokeWidth={1.85}
@@ -293,6 +301,7 @@ export function AdminCatalogPage({
                     type="button"
                     className={styles.searchClear}
                     onClick={() => setSearchTerm('')}
+                    aria-label="Limpiar búsqueda"
                     title="Limpiar búsqueda"
                   >
                     <X size={13} strokeWidth={2} aria-hidden="true" />
@@ -301,6 +310,9 @@ export function AdminCatalogPage({
               </div>
 
               <div className={styles.selectWrap}>
+                <label htmlFor="select-category-filter" className="az-sr-only">
+                  Filtrar por categoría
+                </label>
                 <select
                   className={styles.selectControl}
                   id="select-category-filter"
@@ -324,7 +336,11 @@ export function AdminCatalogPage({
 
           <section className={styles.tablePanel}>
             <div className={styles.tableScroll}>
-              <table className={styles.table} id="admin-products-table">
+              <table
+                className={styles.table}
+                id="admin-products-table"
+                aria-label="Catálogo administrativo de productos"
+              >
                 <thead>
                   <tr>
                     <th scope="col">PRODUCTO</th>
@@ -495,12 +511,12 @@ export function AdminCatalogPage({
 
           <section className={styles.guideCard}>
             <div className={styles.guideIcon} aria-hidden="true">
-              <Wheat size={20} strokeWidth={1.85} />
+              <Wheat size={20} strokeWidth={1.85} aria-hidden="true" />
             </div>
             <div>
-              <h3 className={styles.guideTitle}>
+              <h2 className={styles.guideTitle}>
                 El oficio está en los detalles.
-              </h3>
+              </h2>
               <p className={styles.guideText}>
                 Editar actualiza la ficha pública. Archivar retira el producto
                 de la tienda, sin borrar los pedidos que ya lo incluyen.

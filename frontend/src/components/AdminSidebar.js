@@ -47,12 +47,13 @@ export function AdminSidebar({ currentSection = 'catalogo', onNavigate }) {
       <hr className={styles.divider} />
 
       {/* Secciones */}
-      <nav className={styles.nav}>
+      <nav className={styles.nav} aria-label="Secciones administrativas">
         <ul className={styles.navList}>
           <li>
             <a
               href="/admin"
               id="admin-nav-dashboard"
+              aria-current={currentSection === 'dashboard' ? 'page' : undefined}
               className={`${styles.navItem} ${currentSection === 'dashboard' ? styles.navItemActive : ''}`}
               onClick={(e) => handleNav('/admin', e)}
             >
@@ -70,6 +71,7 @@ export function AdminSidebar({ currentSection = 'catalogo', onNavigate }) {
             <a
               href="/admin/productos"
               id="admin-nav-catalogo"
+              aria-current={currentSection === 'catalogo' ? 'page' : undefined}
               className={`${styles.navItem} ${currentSection === 'catalogo' ? styles.navItemActive : ''}`}
               onClick={(e) => handleNav('/admin/productos', e)}
             >
@@ -87,6 +89,7 @@ export function AdminSidebar({ currentSection = 'catalogo', onNavigate }) {
             <a
               href="/admin/pedidos"
               id="admin-nav-pedidos"
+              aria-current={currentSection === 'pedidos' ? 'page' : undefined}
               className={`${styles.navItem} ${currentSection === 'pedidos' ? styles.navItemActive : ''}`}
               onClick={(e) => handleNav('/admin/pedidos', e)}
             >
@@ -104,6 +107,7 @@ export function AdminSidebar({ currentSection = 'catalogo', onNavigate }) {
             <a
               href="/admin/clientes"
               id="admin-nav-clientes"
+              aria-current={currentSection === 'clientes' ? 'page' : undefined}
               className={`${styles.navItem} ${currentSection === 'clientes' ? styles.navItemActive : ''}`}
               onClick={(e) => handleNav('/admin/clientes', e)}
             >

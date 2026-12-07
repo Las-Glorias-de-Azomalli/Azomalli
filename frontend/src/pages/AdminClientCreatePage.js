@@ -145,7 +145,12 @@ export function AdminClientCreatePage({
           onNavigate={onNavigate}
         />
 
-        <main className={styles.content} id="admin-create-client-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-create-client-content"
+        >
           <section className={styles.pageHeader}>
             <div className={styles.headerPresentation}>
               <h1 className={styles.pageTitle}>Agregar cliente</h1>
@@ -169,7 +174,11 @@ export function AdminClientCreatePage({
           </section>
 
           {error && (
-            <div className={styles.errorBanner} role="alert">
+            <div
+              className={styles.errorBanner}
+              id="admin-create-client-error"
+              role="alert"
+            >
               <span>{error}</span>
             </div>
           )}
@@ -194,6 +203,9 @@ export function AdminClientCreatePage({
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
                     maxLength={100}
+                    autoComplete="given-name"
+                    aria-invalid={Boolean(error && !nombre.trim()) || undefined}
+                    aria-describedby={error ? 'admin-create-client-error' : undefined}
                     required
                   />
                 </div>
@@ -213,6 +225,9 @@ export function AdminClientCreatePage({
                       value={primerApellido}
                       onChange={(e) => setPrimerApellido(e.target.value)}
                       maxLength={50}
+                      autoComplete="family-name"
+                      aria-invalid={Boolean(error && !primerApellido.trim()) || undefined}
+                      aria-describedby={error ? 'admin-create-client-error' : undefined}
                       required
                     />
                   </div>
@@ -255,9 +270,16 @@ export function AdminClientCreatePage({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       maxLength={255}
+                      autoComplete="email"
+                      aria-invalid={Boolean(error && !email.trim()) || undefined}
+                      aria-describedby={
+                        error
+                          ? 'admin-create-client-error input-client-email-hint'
+                          : 'input-client-email-hint'
+                      }
                       required
                     />
-                    <span className={styles.inputHint}>
+                    <span id="input-client-email-hint" className={styles.inputHint}>
                       Debe ser válido y no estar registrado.
                     </span>
                   </div>
@@ -276,9 +298,16 @@ export function AdminClientCreatePage({
                       value={telefono}
                       onChange={(e) => setTelefono(e.target.value)}
                       maxLength={10}
+                      autoComplete="tel"
+                      aria-invalid={Boolean(error && telefono.trim().length !== 10) || undefined}
+                      aria-describedby={
+                        error
+                          ? 'admin-create-client-error input-client-tel-hint'
+                          : 'input-client-tel-hint'
+                      }
                       required
                     />
-                    <span className={styles.inputHint}>
+                    <span id="input-client-tel-hint" className={styles.inputHint}>
                       10 dígitos, sin espacios ni guiones.
                     </span>
                   </div>
@@ -301,9 +330,16 @@ export function AdminClientCreatePage({
                     className={styles.input}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    aria-invalid={Boolean(error && password.length < 8) || undefined}
+                    aria-describedby={
+                      error
+                        ? 'admin-create-client-error input-client-pwd-hint'
+                        : 'input-client-pwd-hint'
+                    }
                     required
                   />
-                  <span className={styles.inputHint}>
+                  <span id="input-client-pwd-hint" className={styles.inputHint}>
                     Mínimo 8 caracteres; incluye letras y números.
                   </span>
                 </div>

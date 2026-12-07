@@ -87,7 +87,7 @@ export function ForgotPasswordPage({ cartCount = 0, onOpenCart, onNavigate }) {
         onNavigate={onNavigate}
       />
 
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <motion.section
           className={styles.cardLayout}
           variants={cardMotion}
@@ -109,10 +109,10 @@ export function ForgotPasswordPage({ cartCount = 0, onOpenCart, onNavigate }) {
             </div>
 
             <div className={styles.visualWelcome}>
-              <h2 className={styles.welcomeHeadline}>
+              <p className={styles.welcomeHeadline}>
                 Recupera el acceso
                 <br />a tu cuenta.
-              </h2>
+              </p>
               <p className={styles.welcomeSubline}>
                 Te enviaremos un enlace seguro para que vuelvas a disfrutar tu
                 pan favorito.
@@ -183,6 +183,8 @@ export function ForgotPasswordPage({ cartCount = 0, onOpenCart, onNavigate }) {
                         onChange={(e) => setEmail(e.target.value)}
                         required
                         autoComplete="email"
+                        aria-invalid={Boolean(errorMessage) || undefined}
+                        aria-describedby={errorMessage ? 'recover-error-message' : undefined}
                       />
                       <Mail
                         size={17}
@@ -237,7 +239,7 @@ export function ForgotPasswordPage({ cartCount = 0, onOpenCart, onNavigate }) {
                   className={`${styles.statusIcon} ${styles.statusIconSuccess}`}
                   aria-hidden="true"
                 >
-                  <Mail size={26} strokeWidth={1.85} />
+                  <Mail size={26} strokeWidth={1.85} aria-hidden="true" />
                 </div>
 
                 <header className={styles.headerGroup}>

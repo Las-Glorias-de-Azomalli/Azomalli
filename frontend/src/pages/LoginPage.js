@@ -80,7 +80,7 @@ export function LoginPage({
         onNavigate={onNavigate}
       />
 
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <motion.section
           className={styles.cardLayout}
           variants={cardMotion}
@@ -102,11 +102,11 @@ export function LoginPage({
             </div>
 
             <div className={styles.visualWelcome}>
-              <h2 className={styles.welcomeHeadline}>
+              <p className={styles.welcomeHeadline}>
                 Qué gusto tenerte
                 <br />
                 de vuelta.
-              </h2>
+              </p>
               <p className={styles.welcomeSubline}>
                 Hecho a mano. Para compartir. Para disfrutar.
               </p>
@@ -155,6 +155,8 @@ export function LoginPage({
                     onChange={(e) => setEmail(e.target.value)}
                     required
                     autoComplete="email"
+                    aria-invalid={Boolean(errorMessage) || undefined}
+                    aria-describedby={errorMessage ? 'login-error-message' : undefined}
                   />
                   <Mail
                     size={17}
@@ -180,6 +182,8 @@ export function LoginPage({
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     autoComplete="current-password"
+                    aria-invalid={Boolean(errorMessage) || undefined}
+                    aria-describedby={errorMessage ? 'login-error-message' : undefined}
                   />
                   <button
                     type="button"
