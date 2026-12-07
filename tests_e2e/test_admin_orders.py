@@ -94,7 +94,7 @@ def test_e2e_admin_updates_order_status_and_reflects_in_client_profile(page: Pag
     page.locator("#btn-detail-confirm-status").click()
 
     expect(page.locator("#detail-order-terminal-msg")).to_be_visible(timeout=15000)
-    expect(page.get_by_role("heading", level=2, name="Entregado")).to_be_visible()
+    expect(page.get_by_role("heading", level=2, name="Entregado", exact=True)).to_be_visible()
 
     # Cerrar sesión como administrador
     page.locator("#admin-profile-btn").click()
@@ -111,5 +111,5 @@ def test_e2e_admin_updates_order_status_and_reflects_in_client_profile(page: Pag
 
     client_row.get_by_role("button", name="Ver detalle").click()
     page.wait_for_url(f"{FRONTEND_URL}/pedidos/{order_numeric_id}", timeout=15000)
-    expect(page.get_by_role("heading", level=2, name="Entregado")).to_be_visible()
+    expect(page.get_by_role("heading", level=2, name="Entregado", exact=True)).to_be_visible()
     expect(page.locator("#admin-order-status-control")).to_have_count(0)
