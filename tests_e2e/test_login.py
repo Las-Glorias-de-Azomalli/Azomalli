@@ -11,14 +11,14 @@ def test_login_page_renders_design_elements(page: Page):
     page.goto(f"{FRONTEND_URL}/login")
 
     # 1. Tarjeta visual izquierda: Invitación artesanal
-    expect(page.locator(".stamp-percent")).to_have_text("100%")
-    expect(page.locator(".stamp-label")).to_have_text("CASERO")
-    expect(page.locator(".welcome-headline")).to_contain_text("Qué gusto tenerte")
-    expect(page.locator(".welcome-subline")).to_contain_text("Hecho a mano. Para compartir. Para disfrutar.")
+    expect(page.get_by_text("100%", exact=True)).to_be_visible()
+    expect(page.get_by_text("CASERO", exact=True)).to_be_visible()
+    expect(page.get_by_text("Qué gusto tenerte")).to_be_visible()
+    expect(page.get_by_text("Hecho a mano. Para compartir. Para disfrutar.")).to_be_visible()
 
     # 2. Tarjeta derecha: Formulario de acceso
-    expect(page.locator(".eyebrow-accent")).to_have_text("TU CUENTA, TU PAN FAVORITO")
-    expect(page.locator(".login-title")).to_have_text("Iniciar sesión")
+    expect(page.get_by_text("TU CUENTA, TU PAN FAVORITO", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", level=1, name="Iniciar sesión")).to_be_visible()
 
     # 3. Campos de entrada
     expect(page.locator("#login-email")).to_be_visible()
@@ -27,7 +27,7 @@ def test_login_page_renders_design_elements(page: Page):
     expect(page.locator("#login-submit-btn")).to_be_visible()
 
     # 4. Pie de página
-    expect(page.locator(".footer-bar-headline")).to_have_text("De nuestras manos a tu mesa.")
+    expect(page.get_by_text("De nuestras manos a tu mesa.", exact=True)).to_be_visible()
 
 
 def test_login_valid_credentials_input(page: Page):
@@ -123,4 +123,4 @@ def test_navbar_navigation_to_login(page: Page):
     profile_btn.click()
 
     page.wait_for_url(f"{FRONTEND_URL}/login", timeout=10000)
-    expect(page.locator(".login-title")).to_have_text("Iniciar sesión")
+    expect(page.get_by_role("heading", level=1, name="Iniciar sesión")).to_be_visible()

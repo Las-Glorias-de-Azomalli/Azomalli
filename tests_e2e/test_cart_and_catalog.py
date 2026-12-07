@@ -11,11 +11,11 @@ def test_e2e_catalog_loads(page: Page):
     page.goto(FRONTEND_URL)
 
     # 1. Esperar a que la aplicación React cargue y el Navbar esté disponible
-    brand = page.locator(".brand-name")
+    brand = page.locator("#brand-logo-link")
     expect(brand).to_contain_text("Las Glorias de Azomalli")
 
     # 2. Esperar a que las tarjetas de productos se rendericen desde la API
-    cards = page.locator("#all-products-grid .product-card-container")
+    cards = page.locator("#all-products-grid article[data-id]")
     expect(cards.first).to_be_visible(timeout=25000)
     assert cards.count() > 0, "No se encontraron tarjetas de productos cargadas en el catálogo"
 
@@ -29,8 +29,8 @@ def test_e2e_category_filter(page: Page):
     expect(btn_dulces).to_be_visible(timeout=15000)
     btn_dulces.click()
 
-    # Comprobar que el botón obtenga la clase 'active' tras la actualización del estado de React
-    expect(btn_dulces).to_have_class(re.compile(r"\bactive\b"))
+    # Comprobar que el botón quede seleccionado (aria-selected="true") tras actualizar el estado
+    expect(btn_dulces).to_have_attribute("aria-selected", "true")
 
 
 def test_e2e_add_to_cart_and_persistence(page: Page):
@@ -42,7 +42,7 @@ def test_e2e_add_to_cart_and_persistence(page: Page):
     expect(counter).to_have_text("0", timeout=15000)
 
     # 2. Agregar primer producto disponible (si abre el modal de personalización, confirmarlo)
-    btn_add = page.locator("#all-products-grid .btn-add-cart").first
+    btn_add = page.locator("#all-products-grid button", has_text="Agregar al carrito").first
     expect(btn_add).to_be_visible(timeout=15000)
     btn_add.click()
 
@@ -62,15 +62,15 @@ def test_e2e_add_to_cart_and_persistence(page: Page):
     btn_open_cart.click()
 
     # 5. Esperar apertura del Drawer
-    drawer = page.locator(".drawer-panel.is-open")
+    drawer = page.get_by_role("dialog", name="Carrito de compras")
     expect(drawer).to_be_visible()
 
     # 6. Incrementar cantidad (+)
-    btn_increase = page.locator(".qty-btn.btn-increase").first
+    btn_increase = drawer.get_by_role("button", name="Aumentar cantidad").first
     btn_increase.click()
 
     # 7. Verificar que la cantidad en el span sea 2
-    qty_span = page.locator(".cart-item-qty").first
+    qty_span = btn_increase.locator("xpath=preceding-sibling::span[1]")
     expect(qty_span).to_have_text("2")
 
     # 8. Recargar la página y verificar persistencia en localStorage
@@ -87,8 +87,8 @@ def test_e2e_dedicated_catalog_page_filters_seasonal_and_empty_state(page: Page)
     page.locator("#nav-catalogo-link").click()
     page.wait_for_url(f"{FRONTEND_URL}/catalogo", timeout=15000)
 
-    expect(page.locator(".catalog-page-title")).to_have_text("Nuestro catálogo de panes")
-    expect(page.locator("#catalog-page-grid .product-card-container").first).to_be_visible(timeout=20000)
+    expect(page.get_by_role("heading", level=1, name="Nuestro catálogo de panes")).to_be_visible()
+    expect(page.locator("#catalog-page-grid article[data-id]").first).to_be_visible(timeout=20000)
 
     # 2. Filtrar por De temporada
     page.locator("#catalog-filter-temporada").click()
@@ -100,4 +100,4 @@ def test_e2e_dedicated_catalog_page_filters_seasonal_and_empty_state(page: Page)
 
     # 4. Limpiar filtros y verificar que regresen los productos
     page.locator("#btn-reset-catalog-filters").click()
-    expect(page.locator("#catalog-page-grid .product-card-container").first).to_be_visible()
+    expect(page.locator("#catalog-page-grid article[data-id]").first).to_be_visible()

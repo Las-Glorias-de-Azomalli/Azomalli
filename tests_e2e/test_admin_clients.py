@@ -22,17 +22,19 @@ def test_e2e_admin_clients_directory_and_profile(page: Page):
     page.locator("#admin-nav-clientes").click()
     page.wait_for_url(f"{FRONTEND_URL}/admin/clientes", timeout=15000)
 
-    expect(page.locator(".admin-page-title")).to_have_text("Nuestros clientes")
+    expect(page.get_by_role("heading", level=1, name="Nuestros clientes")).to_be_visible()
     expect(page.locator("#btn-add-client")).to_be_visible()
     expect(page.locator("#admin-clients-table")).to_be_visible()
 
+    client_rows = page.locator("#admin-clients-table tbody tr[id^='client-row-']")
+
     # Verificar que la cuenta cliente sembrada (ana@example.com) aparezca en el directorio
-    expect(page.locator(".admin-client-email", has_text="ana@example.com").first).to_be_visible(timeout=15000)
+    expect(client_rows.filter(has_text="ana@example.com").first).to_be_visible(timeout=15000)
 
     # Buscar por correo
     page.locator("#input-search-client").fill("ana@example.com")
-    expect(page.locator(".admin-client-row")).to_have_count(1)
-    page.locator(".admin-client-row").first.click()
+    expect(client_rows).to_have_count(1)
+    client_rows.first.click()
     expect(page.locator("#profile-client-email")).to_have_text("ana@example.com")
 
 
@@ -45,11 +47,12 @@ def test_e2e_admin_clients_create_edit_and_delete_flow(page: Page):
     unique_suffix = str(int(time.time()))[-6:]
     email_created = f"lucia.{unique_suffix}@example.com"
     email_updated = f"lucia.edit.{unique_suffix}@example.com"
+    client_rows = page.locator("#admin-clients-table tbody tr[id^='client-row-']")
 
     # 1. Agregar cliente
     page.locator("#btn-add-client").click()
     page.wait_for_url(f"{FRONTEND_URL}/admin/clientes/nuevo", timeout=15000)
-    expect(page.locator(".admin-page-title")).to_have_text("Agregar cliente")
+    expect(page.get_by_role("heading", level=1, name="Agregar cliente")).to_be_visible()
 
     page.locator("#input-client-nombre").fill("Lucía")
     page.locator("#input-client-primer-apellido").fill("Torres")
@@ -68,7 +71,7 @@ def test_e2e_admin_clients_create_edit_and_delete_flow(page: Page):
     # 2. Editar cliente
     page.locator("#btn-edit-client").click()
     page.wait_for_url(re.compile(r"/admin/clientes/editar/\d+"), timeout=15000)
-    expect(page.locator(".admin-page-title")).to_have_text("Editar cliente")
+    expect(page.get_by_role("heading", level=1, name="Editar cliente")).to_be_visible()
     expect(page.locator("#input-edit-client-email")).to_have_value(email_created)
 
     page.locator("#input-edit-client-email").fill(email_updated)
@@ -87,12 +90,12 @@ def test_e2e_admin_clients_create_edit_and_delete_flow(page: Page):
 
     expect(page.locator("#clients-success-banner")).to_contain_text("Cliente desactivado correctamente")
     expect(page.locator("#profile-empty-selection")).to_contain_text("Selecciona un cliente")
-    expect(page.locator(".admin-client-email", has_text=email_updated)).to_have_count(0)
+    expect(client_rows.filter(has_text=email_updated)).to_have_count(0)
 
     # 4. Cambiar a pestaña Desactivados y reactivar la cuenta
     page.locator("#tab-clients-inactive").click()
-    expect(page.locator(".admin-client-email", has_text=email_updated)).to_be_visible(timeout=15000)
-    page.locator(".admin-client-row", has_text=email_updated).click()
+    expect(client_rows.filter(has_text=email_updated)).to_be_visible(timeout=15000)
+    client_rows.filter(has_text=email_updated).click()
     page.locator("#btn-activate-client").click()
 
     expect(page.locator("#clients-success-banner")).to_contain_text("Cliente activado correctamente")
