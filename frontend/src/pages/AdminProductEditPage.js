@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { ArrowLeft, Check, Upload, Archive, RotateCcw } from 'lucide-react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
@@ -7,11 +8,17 @@ import {
   updateProduct,
   archiveProduct,
   restoreProduct,
-  uploadProductImage
+  uploadProductImage,
 } from '../services/productService';
+import styles from './AdminShared.module.css';
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const ALLOWED_IMAGE_TYPES = [
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+];
 const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 
 export function AdminProductEditPage({
@@ -19,7 +26,7 @@ export function AdminProductEditPage({
   initialProduct = null,
   onNavigate,
   onShowToast,
-  onUpdateSuccess
+  onUpdateSuccess,
 }) {
   let auth = null;
   try {
@@ -32,7 +39,8 @@ export function AdminProductEditPage({
   const isAuthenticated = auth ? auth.isAuthenticated : false;
   const user = auth ? auth.user : null;
   const isAuthLoading = auth ? Boolean(auth.isLoading) : false;
-  const isAdmin = !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
+  const isAdmin =
+    !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
 
   const [product, setProduct] = useState(initialProduct);
   const [loading, setLoading] = useState(!initialProduct);
@@ -40,7 +48,6 @@ export function AdminProductEditPage({
   const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState(null);
 
-  // Campos del formulario
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [categoria, setCategoria] = useState('DULCE');
@@ -58,7 +65,7 @@ export function AdminProductEditPage({
     gluten: true,
     leche: true,
     huevo: true,
-    frutosSecos: false
+    frutosSecos: false,
   });
   const [imagenUrl, setImagenUrl] = useState('');
   const [selectedImageFile, setSelectedImageFile] = useState(null);
@@ -69,7 +76,11 @@ export function AdminProductEditPage({
 
   useEffect(() => {
     return () => {
-      if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      if (
+        imagePreviewUrl &&
+        typeof URL !== 'undefined' &&
+        typeof URL.revokeObjectURL === 'function'
+      ) {
         URL.revokeObjectURL(imagePreviewUrl);
       }
     };
@@ -94,7 +105,6 @@ export function AdminProductEditPage({
     }
   }, [auth, isAuthLoading, isAuthenticated, user, onNavigate]);
 
-  // Inicializar campos a partir del producto
   const populateFields = (prod) => {
     if (!prod) return;
     setNombre(prod.nombre || '');
@@ -107,7 +117,6 @@ export function AdminProductEditPage({
     setIsTemporada(Boolean(prod.es_temporada));
     setIsPersonalizable(Boolean(prod.es_personalizable));
 
-    // Si viene sabor con opciones o metadatos
     if (prod.sabor) {
       if (typeof prod.sabor === 'object') {
         if (Array.isArray(prod.sabor.opciones)) {
@@ -121,7 +130,7 @@ export function AdminProductEditPage({
             gluten: prod.sabor.alergenos.includes('Gluten (trigo)'),
             leche: prod.sabor.alergenos.includes('Leche'),
             huevo: prod.sabor.alergenos.includes('Huevo'),
-            frutosSecos: prod.sabor.alergenos.includes('Frutos secos')
+            frutosSecos: prod.sabor.alergenos.includes('Frutos secos'),
           });
         }
         if (Array.isArray(prod.sabor.distintivos)) {
@@ -149,14 +158,18 @@ export function AdminProductEditPage({
     async function loadProduct() {
       try {
         setLoading(true);
-        const data = await fetchProductById(productId, { includeArchived: true });
+        const data = await fetchProductById(productId, {
+          includeArchived: true,
+        });
         if (isMounted && data) {
           setProduct(data);
           populateFields(data);
         }
       } catch (err) {
         if (isMounted) {
-          setError(err.message || 'No se pudo cargar la información del producto.');
+          setError(
+            err.message || 'No se pudo cargar la información del producto.'
+          );
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -186,9 +199,13 @@ export function AdminProductEditPage({
     const file = e.target.files && e.target.files[0];
     if (!file) return;
 
-    const validType = ALLOWED_IMAGE_TYPES.includes(file.type) || ALLOWED_IMAGE_EXT.test(file.name || '');
+    const validType =
+      ALLOWED_IMAGE_TYPES.includes(file.type) ||
+      ALLOWED_IMAGE_EXT.test(file.name || '');
     if (!validType) {
-      setError('Formato de imagen no soportado. Selecciona un archivo JPG, PNG o WEBP.');
+      setError(
+        'Formato de imagen no soportado. Selecciona un archivo JPG, PNG o WEBP.'
+      );
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -200,7 +217,11 @@ export function AdminProductEditPage({
     }
 
     setError(null);
-    if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    if (
+      imagePreviewUrl &&
+      typeof URL !== 'undefined' &&
+      typeof URL.revokeObjectURL === 'function'
+    ) {
       URL.revokeObjectURL(imagePreviewUrl);
     }
     const nextPreview =
@@ -212,7 +233,11 @@ export function AdminProductEditPage({
   };
 
   const handleClearSelectedImage = () => {
-    if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    if (
+      imagePreviewUrl &&
+      typeof URL !== 'undefined' &&
+      typeof URL.revokeObjectURL === 'function'
+    ) {
       URL.revokeObjectURL(imagePreviewUrl);
     }
     setSelectedImageFile(null);
@@ -251,7 +276,10 @@ export function AdminProductEditPage({
     if (isHechoAMano) distintivos.push('Hecho a mano');
 
     const opcionesSabores = sabores.trim()
-      ? sabores.split(',').map((s) => s.trim()).filter(Boolean)
+      ? sabores
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
       : [];
 
     const saborObj = {
@@ -260,7 +288,7 @@ export function AdminProductEditPage({
       peso: peso.trim() || undefined,
       ingredientes: ingredientes.trim() || undefined,
       alergenos: selectedAlergenos,
-      distintivos
+      distintivos,
     };
 
     const isAvailable = disponible === 'Disponible';
@@ -289,7 +317,7 @@ export function AdminProductEditPage({
         activo: isAvailable,
         es_temporada: isTemporada,
         es_personalizable: isPersonalizable,
-        sabor: saborObj
+        sabor: saborObj,
       };
 
       const targetId = product?.producto_id || productId;
@@ -348,13 +376,18 @@ export function AdminProductEditPage({
 
   if (loading) {
     return (
-      <div className="admin-page-container">
+      <div className={styles.shell}>
         <AdminSidebar currentSection="catalogo" onNavigate={handleNav} />
-        <div className="admin-main-area">
-          <AdminTopBar breadcrumb="Panel de gestión / Catálogo" onNavigate={onNavigate} />
-          <main className="admin-content admin-loading-state">
-            <div className="admin-spinner" />
-            <p>Cargando información del producto...</p>
+        <div className={styles.mainArea}>
+          <AdminTopBar
+            breadcrumb="Panel de gestión / Catálogo"
+            onNavigate={onNavigate}
+          />
+          <main id="main-content" tabIndex={-1} className={styles.content}>
+            <div className={styles.loadingState} role="status" aria-live="polite">
+              <div className={styles.spinner} aria-hidden="true" />
+              <p>Cargando información del producto...</p>
+            </div>
           </main>
         </div>
       </div>
@@ -362,88 +395,107 @@ export function AdminProductEditPage({
   }
 
   return (
-    <div className="admin-page-container">
+    <div className={styles.shell}>
       <AdminSidebar currentSection="catalogo" onNavigate={handleNav} />
 
-      <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" onNavigate={onNavigate} />
+      <div className={styles.mainArea}>
+        <AdminTopBar
+          breadcrumb="Panel de gestión / Catálogo"
+          onNavigate={onNavigate}
+        />
 
-        <main className="admin-content" id="admin-edit-product-content">
-          {/* Encabezado */}
-          <section className="admin-page-header">
-            <div className="admin-header-presentation">
-              <h1 className="admin-page-title">Editar producto</h1>
-              <p className="admin-page-subtitle">
-                {nombre || 'Producto'} · {productCode} · Actualiza su ficha, disponibilidad y características.
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-edit-product-content"
+        >
+          <section className={styles.pageHeader}>
+            <div className={styles.headerPresentation}>
+              <h1 className={styles.pageTitle}>Editar producto</h1>
+              <p className={styles.pageSubtitle}>
+                {nombre || 'Producto'} · {productCode} · Actualiza su ficha,
+                disponibilidad y características.
               </p>
             </div>
 
-            <div className="admin-header-actions">
+            <div className={styles.headerActions}>
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                className={`${styles.btn} ${styles.btnSecondary}`}
                 id="btn-back-to-catalog"
                 onClick={() => handleNav('/admin/productos')}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="19" y1="12" x2="5" y2="12" />
-                  <polyline points="12 19 5 12 12 5" />
-                </svg>
+                <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Volver al catálogo</span>
               </button>
             </div>
           </section>
 
           {error && (
-            <div className="admin-alert-error" role="alert">
+            <div
+              className={styles.errorBanner}
+              id="admin-edit-product-error"
+              role="alert"
+            >
               <span>{error}</span>
             </div>
           )}
 
-          {/* Formulario y Confirmación de archivo (2 columnas) */}
-          <form className="admin-form-preview-grid" onSubmit={handleSave}>
-            {/* Columna Izquierda: Datos editables */}
-            <div className="admin-form-column">
-              {/* Información del producto */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Información del producto</h2>
+          <form className={styles.twoColLayout} onSubmit={handleSave}>
+            <div className={styles.columnStack}>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Información del producto</h2>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-edit-product-name" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label
+                    htmlFor="input-edit-product-name"
+                    className={styles.label}
+                  >
                     Nombre del producto *
                   </label>
                   <input
                     type="text"
                     id="input-edit-product-name"
-                    className="admin-input"
+                    className={styles.input}
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
+                    aria-invalid={Boolean(error && !nombre.trim()) || undefined}
+                    aria-describedby={error ? 'admin-edit-product-error' : undefined}
                     required
                   />
                 </div>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-edit-product-desc" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label
+                    htmlFor="input-edit-product-desc"
+                    className={styles.label}
+                  >
                     Descripción *
                   </label>
                   <textarea
                     id="input-edit-product-desc"
-                    className="admin-textarea"
+                    className={styles.textarea}
                     rows="3"
                     value={descripcion}
                     onChange={(e) => setDescripcion(e.target.value)}
+                    aria-invalid={Boolean(error && !descripcion.trim()) || undefined}
+                    aria-describedby={error ? 'admin-edit-product-error' : undefined}
                     required
                   />
                 </div>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="select-edit-product-category" className="admin-label">
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="select-edit-product-category"
+                      className={styles.label}
+                    >
                       Categoría *
                     </label>
                     <select
                       id="select-edit-product-category"
-                      className="admin-select-input"
+                      className={styles.selectInput}
                       value={categoria}
                       onChange={(e) => setCategoria(e.target.value)}
                     >
@@ -452,8 +504,11 @@ export function AdminProductEditPage({
                     </select>
                   </div>
 
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-edit-product-price" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-edit-product-price"
+                      className={styles.label}
+                    >
                       Precio por pieza (MXN) *
                     </label>
                     <input
@@ -462,28 +517,34 @@ export function AdminProductEditPage({
                       min="0.01"
                       inputMode="decimal"
                       id="input-edit-product-price"
-                      className="admin-input"
+                      className={styles.input}
                       value={precio}
                       onChange={(e) => setPrecio(e.target.value)}
                       required
                     />
-                    <span className="admin-input-hint">Impuestos incluidos</span>
+                    <span className={styles.inputHint}>
+                      Impuestos incluidos
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Disponibilidad y características */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Disponibilidad y características</h2>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>
+                  Disponibilidad y características
+                </h2>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="select-edit-product-availability" className="admin-label">
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="select-edit-product-availability"
+                      className={styles.label}
+                    >
                       Disponibilidad *
                     </label>
                     <select
                       id="select-edit-product-availability"
-                      className="admin-select-input"
+                      className={styles.selectInput}
                       value={disponible}
                       onChange={(e) => setDisponible(e.target.value)}
                     >
@@ -492,13 +553,16 @@ export function AdminProductEditPage({
                     </select>
                   </div>
 
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="select-edit-product-unit" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="select-edit-product-unit"
+                      className={styles.label}
+                    >
                       Unidad de venta
                     </label>
                     <select
                       id="select-edit-product-unit"
-                      className="admin-select-input"
+                      className={styles.selectInput}
                       value={unidad}
                       onChange={(e) => setUnidad(e.target.value)}
                     >
@@ -509,37 +573,43 @@ export function AdminProductEditPage({
                   </div>
                 </div>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-edit-product-weight" className="admin-label">
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-edit-product-weight"
+                      className={styles.label}
+                    >
                       Tamaño o peso aproximado
                     </label>
                     <input
                       type="text"
                       id="input-edit-product-weight"
-                      className="admin-input"
+                      className={styles.input}
                       placeholder="90 g por pieza"
                       value={peso}
                       onChange={(e) => setPeso(e.target.value)}
                     />
                   </div>
 
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-edit-product-flavors" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-edit-product-flavors"
+                      className={styles.label}
+                    >
                       Sabores
                     </label>
                     <input
                       type="text"
                       id="input-edit-product-flavors"
-                      className="admin-input"
+                      className={styles.input}
                       value={sabores}
                       onChange={(e) => setSabores(e.target.value)}
                     />
                   </div>
                 </div>
 
-                <div className="admin-checkboxes-block">
-                  <label className="admin-checkbox-label">
+                <div className={styles.checkboxGrid}>
+                  <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
                       id="checkbox-edit-handmade"
@@ -549,7 +619,7 @@ export function AdminProductEditPage({
                     <span>Hecho a mano</span>
                   </label>
 
-                  <label className="admin-checkbox-label">
+                  <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
                       id="checkbox-edit-homemade"
@@ -559,7 +629,7 @@ export function AdminProductEditPage({
                     <span>100% casero</span>
                   </label>
 
-                  <label className="admin-checkbox-label">
+                  <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
                       id="checkbox-edit-seasonal"
@@ -569,7 +639,7 @@ export function AdminProductEditPage({
                     <span>De temporada</span>
                   </label>
 
-                  <label className="admin-checkbox-label">
+                  <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
                       id="checkbox-edit-customizable"
@@ -580,32 +650,35 @@ export function AdminProductEditPage({
                   </label>
                 </div>
 
-                <p className="admin-panel-footer-note">
-                  Estas características se muestran en la ficha del catálogo público.
+                <p className={styles.cardFootnote}>
+                  Estas características se muestran en la ficha del catálogo
+                  público.
                 </p>
               </div>
 
-              {/* Ingredientes y alérgenos */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Ingredientes y alérgenos</h2>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Ingredientes y alérgenos</h2>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-edit-product-ingredients" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label
+                    htmlFor="input-edit-product-ingredients"
+                    className={styles.label}
+                  >
                     Ingredientes *
                   </label>
                   <textarea
                     id="input-edit-product-ingredients"
-                    className="admin-textarea"
+                    className={styles.textarea}
                     rows="2"
                     value={ingredientes}
                     onChange={(e) => setIngredientes(e.target.value)}
                   />
                 </div>
 
-                <div className="admin-form-group">
-                  <span className="admin-label">Alérgenos declarados</span>
-                  <div className="admin-checkboxes-inline">
-                    <label className="admin-checkbox-label">
+                <div className={styles.formGroup}>
+                  <span className={styles.label}>Alérgenos declarados</span>
+                  <div className={styles.checkboxGrid}>
+                    <label className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={alergenos.gluten}
@@ -614,7 +687,7 @@ export function AdminProductEditPage({
                       <span>Gluten (trigo)</span>
                     </label>
 
-                    <label className="admin-checkbox-label">
+                    <label className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={alergenos.leche}
@@ -623,7 +696,7 @@ export function AdminProductEditPage({
                       <span>Leche</span>
                     </label>
 
-                    <label className="admin-checkbox-label">
+                    <label className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={alergenos.huevo}
@@ -632,7 +705,7 @@ export function AdminProductEditPage({
                       <span>Huevo</span>
                     </label>
 
-                    <label className="admin-checkbox-label">
+                    <label className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={alergenos.frutosSecos}
@@ -644,15 +717,14 @@ export function AdminProductEditPage({
                 </div>
               </div>
 
-              {/* Acciones de edición */}
-              <div className="admin-form-actions-panel">
-                <span className="admin-actions-note">
+              <div className={styles.formActionsBar}>
+                <span className={styles.mutedText}>
                   La ficha pública se actualizará al guardar los cambios.
                 </span>
-                <div className="admin-actions-buttons">
+                <div className={styles.actionsCell}>
                   <button
                     type="button"
-                    className="admin-btn admin-btn-secondary"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
                     id="btn-cancel-edit"
                     onClick={() => handleNav('/admin/productos')}
                     disabled={submitting}
@@ -662,13 +734,11 @@ export function AdminProductEditPage({
 
                   <button
                     type="submit"
-                    className="admin-btn admin-btn-primary"
+                    className={`${styles.btn} ${styles.btnPrimary}`}
                     id="btn-save-product"
                     disabled={submitting}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
+                    <Check size={16} strokeWidth={2.2} aria-hidden="true" />
                     <span>
                       {uploadingImage
                         ? 'Subiendo imagen...'
@@ -681,17 +751,19 @@ export function AdminProductEditPage({
               </div>
             </div>
 
-            {/* Columna Derecha: Fotografía y Archivo */}
-            <div className="admin-preview-column">
-              {/* Fotografía actual */}
-              <div className="admin-preview-panel">
-                <h2 className="admin-panel-title">Fotografía actual</h2>
+            <div className={styles.columnStack}>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Fotografía actual</h2>
 
-                <div className="admin-photo-container">
+                <div className={styles.photoBox}>
                   <img
-                    src={imagePreviewUrl || imagenUrl.trim() || '/images/placeholder.svg'}
+                    src={
+                      imagePreviewUrl ||
+                      imagenUrl.trim() ||
+                      '/images/placeholder.svg'
+                    }
                     alt={nombre}
-                    className="admin-preview-image"
+                    className={styles.photoImg}
                     onError={(e) => {
                       e.target.onerror = null;
                       e.target.src = '/images/placeholder.svg';
@@ -699,37 +771,42 @@ export function AdminProductEditPage({
                   />
                 </div>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-edit-product-image" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label
+                    htmlFor="input-edit-product-image"
+                    className={styles.label}
+                  >
                     Cambiar fotografía
                   </label>
-                  <div className="admin-file-upload-controls">
+                  <div className={styles.uploadRow}>
                     <input
                       ref={fileInputRef}
                       type="file"
                       id="input-edit-product-image"
-                      className="admin-file-input"
+                      className={styles.hiddenFileInput}
                       accept="image/jpeg,image/png,image/webp"
                       onChange={handleImageFileChange}
                       disabled={submitting || uploadingImage}
                     />
                     <button
                       type="button"
-                      className="admin-btn admin-btn-secondary admin-file-upload-trigger"
-                      onClick={() => fileInputRef.current && fileInputRef.current.click()}
+                      className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
+                      onClick={() =>
+                        fileInputRef.current && fileInputRef.current.click()
+                      }
                       disabled={submitting || uploadingImage}
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
-                      </svg>
-                      <span>{selectedImageFile ? 'Cambiar archivo' : 'Seleccionar imagen'}</span>
+                      <Upload size={15} strokeWidth={2} aria-hidden="true" />
+                      <span>
+                        {selectedImageFile
+                          ? 'Cambiar archivo'
+                          : 'Seleccionar imagen'}
+                      </span>
                     </button>
                     {selectedImageFile && (
                       <button
                         type="button"
-                        className="admin-file-clear-btn"
+                        className={`${styles.btn} ${styles.btnDanger} ${styles.btnCompact}`}
                         onClick={handleClearSelectedImage}
                         disabled={submitting || uploadingImage}
                       >
@@ -738,77 +815,88 @@ export function AdminProductEditPage({
                     )}
                   </div>
                   {selectedImageFile && (
-                    <span className="admin-file-selected-name" data-testid="selected-edit-image-name">
+                    <span
+                      className={styles.inputHint}
+                      data-testid="selected-edit-image-name"
+                    >
                       Archivo seleccionado: {selectedImageFile.name}
                     </span>
                   )}
-                  <span className="admin-input-hint">
-                    JPG, PNG o WEBP, máximo 5 MB. Se subirá a Cloudinary al guardar los cambios.
+                  <span className={styles.inputHint}>
+                    JPG, PNG o WEBP, máximo 5 MB. Se subirá a Cloudinary al
+                    guardar los cambios.
                   </span>
                 </div>
               </div>
 
-              {/* Publicación actual */}
-              <div className="admin-preview-panel">
-                <h2 className="admin-panel-title">Publicación actual</h2>
-                <div className="admin-current-status-row">
-                  <span className={`admin-status-pill ${activo ? 'status-active' : 'status-archived'}`}>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Publicación actual</h2>
+                <div className={styles.clientOrderRow}>
+                  <span
+                    className={`${styles.pill} ${activo ? styles.pillSuccess : styles.pillNeutral}`}
+                  >
                     {activo ? 'Activo' : 'Archivado'}
                   </span>
-                  <span className="admin-current-price">{formattedPrice} MXN</span>
+                  <span className={styles.amountText}>
+                    {formattedPrice} MXN
+                  </span>
                 </div>
-                <p className="admin-current-status-desc">
+                <p className={styles.guideText}>
                   {activo
                     ? 'Visible en el catálogo público.'
                     : 'Retirado del catálogo público.'}
                 </p>
               </div>
 
-              {/* Confirmación visible de archivo */}
-              <div className="admin-archive-confirm-panel" id="archive-confirm-box">
-                <div className="admin-archive-header">
-                  <div className="admin-archive-icon-wrap">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect width="20" height="5" x="2" y="3" rx="1" />
-                      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
-                      <path d="M10 12h4" />
-                    </svg>
-                  </div>
-                  <h3 className="admin-archive-title">
-                    {activo ? `¿Archivar ${nombre || 'este producto'}?` : `¿Reactivar ${nombre || 'este producto'}?`}
+              <div className={styles.archiveCard} id="archive-confirm-box">
+                <div className={styles.clientOrderRow}>
+                  <h3 className={styles.guideTitle}>
+                    {activo
+                      ? `¿Archivar ${nombre || 'este producto'}?`
+                      : `¿Reactivar ${nombre || 'este producto'}?`}
                   </h3>
+                  {activo ? (
+                    <Archive size={18} strokeWidth={1.85} aria-hidden="true" />
+                  ) : (
+                    <RotateCcw
+                      size={18}
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                  )}
                 </div>
 
-                <p className="admin-archive-text">
+                <p className={styles.guideText}>
                   {activo
                     ? 'El producto se retirará del catálogo público y ya no podrá agregarse a nuevos carritos.'
                     : 'El producto volverá a estar disponible en el catálogo público para todos los clientes.'}
                 </p>
 
-                <hr className="admin-archive-divider" />
+                <hr className={styles.divider} />
 
-                <p className="admin-archive-detail">
-                  No se elimina el producto ni el historial de pedidos que lo incluyen.
+                <p className={styles.guideText}>
+                  No se elimina el producto ni el historial de pedidos que lo
+                  incluyen.
                 </p>
-                <p className="admin-archive-detail">
+                <p className={styles.guideText}>
                   {activo
                     ? 'Podrás consultarlo en «Archivados». Esta acción no cancela los pedidos en curso.'
                     : 'Conservará sus opciones y características al reactivarse.'}
                 </p>
 
-                <div className="admin-archive-actions">
+                <div className={styles.columnStack} style={{ gap: 8 }}>
                   <button
                     type="button"
-                    className={`admin-btn ${activo ? 'admin-btn-archive' : 'admin-btn-restore'}`}
+                    className={`${styles.btn} ${activo ? styles.btnDanger : styles.btnPrimary}`}
                     id="btn-confirm-archive"
                     disabled={archiving}
                     onClick={handleArchiveToggle}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect width="20" height="5" x="2" y="3" rx="1" />
-                      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
-                      <path d="M10 12h4" />
-                    </svg>
+                    {activo ? (
+                      <Archive size={15} strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+                    )}
                     <span>
                       {archiving
                         ? 'Procesando...'
@@ -820,7 +908,7 @@ export function AdminProductEditPage({
 
                   <button
                     type="button"
-                    className="admin-btn admin-btn-secondary"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
                     id="btn-cancel-archive"
                     onClick={() => handleNav('/admin/productos')}
                   >
@@ -832,9 +920,9 @@ export function AdminProductEditPage({
           </form>
         </main>
 
-        <footer className="admin-footer">
-          <span className="admin-footer-craft">Las Glorias de Azomalli · Gestión artesanal</span>
-          <span className="admin-footer-currency">MXN</span>
+        <footer className={styles.footer}>
+          <span>Las Glorias de Azomalli · Gestión artesanal</span>
+          <span>MXN</span>
         </footer>
       </div>
     </div>

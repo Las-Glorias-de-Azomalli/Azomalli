@@ -1,13 +1,28 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Plus,
+  Search,
+  X,
+  ChevronDown,
+  Pencil,
+  Archive,
+  RotateCcw,
+  Wheat,
+} from 'lucide-react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
-import { fetchProducts, archiveProduct, restoreProduct } from '../services/productService';
+import {
+  fetchProducts,
+  archiveProduct,
+  restoreProduct,
+} from '../services/productService';
+import styles from './AdminShared.module.css';
 
 export function AdminCatalogPage({
   initialProducts = null,
   onNavigate,
-  onShowToast
+  onShowToast,
 }) {
   let auth = null;
   try {
@@ -20,11 +35,12 @@ export function AdminCatalogPage({
   const isAuthenticated = auth ? auth.isAuthenticated : false;
   const user = auth ? auth.user : null;
   const isAuthLoading = auth ? Boolean(auth.isLoading) : false;
-  const isAdmin = !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
+  const isAdmin =
+    !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
 
   const [products, setProducts] = useState(initialProducts || []);
   const [loading, setLoading] = useState(!initialProducts);
-  const [statusFilter, setStatusFilter] = useState('active'); // 'active' | 'archived'
+  const [statusFilter, setStatusFilter] = useState('active');
   const [categoryFilter, setCategoryFilter] = useState('TODOS');
   const [searchTerm, setSearchTerm] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState(null);
@@ -79,41 +95,41 @@ export function AdminCatalogPage({
     }
   };
 
-  // Conteos para métricas
-  const activeCount = useMemo(() => {
-    return products.filter((p) => p.activo !== false).length;
-  }, [products]);
+  const activeCount = useMemo(
+    () => products.filter((p) => p.activo !== false).length,
+    [products]
+  );
 
-  const archivedCount = useMemo(() => {
-    return products.filter((p) => p.activo === false).length;
-  }, [products]);
+  const archivedCount = useMemo(
+    () => products.filter((p) => p.activo === false).length,
+    [products]
+  );
 
   const categoriesCount = useMemo(() => {
     const cats = new Set(products.map((p) => p.categoria).filter(Boolean));
     return cats.size;
   }, [products]);
 
-  // Filtrado reactivo de productos
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
-      // Filtro de estado
       if (statusFilter === 'active' && p.activo === false) return false;
       if (statusFilter === 'archived' && p.activo !== false) return false;
 
-      // Filtro de categoría
       if (categoryFilter !== 'TODOS') {
         const catClean = String(p.categoria || '').toUpperCase();
         if (categoryFilter === 'DULCE' && catClean !== 'DULCE') return false;
         if (categoryFilter === 'SALADO' && catClean !== 'SALADO') return false;
       }
 
-      // Filtro de búsqueda
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toLowerCase();
         const code = `pan-${String(p.producto_id).padStart(3, '0')}`;
         const matchName = String(p.nombre || '').toLowerCase().includes(term);
-        const matchDesc = String(p.descripcion || '').toLowerCase().includes(term);
-        const matchCode = code.includes(term) || String(p.producto_id).includes(term);
+        const matchDesc = String(p.descripcion || '')
+          .toLowerCase()
+          .includes(term);
+        const matchCode =
+          code.includes(term) || String(p.producto_id).includes(term);
         if (!matchName && !matchDesc && !matchCode) return false;
       }
 
@@ -121,7 +137,6 @@ export function AdminCatalogPage({
     });
   }, [products, statusFilter, categoryFilter, searchTerm]);
 
-  // Manejo de archivar o reactivar
   const handleToggleArchive = async (producto) => {
     const isCurrentlyActive = producto.activo !== false;
     setActionLoadingId(producto.producto_id);
@@ -142,7 +157,8 @@ export function AdminCatalogPage({
         )
       );
     } catch (err) {
-      if (onShowToast) onShowToast(err.message || 'Error al actualizar producto');
+      if (onShowToast)
+        onShowToast(err.message || 'Error al actualizar producto');
     } finally {
       setActionLoadingId(null);
     }
@@ -165,74 +181,85 @@ export function AdminCatalogPage({
   }
 
   return (
-    <div className="admin-page-container">
+    <div className={styles.shell}>
       <AdminSidebar currentSection="catalogo" onNavigate={handleNav} />
 
-      <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" onNavigate={onNavigate} />
+      <div className={styles.mainArea}>
+        <AdminTopBar
+          breadcrumb="Panel de gestión / Catálogo"
+          onNavigate={onNavigate}
+        />
 
-        <main className="admin-content" id="admin-catalog-content">
-          {/* Encabezado de página */}
-          <section className="admin-page-header">
-            <div className="admin-header-presentation">
-              <h1 className="admin-page-title">Catálogo de panes</h1>
-              <p className="admin-page-subtitle">
-                Cuida lo que se ve en la tienda: productos, precios y disponibilidad.
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-catalog-content"
+        >
+          <section className={styles.pageHeader}>
+            <div className={styles.headerPresentation}>
+              <h1 className={styles.pageTitle}>Catálogo de panes</h1>
+              <p className={styles.pageSubtitle}>
+                Cuida lo que se ve en la tienda: productos, precios y
+                disponibilidad.
               </p>
             </div>
 
-            <div className="admin-header-actions">
+            <div className={styles.headerActions}>
               <button
                 type="button"
-                className="admin-btn admin-btn-primary"
+                className={`${styles.btn} ${styles.btnPrimary}`}
                 id="btn-add-product"
                 onClick={() => handleNav('/admin/productos/nuevo')}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="12" y1="5" x2="12" y2="19" />
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
+                <Plus size={17} strokeWidth={2.2} aria-hidden="true" />
                 <span>Agregar producto</span>
               </button>
             </div>
           </section>
 
-          {/* Resumen del catálogo */}
-          <section className="admin-metrics-grid" aria-label="Resumen del catálogo">
-            <div className="admin-metric-card" id="metric-active-products">
-              <div className="admin-metric-indicator">
-                <span className="admin-metric-number" id="count-active-products">{activeCount}</span>
-                <span className="admin-metric-label">Productos activos</span>
-              </div>
-              <p className="admin-metric-hint">Visibles en el catálogo público</p>
+          <section
+            className={styles.metricsGrid3}
+            aria-label="Resumen del catálogo"
+          >
+            <div className={styles.metricCard} id="metric-active-products">
+              <span className={styles.metricLabel}>Productos activos</span>
+              <span className={styles.metricValue} id="count-active-products">
+                {activeCount}
+              </span>
+              <p className={styles.metricHint}>
+                Visibles en el catálogo público
+              </p>
             </div>
 
-            <div className="admin-metric-card" id="metric-archived-products">
-              <div className="admin-metric-indicator">
-                <span className="admin-metric-number" id="count-archived-products">{archivedCount}</span>
-                <span className="admin-metric-label">Productos archivados</span>
-              </div>
-              <p className="admin-metric-hint">El historial siempre se conserva</p>
+            <div className={styles.metricCard} id="metric-archived-products">
+              <span className={styles.metricLabel}>Productos archivados</span>
+              <span className={styles.metricValue} id="count-archived-products">
+                {archivedCount}
+              </span>
+              <p className={styles.metricHint}>
+                El historial siempre se conserva
+              </p>
             </div>
 
-            <div className="admin-metric-card" id="metric-categories">
-              <div className="admin-metric-indicator">
-                <span className="admin-metric-number">{categoriesCount}</span>
-                <span className="admin-metric-label">Categorías</span>
-              </div>
-              <p className="admin-metric-hint">Pan dulce y pan salado</p>
+            <div className={styles.metricCard} id="metric-categories">
+              <span className={styles.metricLabel}>Categorías</span>
+              <span className={styles.metricValue}>{categoriesCount}</span>
+              <p className={styles.metricHint}>Pan dulce y pan salado</p>
             </div>
           </section>
 
-          {/* Herramientas de catálogo */}
-          <section className="admin-toolbar" aria-label="Herramientas del catálogo">
-            <div className="admin-status-tabs" role="tablist">
+          <section
+            className={styles.toolbar}
+            aria-label="Herramientas del catálogo"
+          >
+            <div className={styles.tabs} role="tablist">
               <button
                 type="button"
                 role="tab"
                 id="tab-filter-active"
                 aria-selected={statusFilter === 'active'}
-                className={`admin-tab-btn ${statusFilter === 'active' ? 'is-active' : ''}`}
+                className={`${styles.tabBtn} ${statusFilter === 'active' ? styles.tabBtnActive : ''}`}
                 onClick={() => setStatusFilter('active')}
               >
                 Activos ({activeCount})
@@ -243,23 +270,27 @@ export function AdminCatalogPage({
                 role="tab"
                 id="tab-filter-archived"
                 aria-selected={statusFilter === 'archived'}
-                className={`admin-tab-btn ${statusFilter === 'archived' ? 'is-active' : ''}`}
+                className={`${styles.tabBtn} ${statusFilter === 'archived' ? styles.tabBtnActive : ''}`}
                 onClick={() => setStatusFilter('archived')}
               >
                 Archivados ({archivedCount})
               </button>
             </div>
 
-            <div className="admin-filters-controls">
-              {/* Buscador */}
-              <div className="admin-search-wrapper">
-                <svg className="admin-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
+            <div className={styles.filtersControls}>
+              <div className={styles.searchWrap}>
+                <label htmlFor="input-search-product" className="az-sr-only">
+                  Buscar producto por nombre o código
+                </label>
+                <Search
+                  size={16}
+                  strokeWidth={1.85}
+                  className={styles.searchIcon}
+                  aria-hidden="true"
+                />
                 <input
                   type="text"
-                  className="admin-search-input"
+                  className={styles.searchInput}
                   id="input-search-product"
                   placeholder="Buscar por nombre o código"
                   value={searchTerm}
@@ -268,19 +299,22 @@ export function AdminCatalogPage({
                 {searchTerm && (
                   <button
                     type="button"
-                    className="admin-search-clear"
+                    className={styles.searchClear}
                     onClick={() => setSearchTerm('')}
+                    aria-label="Limpiar búsqueda"
                     title="Limpiar búsqueda"
                   >
-                    ×
+                    <X size={13} strokeWidth={2} aria-hidden="true" />
                   </button>
                 )}
               </div>
 
-              {/* Selector de categoría */}
-              <div className="admin-select-wrapper">
+              <div className={styles.selectWrap}>
+                <label htmlFor="select-category-filter" className="az-sr-only">
+                  Filtrar por categoría
+                </label>
                 <select
-                  className="admin-select"
+                  className={styles.selectControl}
                   id="select-category-filter"
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
@@ -290,37 +324,45 @@ export function AdminCatalogPage({
                   <option value="DULCE">Pan dulce</option>
                   <option value="SALADO">Pan salado</option>
                 </select>
-                <svg className="admin-select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
+                <ChevronDown
+                  size={15}
+                  strokeWidth={2}
+                  className={styles.selectChevron}
+                  aria-hidden="true"
+                />
               </div>
             </div>
           </section>
 
-          {/* Listado de productos (Tabla) */}
-          <section className="admin-table-panel">
-            <div className="admin-table-container">
-              <table className="admin-table" id="admin-products-table">
+          <section className={styles.tablePanel}>
+            <div className={styles.tableScroll}>
+              <table
+                className={styles.table}
+                id="admin-products-table"
+                aria-label="Catálogo administrativo de productos"
+              >
                 <thead>
                   <tr>
-                    <th scope="col" className="col-product">PRODUCTO</th>
-                    <th scope="col" className="col-category">CATEGORÍA</th>
-                    <th scope="col" className="col-price">PRECIO</th>
-                    <th scope="col" className="col-status">ESTADO</th>
-                    <th scope="col" className="col-actions">ACCIONES</th>
+                    <th scope="col">PRODUCTO</th>
+                    <th scope="col">CATEGORÍA</th>
+                    <th scope="col">PRECIO</th>
+                    <th scope="col">ESTADO</th>
+                    <th scope="col">ACCIONES</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan="5" className="admin-table-state">
-                        <div className="admin-spinner" />
-                        <p>Cargando productos...</p>
+                      <td colSpan="5" className={styles.tableStateCell}>
+                        <div className={styles.loadingState}>
+                          <div className={styles.spinner} />
+                          <p>Cargando productos...</p>
+                        </div>
                       </td>
                     </tr>
                   ) : filteredProducts.length === 0 ? (
                     <tr>
-                      <td colSpan="5" className="admin-table-state">
+                      <td colSpan="5" className={styles.tableStateCell}>
                         <p>
                           {searchTerm || categoryFilter !== 'TODOS'
                             ? 'No se encontraron productos con los filtros seleccionados.'
@@ -337,82 +379,115 @@ export function AdminCatalogPage({
                       const isActing = actionLoadingId === p.producto_id;
 
                       return (
-                        <tr key={p.producto_id} className={`admin-table-row ${!isActive ? 'is-archived' : ''}`} id={`product-row-${p.producto_id}`}>
-                          {/* Identificación de producto */}
-                          <td className="col-product">
-                            <div className="admin-product-cell">
+                        <tr
+                          key={p.producto_id}
+                          className={!isActive ? styles.rowArchived : ''}
+                          id={`product-row-${p.producto_id}`}
+                        >
+                          <td>
+                            <div className={styles.productCell}>
                               <img
                                 src={p.imagen_url || '/images/placeholder.svg'}
                                 alt={p.nombre}
-                                className="admin-product-thumb"
+                                className={styles.productThumb}
                                 onError={(e) => {
-                                  e.target.onerror = null;
-                                  e.target.src = '/images/placeholder.svg';
+                                  e.currentTarget.onerror = null;
+                                  e.currentTarget.src =
+                                    '/images/placeholder.svg';
                                 }}
                               />
-                              <div className="admin-product-meta">
-                                <strong className="admin-product-name">{p.nombre}</strong>
-                                <span className="admin-product-code">{code} · Venta por pieza</span>
+                              <div className={styles.stackCell}>
+                                <strong>{p.nombre}</strong>
+                                <span className={styles.mutedText}>
+                                  {code} · Venta por pieza
+                                </span>
                                 {p.es_temporada && (
-                                  <span className="admin-seasonal-badge">De temporada</span>
+                                  <span
+                                    className={`${styles.pill} ${styles.pillBrand}`}
+                                    style={{ alignSelf: 'flex-start', marginTop: 2 }}
+                                  >
+                                    De temporada
+                                  </span>
                                 )}
                               </div>
                             </div>
                           </td>
 
-                          {/* Categoría */}
-                          <td className="col-category">
-                            <span className="admin-category-tag">{formatCategory(p.categoria)}</span>
+                          <td>
+                            <span
+                              className={`${styles.pill} ${styles.pillNeutral}`}
+                            >
+                              {formatCategory(p.categoria)}
+                            </span>
                           </td>
 
-                          {/* Precio */}
-                          <td className="col-price">
-                            <span className="admin-price-text">{formatPrice(p.precio_unitario)}</span>
+                          <td className={styles.amountText}>
+                            {formatPrice(p.precio_unitario)}
                           </td>
 
-                          {/* Estado */}
-                          <td className="col-status">
-                            <div className="admin-availability-cell">
-                              <span className={`admin-status-pill ${isActive ? 'status-active' : 'status-archived'}`}>
+                          <td>
+                            <div className={styles.stackCell}>
+                              <span
+                                className={`${styles.pill} ${isActive ? styles.pillSuccess : styles.pillNeutral}`}
+                                style={{ alignSelf: 'flex-start' }}
+                              >
                                 {isActive ? 'Activo' : 'Archivado'}
                               </span>
-                              <span className="admin-availability-text">
+                              <span className={styles.mutedText}>
                                 {isActive ? 'Disponible' : 'No disponible'}
                               </span>
                             </div>
                           </td>
 
-                          {/* Acciones */}
-                          <td className="col-actions">
-                            <div className="admin-actions-cell">
+                          <td>
+                            <div className={styles.actionsCell}>
                               <button
                                 type="button"
-                                className="admin-btn-action btn-edit"
+                                className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
                                 id={`btn-edit-${p.producto_id}`}
                                 title={`Editar ${p.nombre}`}
-                                onClick={() => handleNav(`/admin/productos/editar/${p.producto_id}`)}
+                                onClick={() =>
+                                  handleNav(
+                                    `/admin/productos/editar/${p.producto_id}`
+                                  )
+                                }
                               >
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                                  <path d="m15 5 4 4" />
-                                </svg>
+                                <Pencil
+                                  size={14}
+                                  strokeWidth={1.85}
+                                  aria-hidden="true"
+                                />
                                 <span>Editar</span>
                               </button>
 
                               <button
                                 type="button"
-                                className={`admin-btn-action ${isActive ? 'btn-archive' : 'btn-restore'}`}
+                                className={`${styles.btn} ${styles.btnCompact} ${isActive ? styles.btnDanger : styles.btnSecondary}`}
                                 id={`btn-archive-${p.producto_id}`}
-                                title={isActive ? `Archivar ${p.nombre}` : `Reactivar ${p.nombre}`}
+                                title={
+                                  isActive
+                                    ? `Archivar ${p.nombre}`
+                                    : `Reactivar ${p.nombre}`
+                                }
                                 disabled={isActing}
                                 onClick={() => handleToggleArchive(p)}
                               >
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <rect width="20" height="5" x="2" y="3" rx="1" />
-                                  <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
-                                  <path d="M10 12h4" />
-                                </svg>
-                                <span>{isActive ? 'Archivar' : 'Reactivar'}</span>
+                                {isActive ? (
+                                  <Archive
+                                    size={14}
+                                    strokeWidth={1.85}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <RotateCcw
+                                    size={14}
+                                    strokeWidth={1.85}
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span>
+                                  {isActive ? 'Archivar' : 'Reactivar'}
+                                </span>
                               </button>
                             </div>
                           </td>
@@ -424,40 +499,35 @@ export function AdminCatalogPage({
               </table>
             </div>
 
-            {/* Footer de resultados */}
-            <div className="admin-table-footer">
-              <span className="admin-results-count">
-                Mostrando {filteredProducts.length} de {statusFilter === 'active' ? activeCount : archivedCount} productos {statusFilter === 'active' ? 'activos' : 'archivados'}
+            <div className={styles.tableFooter}>
+              <span>
+                Mostrando {filteredProducts.length} de{' '}
+                {statusFilter === 'active' ? activeCount : archivedCount}{' '}
+                productos {statusFilter === 'active' ? 'activos' : 'archivados'}
               </span>
-              <span className="admin-results-pagination">Página 1 de 1</span>
+              <span>Página 1 de 1</span>
             </div>
           </section>
 
-          {/* Criterios de publicación */}
-          <section className="admin-guide-card">
-            <div className="admin-guide-icon-wrap">
-              <svg className="admin-guide-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m2 22 10-10" />
-                <path d="M16 8a4.4 4.4 0 0 0-6.2 0" />
-                <path d="M18.8 5.2a8.8 8.8 0 0 0-12.4 0" />
-                <path d="M11 13a4.4 4.4 0 0 0 0-6.2" />
-                <path d="M8.2 15.8a8.8 8.8 0 0 0 0-12.4" />
-                <path d="M22 2a11.2 11.2 0 0 0-15.8 0" />
-                <path d="M22 2a11.2 11.2 0 0 1 0 15.8" />
-              </svg>
+          <section className={styles.guideCard}>
+            <div className={styles.guideIcon} aria-hidden="true">
+              <Wheat size={20} strokeWidth={1.85} aria-hidden="true" />
             </div>
-            <div className="admin-guide-content">
-              <h3 className="admin-guide-title">El oficio está en los detalles.</h3>
-              <p className="admin-guide-text">
-                Editar actualiza la ficha pública. Archivar retira el producto de la tienda, sin borrar los pedidos que ya lo incluyen.
+            <div>
+              <h2 className={styles.guideTitle}>
+                El oficio está en los detalles.
+              </h2>
+              <p className={styles.guideText}>
+                Editar actualiza la ficha pública. Archivar retira el producto
+                de la tienda, sin borrar los pedidos que ya lo incluyen.
               </p>
             </div>
           </section>
         </main>
 
-        <footer className="admin-footer">
-          <span className="admin-footer-craft">Las Glorias de Azomalli · Gestión artesanal</span>
-          <span className="admin-footer-currency">MXN</span>
+        <footer className={styles.footer}>
+          <span>Las Glorias de Azomalli · Gestión artesanal</span>
+          <span>MXN</span>
         </footer>
       </div>
     </div>

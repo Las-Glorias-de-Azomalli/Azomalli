@@ -268,3 +268,239 @@ def test_send_order_status_whatsapp_handles_http_errors_and_timeouts(app):
     finally:
         app.config["WHATSAPP_ACCESS_TOKEN"] = prev_token
         app.config["WHATSAPP_PHONE_NUMBER_ID"] = prev_phone_id
+
+
+def test_format_order_total():
+    """Verifica el formateo monetario MXN para la plantilla de confirmación."""
+    assert whatsapp_service.format_order_total(296) == "$296.00 MXN"
+    assert whatsapp_service.format_order_total(1250.5) == "$1,250.50 MXN"
+    assert whatsapp_service.format_order_total(None) == "$0.00 MXN"
+    assert whatsapp_service.format_order_total(-10) == "$0.00 MXN"
+
+
+def test_build_order_confirmed_and_cancelled_template_payloads(app):
+    """Verifica los payloads exactos para las plantillas 'Confirmación de pedido' y 'Pedido Cancelado'."""
+    with app.app_context():
+        confirmed_payload = whatsapp_service.build_order_confirmed_template_payload(
+            to_phone="529211234567",
+            cliente_nombre="Ana\nGarcía",
+            codigo_pedido="AG-0099",
+            monto_total=345.5,
+            fecha_entrega="2026-12-15",
+            template_name="confirmacion_pedido",
+            template_lang="es_MX",
+        )
+        cancelled_payload = whatsapp_service.build_order_cancelled_template_payload(
+            to_phone="529211234567",
+            cliente_nombre="Ana García",
+            codigo_pedido="AG-0099",
+            motivo="Producto   agotado\npor temporada",
+            template_name="pedido_cancelado",
+            template_lang="es_MX",
+        )
+        cancelled_default_payload = whatsapp_service.build_order_cancelled_template_payload(
+            to_phone="529211234567",
+            cliente_nombre="Ana García",
+            codigo_pedido="AG-0099",
+            motivo=None,
+            template_name="pedido_cancelado",
+            template_lang="es_MX",
+        )
+
+    assert confirmed_payload == {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "529211234567",
+        "type": "template",
+        "template": {
+            "name": "confirmacion_pedido",
+            "language": {"code": "es_MX"},
+            "components": [
+                {
+                    "type": "body",
+                    "parameters": [
+                        {"type": "text", "text": "Ana García"},
+                        {"type": "text", "text": "AG-0099"},
+                        {"type": "text", "text": "$345.50 MXN"},
+                        {"type": "text", "text": "15 dic 2026"},
+                    ],
+                }
+            ],
+        },
+    }
+
+    assert cancelled_payload == {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "529211234567",
+        "type": "template",
+        "template": {
+            "name": "pedido_cancelado",
+            "language": {"code": "es_MX"},
+            "components": [
+                {
+                    "type": "body",
+                    "parameters": [
+                        {"type": "text", "text": "Ana García"},
+                        {"type": "text", "text": "AG-0099"},
+                        {"type": "text", "text": "Producto agotado por temporada"},
+                    ],
+                }
+            ],
+        },
+    }
+
+    assert cancelled_default_payload["template"]["components"][0]["parameters"][2]["text"] == (
+        whatsapp_service.DEFAULT_CANCEL_REASON
+    )
+
+
+def test_send_order_confirmed_and_cancelled_whatsapp_success(app):
+    """Envía correctamente las plantillas confirmacion_pedido y pedido_cancelado a Graph API."""
+    prev_cfg = {
+        k: app.config.get(k)
+        for k in (
+            "WHATSAPP_ACCESS_TOKEN",
+            "WHATSAPP_PHONE_NUMBER_ID",
+            "WHATSAPP_TEMPLATE_ORDER_CONFIRMED",
+            "WHATSAPP_TEMPLATE_ORDER_CANCELLED",
+            "WHATSAPP_TEMPLATE_LANG",
+        )
+    }
+    mock_post = MagicMock(
+        return_value=_mock_response(
+            200,
+            {"messaging_product": "whatsapp", "messages": [{"id": "wamid.test123"}]},
+        )
+    )
+    mock_requests = SimpleNamespace(post=mock_post, Timeout=TimeoutError)
+
+    try:
+        with app.app_context():
+            app.config["WHATSAPP_ACCESS_TOKEN"] = "EAAG_test_token"
+            app.config["WHATSAPP_PHONE_NUMBER_ID"] = "9876543210"
+            app.config["WHATSAPP_TEMPLATE_ORDER_CONFIRMED"] = "confirmacion_pedido"
+            app.config["WHATSAPP_TEMPLATE_ORDER_CANCELLED"] = "pedido_cancelado"
+            app.config["WHATSAPP_TEMPLATE_LANG"] = "es_MX"
+
+            pedido = {
+                "pedido_id": 55,
+                "codigo_pedido": "AG-0055",
+                "cliente_nombre": "María López",
+                "cliente_telefono": "9214445566",
+                "monto_total": 180.0,
+                "fecha_entrega": "2026-12-20",
+            }
+
+            with patch.object(whatsapp_service, "requests", mock_requests):
+                res_confirmed = whatsapp_service.send_order_confirmed_whatsapp(pedido)
+                res_cancelled = whatsapp_service.send_order_cancelled_whatsapp(
+                    pedido,
+                    motivo="A solicitud del cliente",
+                )
+
+        assert res_confirmed == {"sent": True, "reason": None}
+        assert res_cancelled == {"sent": True, "reason": None}
+        assert mock_post.call_count == 2
+
+        confirmed_body = mock_post.call_args_list[0].kwargs["json"]
+        assert confirmed_body["template"]["name"] == "confirmacion_pedido"
+        assert [p["text"] for p in confirmed_body["template"]["components"][0]["parameters"]] == [
+            "María López",
+            "AG-0055",
+            "$180.00 MXN",
+            "20 dic 2026",
+        ]
+
+        cancelled_body = mock_post.call_args_list[1].kwargs["json"]
+        assert cancelled_body["template"]["name"] == "pedido_cancelado"
+        assert [p["text"] for p in cancelled_body["template"]["components"][0]["parameters"]] == [
+            "María López",
+            "AG-0055",
+            "A solicitud del cliente",
+        ]
+    finally:
+        app.config.update(prev_cfg)
+
+
+def test_send_order_confirmed_and_cancelled_with_unified_status_template(app):
+    """Cuando solo existe la plantilla única pedido_estado_actualizado, confirmación y cancelación envían sus 4 variables."""
+    prev_cfg = {
+        k: app.config.get(k)
+        for k in (
+            "WHATSAPP_ACCESS_TOKEN",
+            "WHATSAPP_PHONE_NUMBER_ID",
+            "WHATSAPP_TEMPLATE_ORDER_STATUS",
+            "WHATSAPP_TEMPLATE_ORDER_CONFIRMED",
+            "WHATSAPP_TEMPLATE_ORDER_CANCELLED",
+            "WHATSAPP_TEMPLATE_LANG",
+        )
+    }
+    mock_post = MagicMock(
+        return_value=_mock_response(
+            200,
+            {"messaging_product": "whatsapp", "messages": [{"id": "wamid.unified123"}]},
+        )
+    )
+    mock_requests = SimpleNamespace(post=mock_post, Timeout=TimeoutError)
+
+    try:
+        with app.app_context():
+            app.config["WHATSAPP_ACCESS_TOKEN"] = "EAAG_test_token"
+            app.config["WHATSAPP_PHONE_NUMBER_ID"] = "9876543210"
+            app.config["WHATSAPP_TEMPLATE_ORDER_STATUS"] = "pedido_estado_actualizado"
+            app.config["WHATSAPP_TEMPLATE_ORDER_CONFIRMED"] = "pedido_estado_actualizado"
+            app.config["WHATSAPP_TEMPLATE_ORDER_CANCELLED"] = "pedido_estado_actualizado"
+            app.config["WHATSAPP_TEMPLATE_LANG"] = "es_MX"
+
+            pedido = {
+                "pedido_id": 27,
+                "codigo_pedido": "AG-0027",
+                "cliente_nombre": "María López",
+                "cliente_telefono": "9214445566",
+                "monto_total": 180.0,
+                "fecha_entrega": "2026-12-22",
+            }
+
+            with patch.object(whatsapp_service, "requests", mock_requests):
+                res_confirmed = whatsapp_service.send_order_confirmed_whatsapp(pedido)
+                res_cancelled_reason = whatsapp_service.send_order_cancelled_whatsapp(
+                    pedido,
+                    motivo="Producto agotado",
+                )
+                res_cancelled_no_reason = whatsapp_service.send_order_cancelled_whatsapp(pedido)
+
+        assert res_confirmed == {"sent": True, "reason": None}
+        assert res_cancelled_reason == {"sent": True, "reason": None}
+        assert res_cancelled_no_reason == {"sent": True, "reason": None}
+        assert mock_post.call_count == 3
+
+        confirmed_body = mock_post.call_args_list[0].kwargs["json"]
+        assert confirmed_body["template"]["name"] == "pedido_estado_actualizado"
+        assert confirmed_body["template"]["language"] == {"code": "es_MX"}
+        assert [p["text"] for p in confirmed_body["template"]["components"][0]["parameters"]] == [
+            "María López",
+            "AG-0027",
+            "Confirmado (En preparación)",
+            "22 dic 2026",
+        ]
+
+        cancelled_reason_body = mock_post.call_args_list[1].kwargs["json"]
+        assert cancelled_reason_body["template"]["name"] == "pedido_estado_actualizado"
+        assert [p["text"] for p in cancelled_reason_body["template"]["components"][0]["parameters"]] == [
+            "María López",
+            "AG-0027",
+            "Cancelado (Producto agotado)",
+            "22 dic 2026",
+        ]
+
+        cancelled_plain_body = mock_post.call_args_list[2].kwargs["json"]
+        assert cancelled_plain_body["template"]["name"] == "pedido_estado_actualizado"
+        assert [p["text"] for p in cancelled_plain_body["template"]["components"][0]["parameters"]] == [
+            "María López",
+            "AG-0027",
+            "Cancelado",
+            "22 dic 2026",
+        ]
+    finally:
+        app.config.update(prev_cfg)

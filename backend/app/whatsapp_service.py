@@ -1,13 +1,28 @@
 """Servicio desacoplado de notificaciones transaccionales por WhatsApp (Meta Cloud API).
 
-Plantilla aprobada (categoría Utility):
-    "Hola {{1}}, tu pedido {{2}} de Las Glorias de Azomalli cambió de estado a: {{3}}. Fecha de entrega: {{4}}. ¡Te esperamos!"
+Plantillas soportadas (categoría Utility):
 
-Variables de la plantilla:
+1. Cambio de estado de pedido (`WHATSAPP_TEMPLATE_ORDER_STATUS`, por defecto ``pedido_estado_actualizado``):
+    "Hola {{1}}, tu pedido {{2}} de Las Glorias de Azomalli cambió de estado a: {{3}}. Fecha de entrega: {{4}}. ¡Te esperamos!"
     - {{1}}: Nombre del cliente
     - {{2}}: Código del pedido (ej. AG-0042)
     - {{3}}: Estado legible del pedido (En preparación, Listo para recoger, Entregado, Cancelado)
     - {{4}}: Fecha de entrega formateada (ej. 04 oct 2026)
+
+2. Confirmación de pedido (`WHATSAPP_TEMPLATE_ORDER_CONFIRMED`, por defecto ``confirmacion_pedido``):
+    Encabezado estático: "Confirmación de pedido"
+    "¡Hola {{1}}! Recibimos tu pedido {{2}} en Las Glorias de Azomalli. Total: {{3}}. Fecha estimada de entrega: {{4}}. Te avisaremos cuando esté listo."
+    - {{1}}: Nombre del cliente
+    - {{2}}: Código del pedido (ej. AG-0042)
+    - {{3}}: Total formateado en MXN (ej. $296.00 MXN)
+    - {{4}}: Fecha estimada de entrega formateada (ej. 04 oct 2026)
+
+3. Pedido cancelado (`WHATSAPP_TEMPLATE_ORDER_CANCELLED`, por defecto ``pedido_cancelado``):
+    Encabezado estático: "Pedido Cancelado"
+    "Hola {{1}}, te informamos que tu pedido {{2}} en Las Glorias de Azomalli ha sido cancelado. Motivo: {{3}}. Si tienes dudas, contáctanos por este medio."
+    - {{1}}: Nombre del cliente
+    - {{2}}: Código del pedido (ej. AG-0042)
+    - {{3}}: Motivo de cancelación
 """
 
 import datetime
@@ -26,9 +41,12 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_API_VERSION = "v21.0"
 DEFAULT_TEMPLATE_NAME = "pedido_estado_actualizado"
+DEFAULT_CONFIRMED_TEMPLATE_NAME = DEFAULT_TEMPLATE_NAME
+DEFAULT_CANCELLED_TEMPLATE_NAME = DEFAULT_TEMPLATE_NAME
 DEFAULT_TEMPLATE_LANG = "es_MX"
 DEFAULT_COUNTRY_CODE = "52"
 DEFAULT_TIMEOUT_SECONDS = 5.0
+DEFAULT_CANCEL_REASON = "Cancelado por la panadería"
 
 _PLACEHOLDER_VALUES = {
     "",
@@ -92,6 +110,14 @@ def get_whatsapp_config() -> dict:
         _get_config_value("WHATSAPP_TEMPLATE_ORDER_STATUS", DEFAULT_TEMPLATE_NAME)
         or DEFAULT_TEMPLATE_NAME
     )
+    template_confirmed = (
+        _get_config_value("WHATSAPP_TEMPLATE_ORDER_CONFIRMED", "")
+        or template_name
+    )
+    template_cancelled = (
+        _get_config_value("WHATSAPP_TEMPLATE_ORDER_CANCELLED", "")
+        or template_name
+    )
     template_lang = _get_config_value("WHATSAPP_TEMPLATE_LANG", DEFAULT_TEMPLATE_LANG) or DEFAULT_TEMPLATE_LANG
     country_code = (
         re.sub(r"\D", "", _get_config_value("WHATSAPP_DEFAULT_COUNTRY_CODE", DEFAULT_COUNTRY_CODE))
@@ -104,6 +130,8 @@ def get_whatsapp_config() -> dict:
         "phone_number_id": _get_config_value("WHATSAPP_PHONE_NUMBER_ID", ""),
         "api_version": api_version,
         "template_name": template_name,
+        "template_confirmed": template_confirmed,
+        "template_cancelled": template_cancelled,
         "template_lang": template_lang,
         "default_country_code": country_code,
         "timeout": timeout,
@@ -154,6 +182,17 @@ def format_order_status_label(estado) -> str:
     return ORDER_STATUS_LABELS.get(key, raw.strip() or "Actualizado")
 
 
+def format_order_total(monto_total) -> str:
+    """Formatea el total del pedido en pesos mexicanos (ej. '$296.00 MXN')."""
+    try:
+        amount = float(monto_total)
+        if amount < 0:
+            amount = 0.0
+    except (TypeError, ValueError):
+        amount = 0.0
+    return f"${amount:,.2f} MXN"
+
+
 def format_delivery_date(fecha_entrega) -> str:
     """Formatea la fecha de entrega en español legible (ej. '04 oct 2026')."""
     if isinstance(fecha_entrega, datetime.datetime):
@@ -182,6 +221,37 @@ def _sanitize_template_param(value, fallback: str) -> str:
     return cleaned if cleaned else fallback
 
 
+def _build_body_template_payload(
+    *,
+    to_phone: str,
+    template_name: str,
+    template_lang: str,
+    body_params: list[str],
+) -> dict:
+    """Construye el payload estándar de plantilla Meta Cloud API con parámetros en el cuerpo."""
+    return {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": to_phone,
+        "type": "template",
+        "template": {
+            "name": template_name.strip(),
+            "language": {
+                "code": template_lang.strip(),
+            },
+            "components": [
+                {
+                    "type": "body",
+                    "parameters": [
+                        {"type": "text", "text": text_val}
+                        for text_val in body_params
+                    ],
+                }
+            ],
+        },
+    }
+
+
 def build_order_status_template_payload(
     to_phone: str,
     cliente_nombre: str | None,
@@ -191,54 +261,88 @@ def build_order_status_template_payload(
     template_name: str | None = None,
     template_lang: str | None = None,
 ) -> dict:
-    """Construye el cuerpo JSON de plantilla Utility para Meta WhatsApp Cloud API."""
+    """Construye el cuerpo JSON de la plantilla de cambio de estado para Meta WhatsApp Cloud API."""
     cfg = get_whatsapp_config()
     resolved_template = (template_name or cfg["template_name"]).strip()
     resolved_lang = (template_lang or cfg["template_lang"]).strip()
 
-    return {
-        "messaging_product": "whatsapp",
-        "recipient_type": "individual",
-        "to": to_phone,
-        "type": "template",
-        "template": {
-            "name": resolved_template,
-            "language": {
-                "code": resolved_lang,
-            },
-            "components": [
-                {
-                    "type": "body",
-                    "parameters": [
-                        {
-                            "type": "text",
-                            "text": _sanitize_template_param(cliente_nombre, "Cliente"),
-                        },
-                        {
-                            "type": "text",
-                            "text": _sanitize_template_param(codigo_pedido, "Pedido"),
-                        },
-                        {
-                            "type": "text",
-                            "text": _sanitize_template_param(
-                                format_order_status_label(estado), "Actualizado"
-                            ),
-                        },
-                        {
-                            "type": "text",
-                            "text": _sanitize_template_param(
-                                format_delivery_date(fecha_entrega), "Por confirmar"
-                            ),
-                        },
-                    ],
-                }
-            ],
-        },
-    }
+    return _build_body_template_payload(
+        to_phone=to_phone,
+        template_name=resolved_template,
+        template_lang=resolved_lang,
+        body_params=[
+            _sanitize_template_param(cliente_nombre, "Cliente"),
+            _sanitize_template_param(codigo_pedido, "Pedido"),
+            _sanitize_template_param(format_order_status_label(estado), "Actualizado"),
+            _sanitize_template_param(format_delivery_date(fecha_entrega), "Por confirmar"),
+        ],
+    )
+
+
+def build_order_confirmed_template_payload(
+    to_phone: str,
+    cliente_nombre: str | None,
+    codigo_pedido: str | None,
+    monto_total,
+    fecha_entrega,
+    template_name: str | None = None,
+    template_lang: str | None = None,
+) -> dict:
+    """Construye el payload JSON de la plantilla 'Confirmación de pedido' (4 variables en el cuerpo).
+
+    Cuerpo en Meta:
+        "¡Hola {{1}}! Recibimos tu pedido {{2}} en Las Glorias de Azomalli. Total: {{3}}.
+        Fecha estimada de entrega: {{4}}. Te avisaremos cuando esté listo."
+    """
+    cfg = get_whatsapp_config()
+    resolved_template = (template_name or cfg["template_confirmed"]).strip()
+    resolved_lang = (template_lang or cfg["template_lang"]).strip()
+
+    return _build_body_template_payload(
+        to_phone=to_phone,
+        template_name=resolved_template,
+        template_lang=resolved_lang,
+        body_params=[
+            _sanitize_template_param(cliente_nombre, "Cliente"),
+            _sanitize_template_param(codigo_pedido, "Pedido"),
+            _sanitize_template_param(format_order_total(monto_total), "$0.00 MXN"),
+            _sanitize_template_param(format_delivery_date(fecha_entrega), "Por confirmar"),
+        ],
+    )
+
+
+def build_order_cancelled_template_payload(
+    to_phone: str,
+    cliente_nombre: str | None,
+    codigo_pedido: str | None,
+    motivo: str | None = None,
+    template_name: str | None = None,
+    template_lang: str | None = None,
+) -> dict:
+    """Construye el payload JSON de la plantilla 'Pedido Cancelado' (3 variables en el cuerpo).
+
+    Cuerpo en Meta:
+        "Hola {{1}}, te informamos que tu pedido {{2}} en Las Glorias de Azomalli ha sido cancelado.
+        Motivo: {{3}}. Si tienes dudas, contáctanos por este medio."
+    """
+    cfg = get_whatsapp_config()
+    resolved_template = (template_name or cfg["template_cancelled"]).strip()
+    resolved_lang = (template_lang or cfg["template_lang"]).strip()
+
+    return _build_body_template_payload(
+        to_phone=to_phone,
+        template_name=resolved_template,
+        template_lang=resolved_lang,
+        body_params=[
+            _sanitize_template_param(cliente_nombre, "Cliente"),
+            _sanitize_template_param(codigo_pedido, "Pedido"),
+            _sanitize_template_param(motivo, DEFAULT_CANCEL_REASON),
+        ],
+    )
 
 
 def _extract_meta_error_reason(response) -> str:
-    """Traduce errores HTTP de Meta Graph API a un motivo legible para el panel administrativo."""
+    """Traduce errores HTTP de Meta Graph API a un motivo legible para bitácora y diagnóstico."""
     status_code = getattr(response, "status_code", "desconocido")
     error_code = None
     error_message = ""
@@ -291,6 +395,71 @@ def _is_timeout_exception(exc: Exception) -> bool:
     return "timeout" in type(exc).__name__.lower()
 
 
+def _resolve_common_order_fields(
+    pedido: dict | None,
+    *,
+    cliente_telefono: str | None = None,
+    cliente_nombre: str | None = None,
+    codigo_pedido: str | None = None,
+) -> tuple[dict, str | None, str | None, str | None]:
+    pedido_data = pedido if isinstance(pedido, dict) else {}
+    raw_phone = cliente_telefono if cliente_telefono is not None else pedido_data.get("cliente_telefono")
+    resolved_name = cliente_nombre if cliente_nombre is not None else pedido_data.get("cliente_nombre")
+    resolved_code = codigo_pedido if codigo_pedido is not None else pedido_data.get("codigo_pedido")
+    if not resolved_code and pedido_data.get("pedido_id") is not None:
+        resolved_code = f"AG-{int(pedido_data['pedido_id']):04d}"
+    return pedido_data, raw_phone, resolved_name, resolved_code
+
+
+def _dispatch_whatsapp_payload(payload: dict, cfg: dict, resolved_code: str | None) -> dict:
+    """Ejecuta el envío HTTP tolerante a fallos hacia Meta Graph API."""
+    url = f"https://graph.facebook.com/{cfg['api_version']}/{cfg['phone_number_id']}/messages"
+    headers = {
+        "Authorization": f"Bearer {cfg['access_token']}",
+        "Content-Type": "application/json",
+    }
+
+    response = requests.post(
+        url,
+        headers=headers,
+        json=payload,
+        timeout=cfg["timeout"],
+    )
+
+    status_code = getattr(response, "status_code", 0)
+    if 200 <= status_code < 300:
+        try:
+            resp_json = response.json()
+            messages = resp_json.get("messages") if isinstance(resp_json, dict) else None
+            message_id = messages[0].get("id") if isinstance(messages, list) and messages else None
+            logger.info(
+                "WhatsApp enviado para pedido %s (template=%s, message_id=%s)",
+                resolved_code,
+                payload.get("template", {}).get("name"),
+                message_id,
+            )
+        except Exception:
+            logger.info("WhatsApp enviado para pedido %s", resolved_code)
+        return {"sent": True, "reason": None}
+
+    reason = _extract_meta_error_reason(response)
+    template_info = payload.get("template") if isinstance(payload, dict) else {}
+    template_name = template_info.get("name") if isinstance(template_info, dict) else None
+    template_lang = (
+        template_info.get("language", {}).get("code")
+        if isinstance(template_info, dict) and isinstance(template_info.get("language"), dict)
+        else None
+    )
+    logger.warning(
+        "Fallo al enviar WhatsApp para pedido %s (template=%s, lang=%s): %s",
+        resolved_code,
+        template_name,
+        template_lang,
+        reason,
+    )
+    return {"sent": False, "reason": reason}
+
+
 def send_order_status_whatsapp(
     pedido: dict | None = None,
     *,
@@ -307,23 +476,21 @@ def send_order_status_whatsapp(
     """
     try:
         if not is_whatsapp_configured():
-            return {
-                "sent": False,
-                "reason": "Notificaciones de WhatsApp no configuradas en el servidor.",
-            }
+            reason = "Notificaciones de WhatsApp no configuradas en el servidor."
+            logger.warning("WhatsApp omitido (cambio de estado): %s", reason)
+            return {"sent": False, "reason": reason}
 
         if requests is None:
-            return {
-                "sent": False,
-                "reason": "La librería 'requests' no está instalada en el backend.",
-            }
+            reason = "La librería 'requests' no está instalada en el backend."
+            logger.warning("WhatsApp omitido (cambio de estado): %s", reason)
+            return {"sent": False, "reason": reason}
 
-        pedido_data = pedido if isinstance(pedido, dict) else {}
-        raw_phone = cliente_telefono if cliente_telefono is not None else pedido_data.get("cliente_telefono")
-        resolved_name = cliente_nombre if cliente_nombre is not None else pedido_data.get("cliente_nombre")
-        resolved_code = codigo_pedido if codigo_pedido is not None else pedido_data.get("codigo_pedido")
-        if not resolved_code and pedido_data.get("pedido_id") is not None:
-            resolved_code = f"AG-{int(pedido_data['pedido_id']):04d}"
+        pedido_data, raw_phone, resolved_name, resolved_code = _resolve_common_order_fields(
+            pedido,
+            cliente_telefono=cliente_telefono,
+            cliente_nombre=cliente_nombre,
+            codigo_pedido=codigo_pedido,
+        )
         resolved_status = estado if estado is not None else pedido_data.get("estado")
         resolved_delivery_date = (
             fecha_entrega if fecha_entrega is not None else pedido_data.get("fecha_entrega")
@@ -332,16 +499,10 @@ def send_order_status_whatsapp(
         cfg = get_whatsapp_config()
         to_phone = normalize_phone_e164(raw_phone, country_code=cfg["default_country_code"])
         if not to_phone:
-            return {
-                "sent": False,
-                "reason": "El cliente no tiene un número de teléfono válido para WhatsApp.",
-            }
+            reason = "El cliente no tiene un número de teléfono válido para WhatsApp."
+            logger.warning("WhatsApp omitido para pedido %s: %s", resolved_code, reason)
+            return {"sent": False, "reason": reason}
 
-        url = f"https://graph.facebook.com/{cfg['api_version']}/{cfg['phone_number_id']}/messages"
-        headers = {
-            "Authorization": f"Bearer {cfg['access_token']}",
-            "Content-Type": "application/json",
-        }
         payload = build_order_status_template_payload(
             to_phone=to_phone,
             cliente_nombre=resolved_name,
@@ -351,32 +512,7 @@ def send_order_status_whatsapp(
             template_name=cfg["template_name"],
             template_lang=cfg["template_lang"],
         )
-
-        response = requests.post(
-            url,
-            headers=headers,
-            json=payload,
-            timeout=cfg["timeout"],
-        )
-
-        status_code = getattr(response, "status_code", 0)
-        if 200 <= status_code < 300:
-            try:
-                resp_json = response.json()
-                messages = resp_json.get("messages") if isinstance(resp_json, dict) else None
-                message_id = messages[0].get("id") if isinstance(messages, list) and messages else None
-                logger.info(
-                    "WhatsApp enviado para pedido %s (message_id=%s)",
-                    resolved_code,
-                    message_id,
-                )
-            except Exception:
-                logger.info("WhatsApp enviado para pedido %s", resolved_code)
-            return {"sent": True, "reason": None}
-
-        reason = _extract_meta_error_reason(response)
-        logger.warning("Fallo al enviar WhatsApp para pedido %s: %s", resolved_code, reason)
-        return {"sent": False, "reason": reason}
+        return _dispatch_whatsapp_payload(payload, cfg, resolved_code)
 
     except Exception as exc:
         if _is_timeout_exception(exc):
@@ -384,4 +520,157 @@ def send_order_status_whatsapp(
         else:
             reason = "No se pudo conectar con la API de WhatsApp."
         logger.warning("Excepción al enviar WhatsApp: %s", exc)
+        return {"sent": False, "reason": reason}
+
+
+def send_order_confirmed_whatsapp(
+    pedido: dict | None = None,
+    *,
+    cliente_telefono: str | None = None,
+    cliente_nombre: str | None = None,
+    codigo_pedido: str | None = None,
+    monto_total=None,
+    fecha_entrega=None,
+) -> dict:
+    """Envía la notificación de confirmación de pedido recién creado vía Meta WhatsApp Cloud API.
+
+    Es tolerante a fallos: nunca lanza excepciones hacia el flujo de creación del pedido.
+    Retorna siempre: ``{"sent": bool, "reason": str | None}``.
+    """
+    try:
+        if not is_whatsapp_configured():
+            reason = "Notificaciones de WhatsApp no configuradas en el servidor."
+            logger.warning("WhatsApp omitido (confirmación): %s", reason)
+            return {"sent": False, "reason": reason}
+
+        if requests is None:
+            reason = "La librería 'requests' no está instalada en el backend."
+            logger.warning("WhatsApp omitido (confirmación): %s", reason)
+            return {"sent": False, "reason": reason}
+
+        pedido_data, raw_phone, resolved_name, resolved_code = _resolve_common_order_fields(
+            pedido,
+            cliente_telefono=cliente_telefono,
+            cliente_nombre=cliente_nombre,
+            codigo_pedido=codigo_pedido,
+        )
+        resolved_total = monto_total if monto_total is not None else pedido_data.get("monto_total")
+        resolved_delivery_date = (
+            fecha_entrega if fecha_entrega is not None else pedido_data.get("fecha_entrega")
+        )
+
+        cfg = get_whatsapp_config()
+        to_phone = normalize_phone_e164(raw_phone, country_code=cfg["default_country_code"])
+        if not to_phone:
+            reason = "El cliente no tiene un número de teléfono válido para WhatsApp."
+            logger.warning("WhatsApp omitido para pedido %s: %s", resolved_code, reason)
+            return {"sent": False, "reason": reason}
+
+        if cfg["template_confirmed"] == cfg["template_name"]:
+            payload = build_order_status_template_payload(
+                to_phone=to_phone,
+                cliente_nombre=resolved_name,
+                codigo_pedido=resolved_code,
+                estado="Confirmado (En preparación)",
+                fecha_entrega=resolved_delivery_date,
+                template_name=cfg["template_confirmed"],
+                template_lang=cfg["template_lang"],
+            )
+        else:
+            payload = build_order_confirmed_template_payload(
+                to_phone=to_phone,
+                cliente_nombre=resolved_name,
+                codigo_pedido=resolved_code,
+                monto_total=resolved_total,
+                fecha_entrega=resolved_delivery_date,
+                template_name=cfg["template_confirmed"],
+                template_lang=cfg["template_lang"],
+            )
+        return _dispatch_whatsapp_payload(payload, cfg, resolved_code)
+
+    except Exception as exc:
+        if _is_timeout_exception(exc):
+            reason = "Tiempo de espera agotado al contactar la API de WhatsApp."
+        else:
+            reason = "No se pudo conectar con la API de WhatsApp."
+        logger.warning("Excepción al enviar WhatsApp de confirmación: %s", exc)
+        return {"sent": False, "reason": reason}
+
+
+def send_order_cancelled_whatsapp(
+    pedido: dict | None = None,
+    *,
+    cliente_telefono: str | None = None,
+    cliente_nombre: str | None = None,
+    codigo_pedido: str | None = None,
+    motivo: str | None = None,
+    fecha_entrega=None,
+) -> dict:
+    """Envía la notificación de pedido cancelado vía Meta WhatsApp Cloud API.
+
+    Es tolerante a fallos: nunca lanza excepciones hacia el flujo de guardado en base de datos.
+    Retorna siempre: ``{"sent": bool, "reason": str | None}``.
+    """
+    try:
+        if not is_whatsapp_configured():
+            reason = "Notificaciones de WhatsApp no configuradas en el servidor."
+            logger.warning("WhatsApp omitido (cancelación): %s", reason)
+            return {"sent": False, "reason": reason}
+
+        if requests is None:
+            reason = "La librería 'requests' no está instalada en el backend."
+            logger.warning("WhatsApp omitido (cancelación): %s", reason)
+            return {"sent": False, "reason": reason}
+
+        pedido_data, raw_phone, resolved_name, resolved_code = _resolve_common_order_fields(
+            pedido,
+            cliente_telefono=cliente_telefono,
+            cliente_nombre=cliente_nombre,
+            codigo_pedido=codigo_pedido,
+        )
+        resolved_reason = (
+            motivo
+            if motivo is not None
+            else pedido_data.get("motivo_cancelacion") or pedido_data.get("motivo")
+        )
+        resolved_delivery_date = (
+            fecha_entrega if fecha_entrega is not None else pedido_data.get("fecha_entrega")
+        )
+
+        cfg = get_whatsapp_config()
+        to_phone = normalize_phone_e164(raw_phone, country_code=cfg["default_country_code"])
+        if not to_phone:
+            reason = "El cliente no tiene un número de teléfono válido para WhatsApp."
+            logger.warning("WhatsApp omitido para pedido %s: %s", resolved_code, reason)
+            return {"sent": False, "reason": reason}
+
+        if cfg["template_cancelled"] == cfg["template_name"]:
+            cleaned_reason = _sanitize_template_param(resolved_reason, "")
+            status_text = f"Cancelado ({cleaned_reason})" if cleaned_reason else "CANCELADO"
+            payload = build_order_status_template_payload(
+                to_phone=to_phone,
+                cliente_nombre=resolved_name,
+                codigo_pedido=resolved_code,
+                estado=status_text,
+                fecha_entrega=resolved_delivery_date,
+                template_name=cfg["template_cancelled"],
+                template_lang=cfg["template_lang"],
+            )
+        else:
+            payload = build_order_cancelled_template_payload(
+                to_phone=to_phone,
+                cliente_nombre=resolved_name,
+                codigo_pedido=resolved_code,
+                motivo=resolved_reason,
+                template_name=cfg["template_cancelled"],
+                template_lang=cfg["template_lang"],
+            )
+        return _dispatch_whatsapp_payload(payload, cfg, resolved_code)
+
+    except Exception as exc:
+        if _is_timeout_exception(exc):
+            reason = "Tiempo de espera agotado al contactar la API de WhatsApp."
+        else:
+            reason = "No se pudo conectar con la API de WhatsApp."
+        logger.warning("Excepción al enviar WhatsApp de cancelación: %s", exc)
         return {"sent": False, "reason": reason}

@@ -1,0 +1,11 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--az-bg-canvas);
+  color: var(--az-text-primary);
+}
+
+.main {
+  flex: 1;
+}

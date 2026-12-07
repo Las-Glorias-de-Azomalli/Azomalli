@@ -13,7 +13,12 @@ from app.services import (
     TransicionEstadoInvalida,
 )
 from app.models.pedido import Pedido
-from app.whatsapp_service import send_order_status_whatsapp
+from app.models.enums import EstadoPedido
+from app.whatsapp_service import (
+    send_order_status_whatsapp,
+    send_order_confirmed_whatsapp,
+    send_order_cancelled_whatsapp,
+)
 
 orders_bp = Blueprint('orders', __name__)
 
@@ -99,11 +104,19 @@ def create():
             lugar_entrega=lugar_entrega,
             pago=pago
         )
+        try:
+            whatsapp_notification = send_order_confirmed_whatsapp(nuevo_pedido)
+        except Exception:
+            whatsapp_notification = {
+                "sent": False,
+                "reason": "Error inesperado al enviar la notificación de WhatsApp.",
+            }
         return jsonify({
             "success": True,
             "message": "¡Pedido realizado con éxito!",
             "pedido": nuevo_pedido,
-            "order_id": f"GLO-{nuevo_pedido['pedido_id']:04d}"
+            "order_id": f"GLO-{nuevo_pedido['pedido_id']:04d}",
+            "whatsapp_notification": whatsapp_notification,
         }), 201
     except ValueError as e:
         return jsonify({"error": str(e), "success": False}), 400
@@ -199,6 +212,10 @@ def change_order_status(pedido_id):
               type: string
               enum: [PENDIENTE, LISTO_PARA_RECOGER, ENTREGADO, CANCELADO]
               example: "LISTO_PARA_RECOGER"
+            motivo:
+              type: string
+              description: Motivo opcional de cancelación (utilizado en la plantilla de WhatsApp al marcar como CANCELADO)
+              example: "Producto agotado"
     responses:
       200:
         description: Estado actualizado (o sin cambios si ya tenía ese estado).
@@ -219,6 +236,7 @@ def change_order_status(pedido_id):
 
     data = request.get_json(silent=True) or {}
     nuevo_estado = data.get('estado')
+    motivo_cancelacion = data.get('motivo') or data.get('motivo_cancelacion')
     if not nuevo_estado:
         return jsonify({"success": False, "error": "El campo 'estado' es obligatorio."}), 400
 
@@ -246,7 +264,13 @@ def change_order_status(pedido_id):
     estado_cambio = estado_anterior is not None and estado_anterior != pedido["estado"]
     if estado_cambio:
         try:
-            whatsapp_notification = send_order_status_whatsapp(pedido)
+            if pedido["estado"] == EstadoPedido.CANCELADO.value:
+                whatsapp_notification = send_order_cancelled_whatsapp(
+                    pedido,
+                    motivo=motivo_cancelacion,
+                )
+            else:
+                whatsapp_notification = send_order_status_whatsapp(pedido)
         except Exception:
             whatsapp_notification = {
                 "sent": False,

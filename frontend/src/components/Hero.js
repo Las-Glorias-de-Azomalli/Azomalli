@@ -1,6 +1,15 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight, ShoppingBag, Sparkles } from 'lucide-react';
+import {
+  fadeInUpVariants,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './Hero.module.css';
 
 export function Hero({ onExploreClick, onViewCart }) {
+  const shouldReduceMotion = useReducedMotion();
+
   const handleScrollToCatalog = (e) => {
     e.preventDefault();
     if (onExploreClick) {
@@ -9,61 +18,87 @@ export function Hero({ onExploreClick, onViewCart }) {
     }
     const el = document.getElementById('catalogo');
     if (el) {
-      const navbarOffset = 112;
+      const navbarOffset = 92;
       const elementPosition = el.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - navbarOffset;
+      const offsetPosition =
+        elementPosition + window.pageYOffset - navbarOffset;
       window.scrollTo({
         top: offsetPosition,
-        behavior: 'smooth'
+        behavior: 'smooth',
       });
     }
   };
 
+  const motionProps = getAccessibleVariants(
+    fadeInUpVariants,
+    shouldReduceMotion
+  );
+
   return (
-    <section className="hero-section">
-      <div className="hero-container">
+    <section className={styles.section}>
+      <div className={styles.container}>
         {/* Columna Izquierda: Mensaje y Acción */}
-        <div className="hero-content">
-          <h1 className="hero-title">
-            Pan...<br />
-            ¡Que sabe a Gloria!
+        <motion.div
+          className={styles.content}
+          variants={motionProps}
+          initial="hidden"
+          animate="visible"
+        >
+          <span className={styles.eyebrow}>
+            <Sparkles size={13} strokeWidth={2} aria-hidden="true" />
+            <span>Panadería 100% casera y artesanal</span>
+          </span>
+
+          <h1 className={styles.title}>
+            Pan...
+            <br />
+            <span className={styles.titleAccent}>¡Que sabe a Gloria!</span>
           </h1>
-          <p className="hero-description">
-            Explora el catálogo, selecciona tus panes artesanales favoritos y realiza tu encargo para disfrutar del mejor sabor recién horneado.
+
+          <p className={styles.description}>
+            Explora el catálogo, selecciona tus panes artesanales favoritos y
+            realiza tu encargo para disfrutar del mejor sabor recién horneado.
           </p>
 
-          <div className="hero-actions">
+          <div className={styles.actions}>
             <a
               href="#catalogo"
-              className="btn-primary"
+              className={styles.primaryBtn}
               id="hero-explore-btn"
               onClick={handleScrollToCatalog}
             >
               <span>Explorar catálogo</span>
+              <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
             </a>
             {onViewCart && (
               <button
                 type="button"
-                className="btn-hero-cart-link"
+                className={styles.secondaryBtn}
                 id="hero-view-cart-btn"
                 onClick={onViewCart}
               >
-                Ver carrito
+                <ShoppingBag size={16} strokeWidth={1.85} aria-hidden="true" />
+                <span>Ver carrito</span>
               </button>
             )}
           </div>
-        </div>
+        </motion.div>
 
         {/* Columna Derecha: Imagen Protagonista */}
-        <div className="hero-visual">
-          <div className="hero-image-wrapper">
+        <motion.div
+          className={styles.visual}
+          variants={motionProps}
+          initial="hidden"
+          animate="visible"
+        >
+          <div className={styles.imageFrame}>
             <img
               src="/images/hero_conchas.png"
               alt="Conchas artesanales Las Glorias de Azomalli"
-              className="hero-main-img"
+              className={styles.image}
             />
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

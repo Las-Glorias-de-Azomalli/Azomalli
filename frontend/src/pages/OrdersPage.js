@@ -1,7 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ArrowUpRight,
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Table2,
+} from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import { fetchUserOrders } from '../services/orderService';
+import styles from './OrdersPage.module.css';
 
 export const DEMO_ORDERS = [
   {
@@ -15,7 +24,7 @@ export const DEMO_ORDERS = [
     lugar_entrega: 'Panadería',
     estado: 'PENDIENTE',
     pago: 'Tarjeta',
-    monto_total: 296.00,
+    monto_total: 296.0,
     total_piezas: 7,
     detalles: [
       {
@@ -23,53 +32,56 @@ export const DEMO_ORDERS = [
         pedido_id: 1048,
         producto_id: 2,
         producto_nombre: 'Conchas',
-        producto_imagen_url: 'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/concha_mantequilla.jpg',
+        producto_imagen_url:
+          'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/concha_mantequilla.jpg',
         producto_categoria: 'DULCE',
         producto_es_personalizable: true,
-        producto_precio_base: 22.00,
+        producto_precio_base: 22.0,
         cantidad: 4,
-        precio_unitario: 25.00,
-        subtotal: 100.00,
+        precio_unitario: 25.0,
+        subtotal: 100.0,
         sabor: { opcion: 'Vainilla' },
         topping: { opcion: 'Chispas' },
         relleno: { opcion: 'Sin relleno' },
-        notas: 'Demo: sin azúcar extra en la superficie.'
+        notas: 'Demo: sin azúcar extra en la superficie.',
       },
       {
         detalle_pedido_id: 2,
         pedido_id: 1048,
         producto_id: 4,
         producto_nombre: 'Roles de canela',
-        producto_imagen_url: 'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981332/roles_canela.jpg',
+        producto_imagen_url:
+          'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981332/roles_canela.jpg',
         producto_categoria: 'DULCE',
         producto_es_personalizable: false,
-        producto_precio_base: 38.00,
+        producto_precio_base: 38.0,
         cantidad: 2,
-        precio_unitario: 38.00,
-        subtotal: 76.00,
+        precio_unitario: 38.0,
+        subtotal: 76.0,
         sabor: null,
         topping: null,
         relleno: null,
-        notas: null
+        notas: null,
       },
       {
         detalle_pedido_id: 3,
         pedido_id: 1048,
         producto_id: 7,
         producto_nombre: 'Panqué casero',
-        producto_imagen_url: 'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981332/pan_mantequilla.jpg',
+        producto_imagen_url:
+          'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981332/pan_mantequilla.jpg',
         producto_categoria: 'DULCE',
         producto_es_personalizable: false,
-        producto_precio_base: 120.00,
+        producto_precio_base: 120.0,
         cantidad: 1,
-        precio_unitario: 120.00,
-        subtotal: 120.00,
+        precio_unitario: 120.0,
+        subtotal: 120.0,
         sabor: null,
         topping: null,
         relleno: null,
-        notas: null
-      }
-    ]
+        notas: null,
+      },
+    ],
   },
   {
     pedido_id: 1044,
@@ -82,7 +94,7 @@ export const DEMO_ORDERS = [
     lugar_entrega: 'Panadería',
     estado: 'ENTREGADO',
     pago: 'Efectivo',
-    monto_total: 240.00,
+    monto_total: 240.0,
     total_piezas: 2,
     detalles: [
       {
@@ -90,19 +102,20 @@ export const DEMO_ORDERS = [
         pedido_id: 1044,
         producto_id: 1,
         producto_nombre: 'Pay',
-        producto_imagen_url: 'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/pay_pina.jpg',
+        producto_imagen_url:
+          'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/pay_pina.jpg',
         producto_categoria: 'DULCE',
         producto_es_personalizable: true,
-        producto_precio_base: 120.00,
+        producto_precio_base: 120.0,
         cantidad: 2,
-        precio_unitario: 120.00,
-        subtotal: 240.00,
+        precio_unitario: 120.0,
+        subtotal: 240.0,
         sabor: { opcion: 'Piña' },
         topping: null,
         relleno: null,
-        notas: null
-      }
-    ]
+        notas: null,
+      },
+    ],
   },
   {
     pedido_id: 1038,
@@ -115,7 +128,7 @@ export const DEMO_ORDERS = [
     lugar_entrega: 'Panadería',
     estado: 'ENTREGADO',
     pago: 'Transferencia',
-    monto_total: 126.00,
+    monto_total: 126.0,
     total_piezas: 4,
     detalles: [
       {
@@ -123,30 +136,51 @@ export const DEMO_ORDERS = [
         pedido_id: 1038,
         producto_id: 5,
         producto_nombre: 'Bollitos Integrales',
-        producto_imagen_url: 'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/bollito_relleno.jpg',
+        producto_imagen_url:
+          'https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/bollito_relleno.jpg',
         producto_categoria: 'DULCE',
         producto_es_personalizable: false,
-        producto_precio_base: 31.50,
+        producto_precio_base: 31.5,
         cantidad: 4,
-        precio_unitario: 31.50,
-        subtotal: 126.00,
+        precio_unitario: 31.5,
+        subtotal: 126.0,
         sabor: null,
         topping: null,
         relleno: null,
-        notas: null
-      }
-    ]
-  }
+        notas: null,
+      },
+    ],
+  },
 ];
 
 const SPANISH_MONTHS = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
 ];
 
 const SPANISH_MONTHS_SHORT = [
-  'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-  'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
 ];
 
 const WEEKDAY_NAMES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -167,7 +201,7 @@ export function formatOrderDate(dateString) {
 export function formatPrice(amount) {
   return new Intl.NumberFormat('es-MX', {
     style: 'currency',
-    currency: 'MXN'
+    currency: 'MXN',
   }).format(amount ?? 0);
 }
 
@@ -228,13 +262,14 @@ export function groupOrdersByDeliveryDate(orderList) {
 
     return {
       dateKey,
-      dateLabel: dateKey !== 'sin-fecha' ? formatOrderDate(dateKey) : 'Fecha por confirmar',
+      dateLabel:
+        dateKey !== 'sin-fecha' ? formatOrderDate(dateKey) : 'Fecha por confirmar',
       orders: groupOrders,
       isMultiOrder: groupOrders.length > 1,
       totalPieces,
       dayTotal: Math.round(dayTotal * 100) / 100,
       hasCancelled,
-      inProgressCount
+      inProgressCount,
     };
   });
 }
@@ -245,34 +280,34 @@ export function getStatusInfo(status) {
     return {
       label: 'En preparación',
       badgeClass: 'status-badge-preparing',
-      isInProgress: true
+      isInProgress: true,
     };
   }
   if (s === 'LISTO_PARA_RECOGER') {
     return {
       label: 'Listo para recoger',
       badgeClass: 'status-badge-ready',
-      isInProgress: true
+      isInProgress: true,
     };
   }
   if (s === 'ENTREGADO') {
     return {
       label: 'Entregado',
       badgeClass: 'status-badge-delivered',
-      isInProgress: false
+      isInProgress: false,
     };
   }
   if (s === 'CANCELADO') {
     return {
       label: 'Cancelado',
       badgeClass: 'status-badge-cancelled',
-      isInProgress: false
+      isInProgress: false,
     };
   }
   return {
     label: status || 'Pendiente',
     badgeClass: 'status-badge-preparing',
-    isInProgress: true
+    isInProgress: true,
   };
 }
 
@@ -296,10 +331,8 @@ export function getInitialCalendarDate(orderList) {
     return null;
   };
 
-  // 1. Filtrar pedidos activos (en preparación / pendientes)
   const activeOrders = orderList.filter((o) => getStatusInfo(o.estado).isInProgress);
 
-  // Buscar el pedido activo más antiguo
   if (activeOrders.length > 0) {
     const sortedActive = [...activeOrders].sort((a, b) => {
       const da = parseOrderDate(a);
@@ -316,7 +349,6 @@ export function getInitialCalendarDate(orderList) {
     }
   }
 
-  // Si no hay pedidos activos, buscar el pedido más antiguo de todos los registrados
   const sortedAll = [...orderList].sort((a, b) => {
     const da = parseOrderDate(a);
     const db = parseOrderDate(b);
@@ -334,23 +366,31 @@ export function getInitialCalendarDate(orderList) {
   return new Date();
 }
 
+function getStatusStyleClass(badgeClass) {
+  if (badgeClass === 'status-badge-ready') return styles.statusReady;
+  if (badgeClass === 'status-badge-delivered') return styles.statusDelivered;
+  if (badgeClass === 'status-badge-cancelled') return styles.statusCancelled;
+  return styles.statusPreparing;
+}
+
 export function OrdersPage({
   cartCount = 0,
   onOpenCart,
   onNavigate,
   initialOrders = null,
   initialView = 'table',
-  initialStatus = 'todos'
+  initialStatus = 'todos',
 }) {
   const { user, token, isAuthenticated } = useAuth();
   const [orders, setOrders] = useState(initialOrders || []);
   const [loading, setLoading] = useState(!initialOrders);
-  const [currentView, setCurrentView] = useState(initialView); // 'table' | 'calendar'
-  const [statusFilter, setStatusFilter] = useState(initialStatus); // 'todos' | 'en_curso'
+  const [currentView, setCurrentView] = useState(initialView);
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [collapsedDates, setCollapsedDates] = useState({});
 
-  // Para navegación de calendario: empezar desde el mes del pedido activo más antiguo
-  const [calendarDate, setCalendarDate] = useState(() => getInitialCalendarDate(initialOrders));
+  const [calendarDate, setCalendarDate] = useState(() =>
+    getInitialCalendarDate(initialOrders)
+  );
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -396,7 +436,12 @@ export function OrdersPage({
     loadOrders(false);
 
     const handleRefresh = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'hidden'
+      ) {
+        return;
+      }
       loadOrders(true);
     };
 
@@ -414,14 +459,13 @@ export function OrdersPage({
     ? user.nombre || (user.email ? user.email.split('@')[0] : 'Usuario')
     : 'Usuario';
 
-  // Cálculos de conteo
-  const inProgressCount = useMemo(() => {
-    return orders.filter((o) => getStatusInfo(o.estado).isInProgress).length;
-  }, [orders]);
+  const inProgressCount = useMemo(
+    () => orders.filter((o) => getStatusInfo(o.estado).isInProgress).length,
+    [orders]
+  );
 
   const totalOrdersCount = orders.length;
 
-  // Filtrado por estado
   const filteredOrders = useMemo(() => {
     if (statusFilter === 'en_curso') {
       return orders.filter((o) => getStatusInfo(o.estado).isInProgress);
@@ -429,25 +473,23 @@ export function OrdersPage({
     return orders;
   }, [orders, statusFilter]);
 
-  // Agrupación por fecha de entrega para la vista de tabla
-  const tableOrderGroups = useMemo(() => {
-    return groupOrdersByDeliveryDate(filteredOrders);
-  }, [filteredOrders]);
+  const tableOrderGroups = useMemo(
+    () => groupOrdersByDeliveryDate(filteredOrders),
+    [filteredOrders]
+  );
 
   const toggleDateGroup = (dateKey) => {
     setCollapsedDates((prev) => ({
       ...prev,
-      [dateKey]: !prev[dateKey]
+      [dateKey]: !prev[dateKey],
     }));
   };
 
-  // Construcción de la matriz para el calendario
   const currentYear = calendarDate.getFullYear();
   const currentMonth = calendarDate.getMonth();
 
   const calendarGrid = useMemo(() => {
     const firstDayOfWeek = new Date(currentYear, currentMonth, 1).getDay();
-    // En JS 0 es domingo, ajustar para que lunes sea 0
     const startOffset = firstDayOfWeek === 0 ? 6 : firstDayOfWeek - 1;
 
     const totalDaysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
@@ -455,7 +497,6 @@ export function OrdersPage({
 
     const cells = [];
 
-    // Días del mes anterior
     for (let i = startOffset - 1; i >= 0; i--) {
       const dayNum = prevMonthDays - i;
       const dateObj = new Date(currentYear, currentMonth - 1, dayNum);
@@ -464,22 +505,20 @@ export function OrdersPage({
         dayNumber: dayNum,
         isCurrentMonth: false,
         isoDate: isoStr,
-        displayLabel: `${dayNum} ${SPANISH_MONTHS_SHORT[dateObj.getMonth()]}`
+        displayLabel: `${dayNum} ${SPANISH_MONTHS_SHORT[dateObj.getMonth()]}`,
       });
     }
 
-    // Días del mes actual
     for (let i = 1; i <= totalDaysInMonth; i++) {
       const isoStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
       cells.push({
         dayNumber: i,
         isCurrentMonth: true,
         isoDate: isoStr,
-        displayLabel: String(i)
+        displayLabel: String(i),
       });
     }
 
-    // Días del mes siguiente para completar la semana (múltiplo de 7)
     const remaining = (7 - (cells.length % 7)) % 7;
     for (let i = 1; i <= remaining; i++) {
       const dateObj = new Date(currentYear, currentMonth + 1, i);
@@ -488,14 +527,13 @@ export function OrdersPage({
         dayNumber: i,
         isCurrentMonth: false,
         isoDate: isoStr,
-        displayLabel: `${i} ${SPANISH_MONTHS_SHORT[dateObj.getMonth()]}`
+        displayLabel: `${i} ${SPANISH_MONTHS_SHORT[dateObj.getMonth()]}`,
       });
     }
 
     return cells;
   }, [currentYear, currentMonth]);
 
-  // Agrupar pedidos por fecha de entrega
   const ordersByDate = useMemo(() => {
     const map = {};
     filteredOrders.forEach((o) => {
@@ -508,20 +546,20 @@ export function OrdersPage({
     return map;
   }, [filteredOrders]);
 
-  // Pedidos visibles en la cuadrícula
-  const visibleDatesSet = useMemo(() => {
-    return new Set(calendarGrid.map((c) => c.isoDate));
-  }, [calendarGrid]);
+  const visibleDatesSet = useMemo(
+    () => new Set(calendarGrid.map((c) => c.isoDate)),
+    [calendarGrid]
+  );
 
-  // Pedidos que están fuera de la cuadrícula visible del mes actual
-  const complementaryOrders = useMemo(() => {
-    return filteredOrders.filter((o) => {
-      const d = (o.fecha_entrega || '').split('T')[0];
-      return !visibleDatesSet.has(d);
-    });
-  }, [filteredOrders, visibleDatesSet]);
+  const complementaryOrders = useMemo(
+    () =>
+      filteredOrders.filter((o) => {
+        const d = (o.fecha_entrega || '').split('T')[0];
+        return !visibleDatesSet.has(d);
+      }),
+    [filteredOrders, visibleDatesSet]
+  );
 
-  // Total de entregas en el mes mostrado en el calendario
   const currentMonthOrdersCount = useMemo(() => {
     const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
     return Object.entries(ordersByDate).reduce((sum, [dateKey, list]) => {
@@ -554,43 +592,47 @@ export function OrdersPage({
   }
 
   return (
-    <div className="azomalli-app orders-page-view">
-      <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+    <div className={styles.page}>
+      <Navbar
+        cartCount={cartCount}
+        onOpenCart={onOpenCart}
+        onNavigate={onNavigate}
+      />
 
-      <main className="orders-main-wrapper">
-        <div className="orders-container">
-          {/* Encabezado de página (Figma 81:34) */}
-          <div className="orders-page-header">
-            <div className="orders-title-group">
-              <span className="orders-eyebrow">DE NUESTRAS MANOS A TU MESA</span>
-              <h1 className="orders-headline">Mis pedidos</h1>
-              <p className="orders-lead">
+      <main id="main-content" tabIndex={-1} className={styles.main}>
+        <div className={styles.container}>
+          {/* Encabezado de página */}
+          <div className={styles.header}>
+            <div className={styles.titleGroup}>
+              <span className={styles.eyebrow}>DE NUESTRAS MANOS A TU MESA</span>
+              <h1 className={styles.headline}>Mis pedidos</h1>
+              <p className={styles.lead}>
                 Consulta tu historial y descubre cómo va tu próximo antojo.
               </p>
             </div>
 
             <button
               type="button"
-              className="btn-explore-catalog"
+              className={styles.exploreBtn}
               id="btn-explore-catalog"
               onClick={() => onNavigate && onNavigate('/catalogo')}
             >
               <span>Explorar catálogo</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="7" y1="17" x2="17" y2="7"></line>
-                <polyline points="7 7 17 7 17 17"></polyline>
-              </svg>
+              <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
 
-          {/* Historial y seguimiento (Figma 81:43) */}
-          <div className="orders-controls-section">
-            <div className="orders-filters-row">
-              {/* Filtros de estado (Figma 81:45) */}
-              <div className="orders-pill-group status-filter-group" role="tablist" aria-label="Filtro por estado de pedido">
+          {/* Controles de filtro y vista */}
+          <div className={styles.controlsSection}>
+            <div className={styles.filtersRow}>
+              <div
+                className={styles.pillGroup}
+                role="tablist"
+                aria-label="Filtro por estado de pedido"
+              >
                 <button
                   type="button"
-                  className={`orders-pill-btn ${statusFilter === 'todos' ? 'is-active' : ''}`}
+                  className={`${styles.pillBtn} ${statusFilter === 'todos' ? styles.pillBtnActive : ''}`}
                   id="filter-all-orders-btn"
                   onClick={() => setStatusFilter('todos')}
                   role="tab"
@@ -600,7 +642,7 @@ export function OrdersPage({
                 </button>
                 <button
                   type="button"
-                  className={`orders-pill-btn ${statusFilter === 'en_curso' ? 'is-active' : ''}`}
+                  className={`${styles.pillBtn} ${statusFilter === 'en_curso' ? styles.pillBtnActive : ''}`}
                   id="filter-active-orders-btn"
                   onClick={() => setStatusFilter('en_curso')}
                   role="tab"
@@ -610,60 +652,64 @@ export function OrdersPage({
                 </button>
               </div>
 
-              {/* Selector de vista: Tabla / Calendario (Figma 81:50) */}
-              <div className="orders-view-controls">
-                <div className="orders-pill-group view-selector-group" role="tablist" aria-label="Selector de visualización">
-                  <button
-                    type="button"
-                    className={`orders-pill-btn ${currentView === 'table' ? 'is-active' : ''}`}
-                    id="view-table-btn"
-                    onClick={() => setCurrentView('table')}
-                    role="tab"
-                    aria-selected={currentView === 'table'}
-                  >
-                    Tabla
-                  </button>
-                  <button
-                    type="button"
-                    className={`orders-pill-btn ${currentView === 'calendar' ? 'is-active' : ''}`}
-                    id="view-calendar-btn"
-                    onClick={() => setCurrentView('calendar')}
-                    role="tab"
-                    aria-selected={currentView === 'calendar'}
-                  >
-                    Calendario
-                  </button>
-                </div>
+              <div
+                className={styles.pillGroup}
+                role="tablist"
+                aria-label="Selector de visualización"
+              >
+                <button
+                  type="button"
+                  className={`${styles.pillBtn} ${currentView === 'table' ? styles.pillBtnActive : ''}`}
+                  id="view-table-btn"
+                  onClick={() => setCurrentView('table')}
+                  role="tab"
+                  aria-selected={currentView === 'table'}
+                >
+                  <Table2 size={15} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Tabla</span>
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.pillBtn} ${currentView === 'calendar' ? styles.pillBtnActive : ''}`}
+                  id="view-calendar-btn"
+                  onClick={() => setCurrentView('calendar')}
+                  role="tab"
+                  aria-selected={currentView === 'calendar'}
+                >
+                  <Calendar size={15} strokeWidth={1.85} aria-hidden="true" />
+                  <span>Calendario</span>
+                </button>
               </div>
             </div>
 
-            <p className="orders-view-caption">
-              Vista {currentView === 'table' ? 'Tabla' : 'Calendario'} activa para {displayName}.
+            <p className={styles.viewCaption}>
+              Vista {currentView === 'table' ? 'Tabla' : 'Calendario'} activa
+              para {displayName}.
             </p>
           </div>
 
-          {/* VISTA 1: TABLA (Figma 15:10586 / 81:57) */}
+          {/* VISTA 1: TABLA */}
           {currentView === 'table' && (
-            <div className="orders-table-card" id="orders-table-wrapper">
-              <div className="orders-table-header-row">
-                <span className="col-header col-id">Pedido</span>
-                <span className="col-header col-date">Fecha de pedido</span>
-                <span className="col-header col-date">Fecha de entrega</span>
-                <span className="col-header col-place">Lugar de entrega</span>
-                <span className="col-header col-status">Estado</span>
-                <span className="col-header col-payment">Pago</span>
-                <span className="col-header col-total">Total</span>
-                <span className="col-header col-action">Acción</span>
+            <div className={styles.tableCard} id="orders-table-wrapper">
+              <div className={styles.tableHeaderRow}>
+                <span>Pedido</span>
+                <span>Fecha de pedido</span>
+                <span>Fecha de entrega</span>
+                <span>Lugar de entrega</span>
+                <span>Estado</span>
+                <span>Pago</span>
+                <span>Total</span>
+                <span>Acción</span>
               </div>
 
-              <div className="orders-table-body">
+              <div className={styles.tableBody}>
                 {loading ? (
-                  <div className="orders-loading-state">
-                    <div className="orders-spinner" />
+                  <div className={styles.loadingState}>
+                    <div className={styles.spinner} />
                     <p>Cargando pedidos...</p>
                   </div>
                 ) : filteredOrders.length === 0 ? (
-                  <div className="orders-empty-state">
+                  <div className={styles.emptyState}>
                     <p>
                       {orders.length === 0
                         ? 'Aún no tienes pedidos registrados.'
@@ -672,49 +718,61 @@ export function OrdersPage({
                   </div>
                 ) : (
                   tableOrderGroups.map((group) => {
-                    const renderOrderRow = (pedido, options = {}) => {
-                      const { isGrouped = false, isLastInGroup = false } = options;
+                    const renderOrderRow = (pedido) => {
                       const st = getStatusInfo(pedido.estado);
-                      const formattedCode = pedido.codigo_pedido || `AG-${String(pedido.pedido_id).padStart(4, '0')}`;
+                      const formattedCode =
+                        pedido.codigo_pedido ||
+                        `AG-${String(pedido.pedido_id).padStart(4, '0')}`;
                       const pieces = getOrderPieces(pedido);
 
                       return (
                         <div
                           key={pedido.pedido_id}
-                          className={`orders-table-row ${isGrouped ? 'is-grouped-row' : ''} ${isLastInGroup ? 'is-last-in-group' : ''}`}
+                          className={styles.tableRow}
                           data-order-id={pedido.pedido_id}
                         >
-                          <span className="col-cell col-id order-id-stack">
-                            <span className="order-code-text">{formattedCode}</span>
+                          <span className={styles.orderIdStack}>
+                            <span className={styles.orderCode}>
+                              {formattedCode}
+                            </span>
                             {pieces > 0 && (
-                              <span className="order-code-subtext">
+                              <span className={styles.orderSubtext}>
                                 {pieces} {pieces === 1 ? 'pieza' : 'piezas'}
                               </span>
                             )}
                           </span>
-                          <span className="col-cell col-date order-date-cell">
+                          <span className={styles.dateCell}>
                             {formatOrderDate(pedido.fecha_pedido)}
                           </span>
-                          <span className={`col-cell col-date order-date-cell ${isGrouped ? 'is-grouped-date' : ''}`}>
+                          <span className={styles.dateCell}>
                             {formatOrderDate(pedido.fecha_entrega)}
                           </span>
-                          <span className="col-cell col-place order-place-cell" title={pedido.lugar_entrega || 'Panadería'}>
+                          <span
+                            className={styles.placeCell}
+                            title={pedido.lugar_entrega || 'Panadería'}
+                          >
                             {pedido.lugar_entrega || 'Panadería'}
                           </span>
-                          <span className="col-cell col-status">
-                            <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+                          <span>
+                            <span
+                              className={`${styles.statusPill} ${getStatusStyleClass(st.badgeClass)}`}
+                            >
+                              {st.label}
+                            </span>
                           </span>
-                          <span className="col-cell col-payment order-payment-cell">
+                          <span className={styles.paymentCell}>
                             {formatPaymentMethod(pedido.pago)}
                           </span>
-                          <span className="col-cell col-total order-total-cell">
+                          <span className={styles.totalCell}>
                             {formatPrice(pedido.monto_total)}
                           </span>
-                          <span className="col-cell col-action">
+                          <span>
                             <button
                               type="button"
-                              className="btn-view-order-detail"
-                              onClick={() => handleViewOrderDetail(pedido.pedido_id)}
+                              className={styles.detailBtn}
+                              onClick={() =>
+                                handleViewOrderDetail(pedido.pedido_id)
+                              }
                             >
                               Ver detalle
                             </button>
@@ -731,66 +789,59 @@ export function OrdersPage({
                     return (
                       <div
                         key={`day-group-${group.dateKey}`}
-                        className={`orders-day-group ${isCollapsed ? 'is-collapsed' : ''}`}
+                        className={styles.dayGroup}
                         data-delivery-date={group.dateKey}
                       >
-                        <div className="orders-day-group-header">
-                          <div className="orders-day-group-title-wrap">
-                            <span className="orders-day-group-icon" aria-hidden="true">
-                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                                <line x1="16" y1="2" x2="16" y2="6"></line>
-                                <line x1="8" y1="2" x2="8" y2="6"></line>
-                                <line x1="3" y1="10" x2="21" y2="10"></line>
-                              </svg>
+                        <div className={styles.dayGroupHeader}>
+                          <div className={styles.dayGroupTitleWrap}>
+                            <span
+                              className={styles.dayGroupIcon}
+                              aria-hidden="true"
+                            >
+                              <Calendar size={15} strokeWidth={2} aria-hidden="true" />
                             </span>
-                            <span className="orders-day-group-date">
+                            <span className={styles.dayGroupDate}>
                               Entregas del {group.dateLabel}
                             </span>
-                            <span className="orders-day-group-count">
+                            <span className={styles.dayGroupCount}>
                               {group.orders.length} pedidos
                             </span>
                             {group.totalPieces > 0 && (
-                              <span className="orders-day-group-meta">
-                                · {group.totalPieces} {group.totalPieces === 1 ? 'pieza' : 'piezas'}
+                              <span className={styles.dayGroupMeta}>
+                                · {group.totalPieces}{' '}
+                                {group.totalPieces === 1 ? 'pieza' : 'piezas'}
                               </span>
                             )}
                           </div>
 
-                          <div className="orders-day-group-right">
-                            <span className="orders-day-group-total">
-                              {group.hasCancelled ? 'Total activo del día:' : 'Total del día:'}{' '}
+                          <div className={styles.dayGroupRight}>
+                            <span className={styles.dayGroupTotal}>
+                              {group.hasCancelled
+                                ? 'Total activo del día:'
+                                : 'Total del día:'}{' '}
                               <strong>{formatPrice(group.dayTotal)}</strong>
                             </span>
                             <button
                               type="button"
-                              className="orders-day-group-toggle"
+                              className={styles.dayGroupToggle}
                               onClick={() => toggleDateGroup(group.dateKey)}
                               aria-expanded={!isCollapsed}
                             >
                               <span>{isCollapsed ? 'Mostrar' : 'Ocultar'}</span>
-                              <svg
-                                className={`orders-day-group-chevron ${isCollapsed ? 'is-rotated' : ''}`}
-                                width="14"
-                                height="14"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.2"
-                              >
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                              </svg>
+                              <ChevronDown
+                                size={14}
+                                strokeWidth={2.2}
+                                aria-hidden="true"
+                                className={`${styles.dayGroupChevron} ${isCollapsed ? styles.dayGroupChevronRotated : ''}`}
+                              />
                             </button>
                           </div>
                         </div>
 
                         {!isCollapsed && (
-                          <div className="orders-day-group-rows">
-                            {group.orders.map((pedido, idx) =>
-                              renderOrderRow(pedido, {
-                                isGrouped: true,
-                                isLastInGroup: idx === group.orders.length - 1
-                              })
+                          <div>
+                            {group.orders.map((pedido) =>
+                              renderOrderRow(pedido)
                             )}
                           </div>
                         )}
@@ -802,56 +853,58 @@ export function OrdersPage({
             </div>
           )}
 
-          {/* VISTA 2: CALENDARIO (Figma 81:1619 / 81:1659) */}
+          {/* VISTA 2: CALENDARIO */}
           {currentView === 'calendar' && (
-            <div className="orders-calendar-container" id="orders-calendar-wrapper">
-              <div className="calendar-panel-card">
-                {/* Encabezado del mes */}
-                <div className="calendar-card-header">
-                  <div className="calendar-title-wrap">
-                    <h2 className="calendar-current-month">
+            <div
+              className={styles.calendarContainer}
+              id="orders-calendar-wrapper"
+            >
+              <div className={styles.calendarCard}>
+                <div className={styles.calendarHeader}>
+                  <div>
+                    <h2 className={styles.calendarMonth}>
                       {SPANISH_MONTHS[currentMonth]} {currentYear}
                     </h2>
-                    <span className="calendar-criteria-text">Por fecha de entrega</span>
+                    <span className={styles.calendarCriteria}>
+                      Por fecha de entrega
+                    </span>
                   </div>
 
-                  <div className="calendar-month-arrows">
+                  <div className={styles.calendarArrows}>
                     <button
                       type="button"
-                      className="btn-calendar-arrow"
+                      className={styles.arrowBtn}
                       id="btn-cal-prev"
                       onClick={handlePrevMonth}
                       aria-label="Mes anterior"
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <polyline points="15 18 9 12 15 6"></polyline>
-                      </svg>
+                      <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
-                      className="btn-calendar-arrow"
+                      className={styles.arrowBtn}
                       id="btn-cal-next"
                       onClick={handleNextMonth}
                       aria-label="Mes siguiente"
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <polyline points="9 18 15 12 9 6"></polyline>
-                      </svg>
+                      <ChevronRight
+                        size={18}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
                     </button>
                   </div>
                 </div>
 
-                {/* Días de la semana */}
-                <div className="calendar-weekdays-bar">
+                <div className={styles.weekdaysBar}>
                   {WEEKDAY_NAMES.map((w) => (
-                    <div key={w} className="weekday-header-cell">
+                    <div key={w} className={styles.weekdayCell}>
                       {w}
                     </div>
                   ))}
                 </div>
 
-                {/* Matriz del mes */}
-                <div className="calendar-month-grid">
+                <div className={styles.monthGrid}>
                   {calendarGrid.map((cell, idx) => {
                     const dayOrders = ordersByDate[cell.isoDate] || [];
                     const isToday =
@@ -863,55 +916,69 @@ export function OrdersPage({
                     return (
                       <div
                         key={idx}
-                        className={`calendar-cell ${cell.isCurrentMonth ? 'cell-current-month' : 'cell-overflow-month'} ${dayOrders.length > 0 ? 'cell-has-orders' : ''}`}
+                        className={`${styles.calendarCell} ${!cell.isCurrentMonth ? styles.cellOverflow : ''} ${dayOrders.length > 0 ? styles.cellHasOrders : ''}`}
                       >
-                        <div className="cell-top-bar">
-                          <span className="cell-day-num">{cell.displayLabel}</span>
-                          <div className="cell-top-badges">
+                        <div className={styles.cellTopBar}>
+                          <span className={styles.cellDayNum}>
+                            {cell.displayLabel}
+                          </span>
+                          <div className={styles.cellBadges}>
                             {dayOrders.length > 1 && (
-                              <span className="calendar-day-count-badge">
+                              <span className={styles.dayCountBadge}>
                                 {dayOrders.length} pedidos
                               </span>
                             )}
-                            {isToday && <span className="today-badge-text">Hoy</span>}
+                            {isToday && (
+                              <span className={styles.todayBadge}>Hoy</span>
+                            )}
                           </div>
                         </div>
 
-                        {/* Tarjetas de pedido dentro del día */}
-                        <div className={`calendar-cell-orders-stack ${dayOrders.length > 1 ? 'has-multiple' : ''}`}>
+                        <div className={styles.ordersStack}>
                           {dayOrders.map((ord) => {
                             const st = getStatusInfo(ord.estado);
                             const pieces = getOrderPieces(ord);
-                            const formattedCode = ord.codigo_pedido || `AG-${String(ord.pedido_id).padStart(4, '0')}`;
+                            const formattedCode =
+                              ord.codigo_pedido ||
+                              `AG-${String(ord.pedido_id).padStart(4, '0')}`;
 
                             return (
                               <div
                                 key={ord.pedido_id}
-                                className={`order-day-card ${st.isInProgress ? 'order-card-in-progress' : 'order-card-completed'}`}
+                                className={`${styles.dayCard} ${st.isInProgress ? styles.dayCardActive : ''}`}
                               >
-                                <div className="order-day-card-header">
-                                  <span className="day-order-code">{formattedCode}</span>
-                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                                    <polyline points="7 7 17 7 17 17"></polyline>
-                                  </svg>
+                                <div className={styles.dayCardHeader}>
+                                  <span>{formattedCode}</span>
+                                  <ArrowUpRight
+                                    size={13}
+                                    strokeWidth={2}
+                                    aria-hidden="true"
+                                  />
                                 </div>
 
-                                <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+                                <span
+                                  className={`${styles.statusPill} ${getStatusStyleClass(st.badgeClass)}`}
+                                >
+                                  {st.label}
+                                </span>
 
-                                <div className="day-order-details">
-                                  <span className="day-order-amount-pieces">
-                                    {formatPrice(ord.monto_total)} · {pieces} {pieces === 1 ? 'pieza' : 'piezas'}
+                                <div className={styles.dayOrderDetails}>
+                                  <span>
+                                    {formatPrice(ord.monto_total)} · {pieces}{' '}
+                                    {pieces === 1 ? 'pieza' : 'piezas'}
                                   </span>
-                                  <span className="day-order-meta">
-                                    {ord.lugar_entrega || 'Panadería'} · {formatPaymentMethod(ord.pago)}
+                                  <span className={styles.dayOrderMeta}>
+                                    {ord.lugar_entrega || 'Panadería'} ·{' '}
+                                    {formatPaymentMethod(ord.pago)}
                                   </span>
                                 </div>
 
                                 <button
                                   type="button"
-                                  className="day-order-link-detail"
-                                  onClick={() => handleViewOrderDetail(ord.pedido_id)}
+                                  className={styles.dayDetailLink}
+                                  onClick={() =>
+                                    handleViewOrderDetail(ord.pedido_id)
+                                  }
                                 >
                                   Ver detalle
                                 </button>
@@ -924,60 +991,78 @@ export function OrdersPage({
                   })}
                 </div>
 
-                {/* Resumen del mes */}
-                <div className="calendar-footer-summary">
-                  <span className="calendar-summary-stat">
+                <div className={styles.calendarFooter}>
+                  <span>
                     {currentMonthOrdersCount > 0
                       ? `${currentMonthOrdersCount} ${currentMonthOrdersCount === 1 ? 'entrega' : 'entregas'} en este mes`
                       : `${filteredOrders.length} ${filteredOrders.length === 1 ? 'entrega registrada' : 'entregas registradas'}`}
                   </span>
-                  <span className="calendar-currency-stat">Importes en MXN</span>
+                  <span>Importes en MXN</span>
                 </div>
               </div>
 
-              {/* Historial complementario (Pedidos fuera del mes - Figma 81:1809) */}
               {complementaryOrders.length > 0 && (
-                <div className="complementary-history-section">
-                  <h3 className="complementary-title">También en tu historial</h3>
-                  <div className="complementary-cards-list">
+                <div className={styles.complementarySection}>
+                  <h3 className={styles.complementaryTitle}>
+                    También en tu historial
+                  </h3>
+                  <div className={styles.complementaryList}>
                     {complementaryOrders.map((ord) => {
                       const st = getStatusInfo(ord.estado);
-                      const pieces = ord.total_piezas || (ord.detalles ? ord.detalles.reduce((acc, d) => acc + d.cantidad, 0) : 0);
-                      const formattedCode = ord.codigo_pedido || `AG-${String(ord.pedido_id).padStart(4, '0')}`;
+                      const pieces =
+                        ord.total_piezas ||
+                        (ord.detalles
+                          ? ord.detalles.reduce((acc, d) => acc + d.cantidad, 0)
+                          : 0);
+                      const formattedCode =
+                        ord.codigo_pedido ||
+                        `AG-${String(ord.pedido_id).padStart(4, '0')}`;
 
                       return (
-                        <div key={ord.pedido_id} className="complementary-order-card">
-                          <div className="comp-ref-block">
-                            <h4 className="comp-order-code">{formattedCode}</h4>
-                            <span className="comp-order-pieces">
+                        <div
+                          key={ord.pedido_id}
+                          className={styles.complementaryCard}
+                        >
+                          <div className={styles.compRef}>
+                            <h4 className={styles.compCode}>{formattedCode}</h4>
+                            <span className={styles.compPieces}>
                               {pieces} {pieces === 1 ? 'pieza' : 'piezas'}
                             </span>
                           </div>
 
-                          <div className="comp-dates-block">
-                            <span className="comp-delivery-date">Entrega: {formatOrderDate(ord.fecha_entrega)}</span>
-                            <span className="comp-creation-date">
-                              Pedido: {formatOrderDate(ord.fecha_pedido)} · {ord.lugar_entrega || 'Panadería'}
+                          <div className={styles.compDates}>
+                            <span className={styles.compDelivery}>
+                              Entrega: {formatOrderDate(ord.fecha_entrega)}
+                            </span>
+                            <span className={styles.compCreation}>
+                              Pedido: {formatOrderDate(ord.fecha_pedido)} ·{' '}
+                              {ord.lugar_entrega || 'Panadería'}
                             </span>
                           </div>
 
-                          <div className="comp-status-block">
-                            <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+                          <div>
+                            <span
+                              className={`${styles.statusPill} ${getStatusStyleClass(st.badgeClass)}`}
+                            >
+                              {st.label}
+                            </span>
                           </div>
 
-                          <div className="comp-payment-block">
+                          <div className={styles.compPayment}>
                             <span>{ord.pago || 'Efectivo'}</span>
                           </div>
 
-                          <div className="comp-amount-block">
-                            <strong className="comp-amount-text">{formatPrice(ord.monto_total)}</strong>
-                          </div>
+                          <strong className={styles.compAmount}>
+                            {formatPrice(ord.monto_total)}
+                          </strong>
 
-                          <div className="comp-action-block">
+                          <div>
                             <button
                               type="button"
-                              className="btn-view-order-detail"
-                              onClick={() => handleViewOrderDetail(ord.pedido_id)}
+                              className={styles.detailBtn}
+                              onClick={() =>
+                                handleViewOrderDetail(ord.pedido_id)
+                              }
                             >
                               Ver detalle
                             </button>
@@ -987,8 +1072,9 @@ export function OrdersPage({
                     })}
                   </div>
 
-                  <p className="complementary-disclaimer">
-                    Historial de pedidos: las fechas y los estados se muestran conforme fueron registrados en el sistema.
+                  <p className={styles.complementaryDisclaimer}>
+                    Historial de pedidos: las fechas y los estados se muestran
+                    conforme fueron registrados en el sistema.
                   </p>
                 </div>
               )}
@@ -997,9 +1083,11 @@ export function OrdersPage({
         </div>
       </main>
 
-      <footer className="orders-page-footer">
-        <span className="footer-title">De nuestras manos a tu mesa.</span>
-        <span className="footer-credits">Las Glorias de Azomalli · MXN</span>
+      <footer className={styles.footer}>
+        <span className={styles.footerTitle}>De nuestras manos a tu mesa.</span>
+        <span className={styles.footerCredits}>
+          Las Glorias de Azomalli · MXN
+        </span>
       </footer>
     </div>
   );

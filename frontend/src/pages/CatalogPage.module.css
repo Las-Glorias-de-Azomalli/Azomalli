@@ -1,0 +1,514 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--az-bg-canvas);
+  color: var(--az-text-primary);
+}
+
+.main {
+  flex: 1;
+  padding: var(--az-space-10) var(--az-space-6) var(--az-space-16);
+}
+
+.container {
+  max-width: var(--az-container-lg);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-8);
+}
+
+/* --------------------------------------------------------------------------
+   Encabezado editorial
+   -------------------------------------------------------------------------- */
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--az-space-5);
+  padding-bottom: var(--az-space-6);
+  border-bottom: 1px solid var(--az-border-subtle);
+}
+
+.headerCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-2);
+  max-width: 680px;
+}
+
+.eyebrow {
+  font-size: var(--az-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--az-brand-primary);
+}
+
+.title {
+  font-family: var(--az-font-display);
+  font-size: var(--az-text-3xl);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: var(--az-tracking-tight);
+  color: var(--az-text-primary);
+}
+
+.subtitle {
+  font-size: var(--az-text-base);
+  line-height: var(--az-leading-relaxed);
+  color: var(--az-text-secondary);
+}
+
+.countPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: var(--az-radius-pill);
+  background-color: var(--az-bg-surface);
+  border: 1px solid var(--az-border-subtle);
+  color: var(--az-text-secondary);
+  font-size: var(--az-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--az-shadow-xs);
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Barra de filtros, búsqueda y orden
+   -------------------------------------------------------------------------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--az-space-4);
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--az-space-2);
+}
+
+.filterPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border-radius: var(--az-radius-pill);
+  border: 1px solid var(--az-border-default);
+  background-color: var(--az-bg-subtle);
+  color: var(--az-text-secondary);
+  font-size: var(--az-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--az-duration-fast) var(--az-ease-out-expo),
+    border-color var(--az-duration-fast) var(--az-ease-out-expo),
+    color var(--az-duration-fast) var(--az-ease-out-expo),
+    transform var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.filterPill:hover {
+  background-color: var(--az-bg-warm);
+  color: var(--az-text-primary);
+  border-color: var(--az-border-strong);
+}
+
+.filterPill:active {
+  transform: scale(0.97);
+}
+
+.filterPillActive {
+  background-color: var(--az-brand-espresso);
+  border-color: var(--az-brand-espresso);
+  color: var(--az-text-inverse);
+  font-weight: 600;
+  box-shadow: var(--az-shadow-xs);
+}
+
+.filterPillActive:hover {
+  background-color: var(--az-brand-espresso-hover);
+  border-color: var(--az-brand-espresso-hover);
+  color: var(--az-text-inverse);
+}
+
+.pillCount {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--az-radius-pill);
+  background-color: rgba(44, 29, 21, 0.08);
+  color: inherit;
+  font-size: var(--az-text-xs);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.filterPillActive .pillCount {
+  background-color: rgba(250, 246, 240, 0.18);
+  color: var(--az-text-inverse);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--az-space-3);
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 280px;
+}
+
+.searchBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 220px;
+  max-width: 360px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 14px;
+  color: var(--az-text-muted);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  height: 44px;
+  padding: 0 38px 0 42px;
+  border-radius: var(--az-radius-pill);
+  border: 1px solid var(--az-border-input);
+  background-color: var(--az-bg-surface);
+  color: var(--az-text-primary);
+  font-size: var(--az-text-sm);
+  transition:
+    border-color var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.searchInput::placeholder {
+  color: var(--az-text-muted);
+}
+
+.searchInput:focus {
+  outline: 2px solid transparent;
+  border-color: var(--az-border-focus);
+  box-shadow: var(--az-focus-ring);
+}
+
+.searchClear {
+  position: absolute;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--az-radius-pill);
+  border: none;
+  background-color: var(--az-bg-subtle);
+  color: var(--az-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--az-duration-fast) var(--az-ease-out-expo),
+    color var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.searchClear:hover {
+  background-color: var(--az-bg-warm);
+  color: var(--az-text-primary);
+}
+
+.sortWrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sortSelect {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 44px;
+  padding: 0 38px 0 16px;
+  border-radius: var(--az-radius-pill);
+  border: 1px solid var(--az-border-input);
+  background-color: var(--az-bg-surface);
+  color: var(--az-text-primary);
+  font-size: var(--az-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.sortSelect:focus {
+  outline: 2px solid transparent;
+  border-color: var(--az-border-focus);
+  box-shadow: var(--az-focus-ring);
+}
+
+.sortChevron {
+  position: absolute;
+  right: 14px;
+  color: var(--az-text-muted);
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   Banner contextual de temporada
+   -------------------------------------------------------------------------- */
+
+.seasonalBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--az-space-5);
+  padding: var(--az-space-6) var(--az-space-8);
+  border-radius: var(--az-radius-xl);
+  background-color: var(--az-brand-amber-soft);
+  border: 1px solid var(--az-warning-border);
+}
+
+.seasonalCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 660px;
+}
+
+.seasonalEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--az-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--az-brand-primary);
+}
+
+.seasonalTitle {
+  font-family: var(--az-font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--az-text-primary);
+}
+
+.seasonalDesc {
+  font-size: var(--az-text-sm);
+  line-height: 1.55;
+  color: var(--az-text-secondary);
+}
+
+.seasonalResetBtn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: var(--az-radius-pill);
+  border: 1px solid var(--az-brand-espresso);
+  background-color: var(--az-bg-surface);
+  color: var(--az-brand-espresso);
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--az-duration-fast) var(--az-ease-out-expo),
+    color var(--az-duration-fast) var(--az-ease-out-expo),
+    transform var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.seasonalResetBtn:hover {
+  background-color: var(--az-brand-espresso);
+  color: var(--az-text-inverse);
+}
+
+.seasonalResetBtn:active {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   Cuadrícula de productos y estados (carga, error, vacío)
+   -------------------------------------------------------------------------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: var(--az-space-6);
+}
+
+.gridItem {
+  display: flex;
+  flex-direction: column;
+}
+
+.loadingWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-6);
+}
+
+.loadingLabel {
+  font-size: var(--az-text-sm);
+  color: var(--az-text-muted);
+  text-align: center;
+}
+
+.skeletonCard {
+  background-color: var(--az-bg-surface);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: var(--az-radius-lg);
+  overflow: hidden;
+}
+
+.skeletonMedia {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+}
+
+.skeletonBody {
+  padding: var(--az-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+}
+
+.skeletonLineShort {
+  height: 14px;
+  width: 38%;
+  border-radius: var(--az-radius-pill);
+}
+
+.skeletonLineTitle {
+  height: 22px;
+  width: 72%;
+  border-radius: var(--az-radius-xs);
+}
+
+.skeletonLineBody {
+  height: 14px;
+  width: 92%;
+  border-radius: var(--az-radius-xs);
+}
+
+.skeletonBtn {
+  height: 42px;
+  width: 100%;
+  margin-top: var(--az-space-2);
+  border-radius: var(--az-radius-pill);
+}
+
+.stateCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--az-space-4);
+  padding: var(--az-space-12) var(--az-space-6);
+  border-radius: var(--az-radius-xl);
+  background-color: var(--az-bg-surface);
+  border: 1px solid var(--az-border-subtle);
+  box-shadow: var(--az-shadow-xs);
+}
+
+.stateIcon {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--az-radius-pill);
+  background-color: var(--az-bg-subtle);
+  color: var(--az-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.errorIcon {
+  background-color: var(--az-danger-bg);
+  color: var(--az-danger-text);
+}
+
+.stateTitle {
+  font-family: var(--az-font-display);
+  font-size: 1.65rem;
+  font-weight: 400;
+  color: var(--az-text-primary);
+}
+
+.stateDesc {
+  font-size: var(--az-text-sm);
+  line-height: 1.6;
+  color: var(--az-text-secondary);
+  max-width: 480px;
+}
+
+.primaryActionBtn {
+  min-height: 46px;
+  padding: 10px 24px;
+  border-radius: var(--az-radius-pill);
+  border: none;
+  background-color: var(--az-brand-primary);
+  color: var(--az-text-inverse);
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color var(--az-duration-fast) var(--az-ease-out-expo),
+    transform var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.primaryActionBtn:hover {
+  background-color: var(--az-brand-primary-hover);
+  box-shadow: var(--az-shadow-sm);
+}
+
+.primaryActionBtn:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 768px) {
+  .main {
+    padding: var(--az-space-6) var(--az-space-4) var(--az-space-12);
+  }
+
+  .controls {
+    width: 100%;
+    min-width: 0;
+    justify-content: stretch;
+  }
+
+  .searchBox {
+    max-width: none;
+  }
+
+  .sortWrapper,
+  .sortSelect {
+    width: 100%;
+  }
+
+  .seasonalBanner {
+    padding: var(--az-space-5);
+  }
+}

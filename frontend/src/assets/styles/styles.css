@@ -8129,6 +8129,37 @@ cart-drawer,
   color: #3a5640;
 }
 
+.admin-modal-reason-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.admin-modal-reason-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-dark, #3c2821);
+}
+
+.admin-modal-reason-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-beige, #ddcfc0);
+  border-radius: 6px;
+  background-color: #fffdf8;
+  color: var(--color-text-dark, #3c2821);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-modal-reason-input:focus {
+  outline: none;
+  border-color: var(--color-primary, #9c291d);
+  box-shadow: 0 0 0 2px rgba(156, 41, 29, 0.14);
+}
+
 .admin-order-detail-status-feedback.is-error {
   background-color: #fee2e2;
   color: #991b1b;

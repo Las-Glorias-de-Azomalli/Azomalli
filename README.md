@@ -4,7 +4,7 @@ Plataforma de comercio electrónico para la panadería artesanal **"Las Glorias 
 
 ---
 
-## 🛠️ Tecnologías Utilizadas
+## Tecnologías Utilizadas
 
 ### Backend
 * **Python 3.12+** con **Flask 3.0** (Arquitectura REST API / Headless).
@@ -30,7 +30,7 @@ Plataforma de comercio electrónico para la panadería artesanal **"Las Glorias 
 
 ---
 
-## 📁 Estructura del Proyecto
+## Estructura del Proyecto
 
 ```text
 Azomalli/
@@ -76,7 +76,7 @@ Azomalli/
 
 ---
 
-## 🌐 Centralización de Rutas en el Frontend
+## Centralización de Rutas en el Frontend
 
 Para evitar tener que buscar y reemplazar rutas en múltiples componentes y hooks, las peticiones HTTP están centralizadas en:
 
@@ -95,7 +95,7 @@ Para evitar tener que buscar y reemplazar rutas en múltiples componentes y hook
 
 ---
 
-## 🐳 Puesta en Marcha con Docker (Recomendado)
+## Puesta en Marcha con Docker (Recomendado)
 
 Docker Compose levanta de forma coordinada la API en Flask (con migraciones automáticas hacia **Neon Database**) y el cliente React con recarga en caliente (*hot-reload*).
 
@@ -142,7 +142,7 @@ docker compose down
 
 ---
 
-## 💻 Puesta en Marcha Local (Sin Docker)
+## Puesta en Marcha Local (Sin Docker)
 
 Si prefieres ejecutar el proyecto de forma manual en tu máquina local:
 
@@ -176,6 +176,8 @@ WHATSAPP_ACCESS_TOKEN=
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_API_VERSION=v21.0
 WHATSAPP_TEMPLATE_ORDER_STATUS=pedido_estado_actualizado
+WHATSAPP_TEMPLATE_ORDER_CONFIRMED=confirmacion_pedido
+WHATSAPP_TEMPLATE_ORDER_CANCELLED=pedido_cancelado
 WHATSAPP_TEMPLATE_LANG=es_MX
 WHATSAPP_DEFAULT_COUNTRY_CODE=52
 WHATSAPP_TIMEOUT_SECONDS=5
@@ -207,25 +209,26 @@ La aplicación abrirá automáticamente en [http://localhost:3000](http://localh
 
 ---
 
-## 💬 Notificaciones Automáticas por WhatsApp (Meta Cloud API)
+## Notificaciones Automáticas por WhatsApp (Meta Cloud API)
 
-Cuando un administrador actualiza el estado de un pedido (`PATCH /api/orders/<pedido_id>/status`) y existe una transición efectiva (estado anterior ≠ estado nuevo), el backend invoca el servicio desacoplado [`backend/app/whatsapp_service.py`](backend/app/whatsapp_service.py) para enviar una plantilla transaccional (**Utility**) al teléfono registrado del cliente (`Cuenta.telefono`).
+El backend invoca el servicio desacoplado [`backend/app/whatsapp_service.py`](backend/app/whatsapp_service.py) para enviar plantillas transaccionales (**Utility**) al teléfono registrado del cliente (`Cuenta.telefono`) en tres eventos del ciclo de vida del pedido:
+
+1. **Confirmación de pedido (`POST /api/orders`):** Al confirmar un pedido nuevo (`WHATSAPP_TEMPLATE_ORDER_CONFIRMED`, por defecto `confirmacion_pedido`).
+2. **Actualización de estado (`PATCH /api/orders/<pedido_id>/status`):** Cuando un administrador cambia el estado del pedido (`WHATSAPP_TEMPLATE_ORDER_STATUS`, por defecto `pedido_estado_actualizado`).
+3. **Pedido cancelado (`PATCH /api/orders/<pedido_id>/status` → `CANCELADO`):** Cuando un administrador cancela un pedido (`WHATSAPP_TEMPLATE_ORDER_CANCELLED`, por defecto `pedido_cancelado`), aceptando un `motivo` opcional.
 
 ### Características de la integración
 * **Conexión directa a Meta Graph API:** `POST https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages` (sin intermediarios ni renta mensual).
-* **Tolerante a fallos:** Utiliza timeout configurable (5 s por defecto) y nunca bloquea ni revierte el guardado del pedido en PostgreSQL si WhatsApp no está configurado o la API externa falla.
-* **Retroalimentación transparente:** El endpoint devuelve `whatsapp_notification: { "sent": bool, "reason": str | None }` junto con `pedido`, y el panel administrativo (`AdminOrdersPage` y `OrderDetailPage`) informa si el mensaje se envió o el motivo real por el que no se envió (sin simular envíos).
+* **Tolerante a fallos y silenciosa en UI:** Utiliza timeout configurable (5 s por defecto), nunca bloquea ni revierte el guardado del pedido en PostgreSQL si WhatsApp no está configurado o falla, y registra el diagnóstico en logs del servidor sin mostrar leyendas técnicas en pantalla.
 * **Normalización de teléfonos:** Convierte automáticamente teléfonos locales de 10 dígitos al formato internacional E.164 sin `+` anteponiendo `WHATSAPP_DEFAULT_COUNTRY_CODE` (ej. `9211234567` → `529211234567`).
 
-### Plantilla *Utility* configurada
-Texto aprobado en Meta Business Manager:
-> `Hola {{1}}, tu pedido {{2}} de Las Glorias de Azomalli cambió de estado a: {{3}}. Fecha de entrega: {{4}}. ¡Te esperamos!`
-
-Mapeo de parámetros enviados en `template.components[0].parameters`:
-* `{{1}}`: Nombre del cliente (`cliente_nombre`).
-* `{{2}}`: Código del pedido (`AG-XXXX`).
-* `{{3}}`: Estado legible (`En preparación`, `Listo para recoger`, `Entregado` o `Cancelado`).
-* `{{4}}`: Fecha de entrega formateada en español (ej. `04 oct 2026`).
+### Plantillas *Utility* soportadas
+* **Confirmación de pedido** (*Encabezado:* `Confirmación de pedido`):
+  > `¡Hola {{1}}! Recibimos tu pedido {{2}} en Las Glorias de Azomalli. Total: {{3}}. Fecha estimada de entrega: {{4}}. Te avisaremos cuando esté listo.`
+* **Cambio de estado**:
+  > `Hola {{1}}, tu pedido {{2}} de Las Glorias de Azomalli cambió de estado a: {{3}}. Fecha de entrega: {{4}}. ¡Te esperamos!`
+* **Pedido Cancelado** (*Encabezado:* `Pedido Cancelado`):
+  > `Hola {{1}}, te informamos que tu pedido {{2}} en Las Glorias de Azomalli ha sido cancelado. Motivo: {{3}}. Si tienes dudas, contáctanos por este medio.`
 
 ### Variables de entorno (`WHATSAPP_*`)
 
@@ -234,8 +237,10 @@ Mapeo de parámetros enviados en `template.components[0].parameters`:
 | `WHATSAPP_ACCESS_TOKEN` | Token de acceso de Meta (temporal en pruebas o permanente de *System User* en producción) | *(vacío)* |
 | `WHATSAPP_PHONE_NUMBER_ID` | ID del número de teléfono configurado en Meta (prueba o producción) | *(vacío)* |
 | `WHATSAPP_API_VERSION` | Versión de Meta Graph API | `v21.0` |
-| `WHATSAPP_TEMPLATE_ORDER_STATUS` | Nombre exacto de la plantilla aprobada en Meta | `pedido_estado_actualizado` |
-| `WHATSAPP_TEMPLATE_LANG` | Código de idioma de la plantilla aprobada (ej. `es_MX` o `es`) | `es_MX` |
+| `WHATSAPP_TEMPLATE_ORDER_STATUS` | Plantilla para cambio de estado | `pedido_estado_actualizado` |
+| `WHATSAPP_TEMPLATE_ORDER_CONFIRMED` | Plantilla para confirmación de pedido recién creado | `confirmacion_pedido` |
+| `WHATSAPP_TEMPLATE_ORDER_CANCELLED` | Plantilla para pedido cancelado | `pedido_cancelado` |
+| `WHATSAPP_TEMPLATE_LANG` | Código de idioma de las plantillas aprobadas (ej. `es_MX` o `es`) | `es_MX` |
 | `WHATSAPP_DEFAULT_COUNTRY_CODE` | Código de país para teléfonos locales de 10 dígitos | `52` |
 | `WHATSAPP_TIMEOUT_SECONDS` | Tiempo máximo de espera (en segundos) para la petición HTTP a Meta | `5` |
 
@@ -246,7 +251,7 @@ El código es idéntico en ambos entornos; solo cambia la configuración en Meta
 
 ---
 
-## 💳 Pagos en Línea con Mercado Pago (Checkout Pro)
+## Pagos en Línea con Mercado Pago (Checkout Pro)
 
 Además del flujo tradicional de pago en **Efectivo** al recoger en panadería, los clientes pueden seleccionar **Transferencia / Tarjeta (Mercado Pago)** (`TRANSFERENCIA`) en el checkout para pagar con tarjeta de débito/crédito o SPEI mediante **Mercado Pago Checkout Pro**, sin necesitar cuenta de Mercado Pago.
 
@@ -277,7 +282,7 @@ El código es idéntico en ambos entornos; solo cambian las variables de entorno
 
 ---
 
-## ✉️ Servicio de Correo SMTP (Recuperación de Contraseña)
+## Servicio de Correo SMTP (Recuperación de Contraseña)
 
 El sistema integra un servicio de correo SMTP desacoplado ([`backend/app/email_service.py`](backend/app/email_service.py)) basado en `smtplib` (STARTTLS en puerto `587` o SSL en puerto `465`) para respaldar el flujo completo de recuperación de contraseña de los usuarios.
 
@@ -304,7 +309,7 @@ El sistema integra un servicio de correo SMTP desacoplado ([`backend/app/email_s
 
 ---
 
-## 🧪 Suite de Pruebas Automatizadas y Docker
+## Suite de Pruebas Automatizadas y Docker
 
 El proyecto cuenta con una pirámide de pruebas completa (Unitarias, Integración y End-to-End con Playwright en Docker). Para consultar la documentación completa de pruebas y comandos, revisa el archivo [**`TESTS_README.md`**](TESTS_README.md).
 

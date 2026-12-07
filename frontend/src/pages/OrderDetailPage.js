@@ -1,22 +1,28 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ArrowLeft, ChefHat } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
-import {
-  fetchOrderById,
-  updateOrderStatus,
-  formatWhatsAppNotificationSummary
-} from '../services/orderService';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+import { fetchOrderById, updateOrderStatus } from '../services/orderService';
 import {
   createMercadoPagoPreference,
   confirmMercadoPagoPayment,
   redirectToCheckout,
   getPaymentStatusInfo,
-  getPaymentMethodLabel
+  getPaymentMethodLabel,
 } from '../services/paymentService';
 import { formatOrderDate, formatPrice, getStatusInfo } from './OrdersPage';
 import { ORDER_STATUS_OPTIONS, TERMINAL_ORDER_STATUSES } from './AdminOrdersPage';
+import {
+  modalOverlayVariants,
+  modalContentVariants,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './OrderDetailPage.module.css';
+import adminStyles from './AdminShared.module.css';
 
 function getStatusBannerCaption(estado) {
   const s = String(estado || '').toUpperCase();
@@ -32,24 +38,55 @@ function getStatusBannerCaption(estado) {
   return 'Tu pedido está siendo preparado con cariño en nuestro obrador.';
 }
 
+function getStatusStyleClass(badgeClass) {
+  if (badgeClass === 'status-badge-ready') return styles.statusReady;
+  if (badgeClass === 'status-badge-delivered') return styles.statusDelivered;
+  if (badgeClass === 'status-badge-cancelled') return styles.statusCancelled;
+  return styles.statusPreparing;
+}
+
+function getPaymentStyleClass(badgeClass) {
+  const raw = String(badgeClass || '').toLowerCase();
+  if (raw.includes('approved') || raw.includes('paid') || raw.includes('delivered')) {
+    return styles.statusDelivered;
+  }
+  if (raw.includes('rejected') || raw.includes('cancelled') || raw.includes('error')) {
+    return styles.statusCancelled;
+  }
+  return styles.statusPreparing;
+}
+
 export function OrderDetailPage({
   orderId,
   cartCount = 0,
   onOpenCart,
   onNavigate,
   isAdminView = false,
-  onShowToast
+  onShowToast,
 }) {
   const { user, token, isAuthenticated } = useAuth();
+  const shouldReduceMotion = useReducedMotion();
+
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedStatus, setSelectedStatus] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [statusFeedback, setStatusFeedback] = useState(null); // { type: 'success' | 'error', text: string }
+  const [statusFeedback, setStatusFeedback] = useState(null);
   const [confirmTerminalStatus, setConfirmTerminalStatus] = useState(null);
-  const [paymentFeedback, setPaymentFeedback] = useState(null); // { type: 'success' | 'info' | 'error', text: string }
+  const [cancelReason, setCancelReason] = useState('');
+  const [paymentFeedback, setPaymentFeedback] = useState(null);
   const [initiatingPayment, setInitiatingPayment] = useState(false);
+
+  const handleCloseConfirmModal = useCallback(() => {
+    setConfirmTerminalStatus(null);
+    setCancelReason('');
+  }, []);
+
+  const confirmDialogRef = useAccessibleDialog(
+    Boolean(confirmTerminalStatus),
+    handleCloseConfirmModal
+  );
 
   const isAdmin = Boolean(user?.rol === 'ADMINISTRADOR');
   const useAdminShell = Boolean(isAdminView && isAdmin);
@@ -91,17 +128,19 @@ export function OrderDetailPage({
           return;
         }
 
-        // Si el navegador retorna de Mercado Pago con ?payment_id=... (o collection_id),
-        // verificar el estado real del pago en el backend antes de mostrar el pedido.
         if (!silent && typeof window !== 'undefined' && window.location.search) {
           const searchParams = new URLSearchParams(window.location.search);
           const rawPaymentId =
-            searchParams.get('payment_id') || searchParams.get('collection_id') || '';
+            searchParams.get('payment_id') ||
+            searchParams.get('collection_id') ||
+            '';
           const cleanedPaymentId =
             rawPaymentId && rawPaymentId.trim().toLowerCase() !== 'null'
               ? rawPaymentId.trim()
               : '';
-          const mpReturn = (searchParams.get('mp_return') || '').trim().toLowerCase();
+          const mpReturn = (searchParams.get('mp_return') || '')
+            .trim()
+            .toLowerCase();
 
           if (cleanedPaymentId || mpReturn) {
             window.history.replaceState({}, '', window.location.pathname);
@@ -117,40 +156,14 @@ export function OrderDetailPage({
               const confirmedOrder = confirmRes?.pedido || null;
               if (isMounted && confirmedOrder) {
                 setOrder(confirmedOrder);
-                setSelectedStatus(String(confirmedOrder.estado || '').toUpperCase());
-                const ep = String(confirmedOrder.estado_pago || '').toUpperCase();
-                if (ep === 'APROBADO') {
-                  const msg = 'Pago confirmado por Mercado Pago.';
-                  setPaymentFeedback({ type: 'success', text: msg });
-                  if (onShowToast) onShowToast(msg);
-                } else if (ep === 'RECHAZADO') {
-                  const msg = 'El pago fue rechazado por Mercado Pago. Puedes intentarlo nuevamente.';
-                  setPaymentFeedback({ type: 'error', text: msg });
-                  if (onShowToast) onShowToast(msg, 'error');
-                } else if (ep === 'PENDIENTE') {
-                  const msg = 'Tu pago está pendiente de acreditación en Mercado Pago.';
-                  setPaymentFeedback({ type: 'info', text: msg });
-                } else if (ep === 'REEMBOLSADO') {
-                  setPaymentFeedback({
-                    type: 'info',
-                    text: 'El pago de este pedido se encuentra reembolsado.'
-                  });
-                }
+                setSelectedStatus(
+                  String(confirmedOrder.estado || '').toUpperCase()
+                );
                 return;
               }
-            } catch (confirmErr) {
-              if (isMounted) {
-                const errMsg =
-                  confirmErr.message || 'No se pudo verificar el pago con Mercado Pago.';
-                setPaymentFeedback({ type: 'error', text: errMsg });
-                if (onShowToast) onShowToast(errMsg, 'error');
-              }
+            } catch {
+              // Continuar cargando el pedido desde el backend
             }
-          } else if (mpReturn === 'failure' && isMounted) {
-            setPaymentFeedback({
-              type: 'error',
-              text: 'El pago en Mercado Pago no se completó. Puedes intentarlo nuevamente desde aquí.'
-            });
           }
         }
 
@@ -175,7 +188,12 @@ export function OrderDetailPage({
     loadOrder(false);
 
     const handleRefresh = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'hidden'
+      ) {
+        return;
+      }
       loadOrder(true);
     };
 
@@ -187,7 +205,7 @@ export function OrderDetailPage({
       window.removeEventListener('focus', handleRefresh);
       document.removeEventListener('visibilitychange', handleRefresh);
     };
-  }, [orderId, token, isAuthenticated, onShowToast]);
+  }, [orderId, token, isAuthenticated]);
 
   const handlePayWithMercadoPago = async () => {
     if (!order) return;
@@ -196,39 +214,52 @@ export function OrderDetailPage({
       setPaymentFeedback(null);
       const pref = await createMercadoPagoPreference(order.pedido_id, token);
       if (!pref || !pref.checkout_url) {
-        throw new Error('Mercado Pago no devolvió una URL de checkout válida.');
+        throw new Error(
+          'Mercado Pago no devolvió una URL de checkout válida.'
+        );
       }
       redirectToCheckout(pref.checkout_url);
     } catch (err) {
-      const msg = err.message || 'No se pudo iniciar el pago con Mercado Pago.';
+      const msg =
+        err.message || 'No se pudo iniciar el pago con Mercado Pago.';
       setPaymentFeedback({ type: 'error', text: msg });
       if (onShowToast) onShowToast(msg, 'error');
       setInitiatingPayment(false);
     }
   };
 
-  const executeStatusUpdate = async (targetStatus) => {
+  const executeStatusUpdate = async (targetStatus, motivo = '') => {
     if (!order) return;
-    const code = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
+    const code =
+      order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
     const label = getStatusInfo(targetStatus).label;
 
     try {
       setUpdatingStatus(true);
       setStatusFeedback(null);
-      const result = await updateOrderStatus(order.pedido_id, targetStatus, token);
+      const cleanMotivo =
+        targetStatus === 'CANCELADO' ? String(motivo || '').trim() : '';
+      const result = cleanMotivo
+        ? await updateOrderStatus(
+            order.pedido_id,
+            targetStatus,
+            token,
+            cleanMotivo
+          )
+        : await updateOrderStatus(order.pedido_id, targetStatus, token);
       const updated = result && result.pedido ? result.pedido : result;
-      const whatsappNotification = result?.whatsapp_notification || null;
-      const merged = updated ? { ...order, ...updated } : { ...order, estado: targetStatus };
-      const { bannerSuffix, toastSuffix } = formatWhatsAppNotificationSummary(whatsappNotification);
+      const merged = updated
+        ? { ...order, ...updated }
+        : { ...order, estado: targetStatus };
 
       setOrder(merged);
       setSelectedStatus(String(merged.estado || targetStatus).toUpperCase());
       setStatusFeedback({
         type: 'success',
-        text: `Estado actualizado a "${label}". El cambio ya se refleja en el perfil del cliente.${bannerSuffix}`
+        text: `Estado actualizado a "${label}". El cambio ya se refleja en el perfil del cliente.`,
       });
       if (onShowToast) {
-        onShowToast(`Estado del pedido ${code} actualizado a ${label}${toastSuffix}`);
+        onShowToast(`Estado del pedido ${code} actualizado a ${label}`);
       }
     } catch (err) {
       const msg = err.message || 'No se pudo actualizar el estado del pedido.';
@@ -239,6 +270,7 @@ export function OrderDetailPage({
     } finally {
       setUpdatingStatus(false);
       setConfirmTerminalStatus(null);
+      setCancelReason('');
     }
   };
 
@@ -249,6 +281,7 @@ export function OrderDetailPage({
     if (nextUpper === currentUpper) return;
 
     if (TERMINAL_ORDER_STATUSES.has(nextUpper)) {
+      setCancelReason('');
       setConfirmTerminalStatus(nextUpper);
       return;
     }
@@ -269,28 +302,34 @@ export function OrderDetailPage({
 
   const totalProductos = items.length;
 
+  const overlayMotion = getAccessibleVariants(
+    modalOverlayVariants,
+    shouldReduceMotion
+  );
+  const contentMotion = getAccessibleVariants(
+    modalContentVariants,
+    shouldReduceMotion
+  );
+
   if (!isAuthenticated) {
     return null;
   }
 
   if (loading) {
     const loadingMain = (
-      <main className="order-detail-main">
-        <div className="order-detail-container loading-state">
-          <div className="order-detail-loading-box">
-            <div className="order-detail-spinner" />
-            <p className="order-detail-loading-text">Cargando detalles del pedido...</p>
-            <span className="order-detail-loading-subtext">
+      <main id="main-content" tabIndex={-1} className={styles.main}>
+        <div className={styles.container}>
+          <div className={styles.loadingBox}>
+            <div className={styles.spinner} />
+            <p>Cargando detalles del pedido...</p>
+            <span className={styles.infoHint}>
               Consultando la información más reciente de tu encargo...
             </span>
           </div>
 
-          <div className="order-detail-skeleton-wrapper" aria-hidden="true">
-            <div className="skeleton-line skeleton-back-btn" />
-            <div className="skeleton-line skeleton-title" />
-            <div className="skeleton-card skeleton-banner" />
-            <div className="skeleton-card skeleton-info" />
-            <div className="skeleton-card skeleton-items" />
+          <div className={styles.skeletonWrap} aria-hidden="true">
+            <div className={`${styles.skeletonCard} az-skeleton`} />
+            <div className={`${styles.skeletonCard} az-skeleton`} />
           </div>
         </div>
       </main>
@@ -298,10 +337,13 @@ export function OrderDetailPage({
 
     if (useAdminShell) {
       return (
-        <div className="admin-page-container">
+        <div className={adminStyles.shell}>
           <AdminSidebar currentSection="pedidos" onNavigate={handleNav} />
-          <div className="admin-main-area">
-            <AdminTopBar breadcrumb="Panel de gestión / Pedidos e historial / Detalle" onNavigate={handleNav} />
+          <div className={adminStyles.mainArea}>
+            <AdminTopBar
+              breadcrumb="Panel de gestión / Pedidos e historial / Detalle"
+              onNavigate={handleNav}
+            />
             {loadingMain}
           </div>
         </div>
@@ -309,8 +351,12 @@ export function OrderDetailPage({
     }
 
     return (
-      <div className="azomalli-app order-detail-view">
-        <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+      <div className={styles.page}>
+        <Navbar
+          cartCount={cartCount}
+          onOpenCart={onOpenCart}
+          onNavigate={onNavigate}
+        />
         {loadingMain}
       </div>
     );
@@ -318,29 +364,39 @@ export function OrderDetailPage({
 
   if (error || !order) {
     const backPath = useAdminShell ? '/admin/pedidos' : '/pedidos';
-    const backLabel = useAdminShell ? 'Volver a Pedidos e historial' : 'Volver a Mis pedidos';
+    const backLabel = useAdminShell
+      ? 'Volver a Pedidos e historial'
+      : 'Volver a Mis pedidos';
     const notFoundMain = (
-      <main className="order-detail-main">
-        <div className="order-detail-container not-found-state">
-          <h2>Pedido no encontrado</h2>
-          <p>{error || 'No se encontró la información del pedido solicitado.'}</p>
-          <button
-            type="button"
-            className="btn-back-to-orders"
-            onClick={() => handleNav(backPath)}
-          >
-            {backLabel}
-          </button>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
+        <div className={styles.container}>
+          <div className={styles.notFoundBox}>
+            <h1 className={styles.infoTitle}>Pedido no encontrado</h1>
+            <p className={styles.subtitle}>
+              {error || 'No se encontró la información del pedido solicitado.'}
+            </p>
+            <button
+              type="button"
+              className={styles.backBtn}
+              onClick={() => handleNav(backPath)}
+            >
+              <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{backLabel}</span>
+            </button>
+          </div>
         </div>
       </main>
     );
 
     if (useAdminShell) {
       return (
-        <div className="admin-page-container">
+        <div className={adminStyles.shell}>
           <AdminSidebar currentSection="pedidos" onNavigate={handleNav} />
-          <div className="admin-main-area">
-            <AdminTopBar breadcrumb="Panel de gestión / Pedidos e historial / Detalle" onNavigate={handleNav} />
+          <div className={adminStyles.mainArea}>
+            <AdminTopBar
+              breadcrumb="Panel de gestión / Pedidos e historial / Detalle"
+              onNavigate={handleNav}
+            />
             {notFoundMain}
           </div>
         </div>
@@ -348,8 +404,12 @@ export function OrderDetailPage({
     }
 
     return (
-      <div className="azomalli-app order-detail-view">
-        <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+      <div className={styles.page}>
+        <Navbar
+          cartCount={cartCount}
+          onOpenCart={onOpenCart}
+          onNavigate={onNavigate}
+        />
         {notFoundMain}
       </div>
     );
@@ -361,79 +421,80 @@ export function OrderDetailPage({
   const pagoUpper = String(order.pago || '').toUpperCase();
   const isOnlinePayment = pagoUpper === 'TRANSFERENCIA';
   const estadoPagoUpper = String(order.estado_pago || '').toUpperCase();
-  const paymentStatusInfo = isOnlinePayment ? getPaymentStatusInfo(estadoPagoUpper) : null;
+  const paymentStatusInfo = isOnlinePayment
+    ? getPaymentStatusInfo(estadoPagoUpper)
+    : null;
   const canPayOnlineNow =
     isOnlinePayment &&
     !useAdminShell &&
     !isTerminalStatus &&
     (estadoPagoUpper === 'PENDIENTE' || estadoPagoUpper === 'RECHAZADO');
-  const formattedCode = order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
+  const formattedCode =
+    order.codigo_pedido || `AG-${String(order.pedido_id).padStart(4, '0')}`;
   const buyerName =
-    order.cliente_nombre ||
-    (user ? user.nombre || user.email : 'Cliente');
+    order.cliente_nombre || (user ? user.nombre || user.email : 'Cliente');
   const backPath = useAdminShell ? '/admin/pedidos' : '/pedidos';
-  const backLabel = useAdminShell ? 'Volver a Pedidos e historial' : 'Volver a Mis pedidos';
+  const backLabel = useAdminShell
+    ? 'Volver a Pedidos e historial'
+    : 'Volver a Mis pedidos';
 
   const detailMainContent = (
-    <main className="order-detail-main">
-      <div className="order-detail-container">
-        {/* Enlace Volver (Figma 81:1847) */}
+    <main id="main-content" tabIndex={-1} className={styles.main}>
+      <div className={styles.container}>
         <button
           type="button"
-          className="btn-back-to-orders"
+          className={styles.backBtn}
           id="back-to-orders-btn"
           onClick={() => handleNav(backPath)}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="19" y1="12" x2="5" y2="12"></line>
-            <polyline points="12 19 5 12 12 5"></polyline>
-          </svg>
+          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
           <span>{backLabel}</span>
         </button>
 
-        {/* Encabezado del pedido (Figma 81:1850) */}
-        <div className="order-detail-header">
-          <div className="order-header-texts">
-            <span className="order-detail-eyebrow">CADA DETALLE, HECHO CON CARIÑO</span>
-            <h1 className="order-detail-title">Pedido {formattedCode}</h1>
-            <p className="order-detail-subtitle">
+        {/* Encabezado */}
+        <div className={styles.header}>
+          <div className={styles.headerTexts}>
+            <span className={styles.eyebrow}>
+              CADA DETALLE, HECHO CON CARIÑO
+            </span>
+            <h1 className={styles.title}>Pedido {formattedCode}</h1>
+            <p className={styles.subtitle}>
               Tu selección y los detalles de entrega, en un solo lugar.
             </p>
           </div>
 
-          <div className="order-header-status-badge">
-            <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
-          </div>
+          <span
+            className={`${styles.statusPill} ${getStatusStyleClass(st.badgeClass)}`}
+          >
+            {st.label}
+          </span>
         </div>
 
-        {/* Estado de preparación / Banner de seguimiento (Figma 81:1857) */}
-        <div className="order-status-banner-card">
-          <div className="chef-icon-circle">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 13.8a4.5 4.5 0 1 1 8.2-2.6 4.5 4.5 0 0 1 7.8 3.8A4.5 4.5 0 0 1 18 19H6a4 4 0 0 1 0-8c.3 0 .7 0 1 .1"></path>
-              <line x1="6" y1="19" x2="18" y2="19"></line>
-            </svg>
+        {/* Banner de estado */}
+        <div className={styles.bannerCard}>
+          <div className={styles.bannerIconCircle} aria-hidden="true">
+            <ChefHat size={24} strokeWidth={1.85} aria-hidden="true" />
           </div>
 
-          <div className="status-banner-info">
-            <h2 className="status-banner-headline">{st.label}</h2>
-            <p className="status-banner-caption">
+          <div className={styles.bannerInfo}>
+            <h2 className={styles.bannerHeadline}>{st.label}</h2>
+            <p className={styles.bannerCaption}>
               {getStatusBannerCaption(currentStatusUpper)}
             </p>
           </div>
 
-          <div className="status-banner-date-box">
-            <span className="registered-delivery-label">ENTREGA REGISTRADA</span>
-            <strong className="registered-delivery-date">
+          <div className={styles.bannerDateBox}>
+            <span className={styles.registeredLabel}>ENTREGA REGISTRADA</span>
+            <strong className={styles.registeredDate}>
               {formatOrderDate(order.fecha_entrega)}
             </strong>
           </div>
         </div>
 
-        {/* Aviso y acción de pago en línea con Mercado Pago */}
+        {/* Acción de pago en línea */}
         {(paymentFeedback || canPayOnlineNow) && (
           <section
-            className="order-payment-action-card"
+            className={styles.paymentActionCard}
             id="order-payment-section"
             aria-label="Estado y pago en línea"
           >
@@ -441,28 +502,33 @@ export function OrderDetailPage({
               <p
                 id="order-payment-feedback"
                 role={paymentFeedback.type === 'error' ? 'alert' : 'status'}
-                className={`order-payment-feedback is-${paymentFeedback.type}`}
+                className={`${styles.feedbackBanner} ${
+                  paymentFeedback.type === 'error'
+                    ? styles.feedbackError
+                    : styles.feedbackSuccess
+                }`}
               >
                 {paymentFeedback.text}
               </p>
             )}
 
             {canPayOnlineNow && (
-              <div className="order-payment-cta-row">
-                <div className="order-payment-cta-copy">
-                  <h3 className="order-payment-cta-title">
+              <div className={styles.paymentCtaRow}>
+                <div>
+                  <h3 className={styles.paymentCtaTitle}>
                     {estadoPagoUpper === 'RECHAZADO'
                       ? 'Reintentar pago en línea'
                       : 'Completa el pago de tu pedido'}
                   </h3>
-                  <p className="order-payment-cta-desc">
-                    Paga con tarjeta de débito, crédito o transferencia SPEI a través de Mercado Pago.
+                  <p className={styles.paymentCtaDesc}>
+                    Paga con tarjeta de débito, crédito o transferencia SPEI a
+                    través de Mercado Pago.
                   </p>
                 </div>
                 <button
                   type="button"
                   id="btn-pay-mercadopago"
-                  className="btn-pay-mercadopago"
+                  className={styles.payBtn}
                   disabled={initiatingPayment}
                   onClick={handlePayWithMercadoPago}
                 >
@@ -478,22 +544,26 @@ export function OrderDetailPage({
         {/* Gestión de estado para ADMINISTRADOR */}
         {isAdmin && (
           <section
-            className="admin-order-detail-status-card"
+            className={styles.adminStatusCard}
             id="admin-order-status-control"
             aria-label="Gestión de estado del pedido"
           >
-            <div className="admin-order-detail-status-header">
+            <div className={styles.adminStatusHeader}>
               <div>
-                <h3 className="admin-order-detail-status-title">Actualizar estado del pedido</h3>
-                <p className="admin-order-detail-status-desc">
-                  Los cambios se guardan inmediatamente y se reflejan en el perfil del cliente.
+                <h3 className={styles.adminStatusTitle}>
+                  Actualizar estado del pedido
+                </h3>
+                <p className={styles.adminStatusDesc}>
+                  Los cambios se guardan inmediatamente y se reflejan en el
+                  perfil del cliente.
                 </p>
               </div>
+
               {!isTerminalStatus ? (
-                <div className="admin-order-detail-status-controls">
+                <div className={styles.adminStatusControls}>
                   <select
                     id="detail-order-status-select"
-                    className="admin-orders-status-select"
+                    className={styles.statusSelect}
                     aria-label="Nuevo estado del pedido"
                     value={selectedStatus || currentStatusUpper}
                     disabled={updatingStatus}
@@ -508,7 +578,7 @@ export function OrderDetailPage({
                   <button
                     type="button"
                     id="btn-update-order-status"
-                    className="admin-btn admin-btn-primary"
+                    className={styles.primaryBtn}
                     disabled={
                       updatingStatus ||
                       !selectedStatus ||
@@ -520,7 +590,7 @@ export function OrderDetailPage({
                   </button>
                 </div>
               ) : (
-                <p className="admin-order-detail-terminal-msg" id="detail-order-terminal-msg">
+                <p className={styles.terminalMsg} id="detail-order-terminal-msg">
                   Este pedido está finalizado y no admite cambios de estado.
                 </p>
               )}
@@ -530,8 +600,10 @@ export function OrderDetailPage({
               <p
                 id="detail-status-feedback"
                 role={statusFeedback.type === 'error' ? 'alert' : 'status'}
-                className={`admin-order-detail-status-feedback ${
-                  statusFeedback.type === 'error' ? 'is-error' : 'is-success'
+                className={`${styles.feedbackBanner} ${
+                  statusFeedback.type === 'error'
+                    ? styles.feedbackError
+                    : styles.feedbackSuccess
                 }`}
               >
                 {statusFeedback.text}
@@ -540,260 +612,365 @@ export function OrderDetailPage({
           </section>
         )}
 
-          {/* Información general (Figma 81:1866) */}
-          <div className="order-info-card">
-            <h3 className="order-info-title">Información del pedido</h3>
+        {/* Información general */}
+        <div className={styles.infoCard}>
+          <h3 className={styles.infoTitle}>Información del pedido</h3>
 
-            <div className="order-info-grid-row">
-              <div className="info-cell">
-                <span className="info-cell-label">Cuenta del comprador</span>
-                <strong className="info-cell-value">{buyerName}</strong>
-              </div>
-
-              <div className="info-cell">
-                <span className="info-cell-label">Fecha de pedido</span>
-                <strong className="info-cell-value">{formatOrderDate(order.fecha_pedido)}</strong>
-              </div>
-
-              <div className="info-cell">
-                <span className="info-cell-label">Fecha de entrega</span>
-                <strong className="info-cell-value">{formatOrderDate(order.fecha_entrega)}</strong>
-              </div>
+          <div className={styles.infoGridRow}>
+            <div className={styles.infoCell}>
+              <span className={styles.infoLabel}>Cuenta del comprador</span>
+              <strong className={styles.infoValue}>{buyerName}</strong>
             </div>
 
-            <div className="info-card-separator" />
+            <div className={styles.infoCell}>
+              <span className={styles.infoLabel}>Fecha de pedido</span>
+              <strong className={styles.infoValue}>
+                {formatOrderDate(order.fecha_pedido)}
+              </strong>
+            </div>
 
-            <div className="order-info-grid-row">
-              <div className="info-cell">
-                <span className="info-cell-label">Lugar de entrega</span>
-                <strong className="info-cell-value">{order.lugar_entrega || 'Panadería'}</strong>
-                <span className="info-cell-hint">Recogida sin costo</span>
-              </div>
-
-              <div className="info-cell">
-                <span className="info-cell-label">Método de pago</span>
-                <strong className="info-cell-value">{getPaymentMethodLabel(order.pago)}</strong>
-                {isOnlinePayment ? (
-                  <div className="order-payment-meta">
-                    {paymentStatusInfo && (
-                      <span
-                        id="order-payment-status-badge"
-                        className={`status-pill payment-status-pill ${paymentStatusInfo.badgeClass}`}
-                      >
-                        {paymentStatusInfo.label}
-                      </span>
-                    )}
-                    {order.mp_payment_id && (
-                      <span className="info-cell-hint">
-                        Referencia MP: #{order.mp_payment_id}
-                      </span>
-                    )}
-                  </div>
-                ) : pagoUpper === 'EFECTIVO' ? (
-                  <span className="info-cell-hint">Pago al recoger en panadería.</span>
-                ) : null}
-              </div>
-
-              <div className="info-cell">
-                <span className="info-cell-label">Contenido del pedido</span>
-                <strong className="info-cell-value">
-                  {totalProductos} {totalProductos === 1 ? 'producto' : 'productos'} · {totalPiezas} {totalPiezas === 1 ? 'pieza' : 'piezas'}
-                </strong>
-                <span className="info-cell-hint">Importes en pesos mexicanos (MXN).</span>
-              </div>
+            <div className={styles.infoCell}>
+              <span className={styles.infoLabel}>Fecha de entrega</span>
+              <strong className={styles.infoValue}>
+                {formatOrderDate(order.fecha_entrega)}
+              </strong>
             </div>
           </div>
 
-          {/* Lo que elegiste / Productos del pedido (Figma 81:1892) */}
-          <div className="order-items-section">
-            <div className="items-section-header">
-              <h2 className="items-section-title">Lo que elegiste</h2>
-              <span className="items-section-subtitle">Personalización conservada por producto</span>
+          <div className={styles.separator} />
+
+          <div className={styles.infoGridRow}>
+            <div className={styles.infoCell}>
+              <span className={styles.infoLabel}>Lugar de entrega</span>
+              <strong className={styles.infoValue}>
+                {order.lugar_entrega || 'Panadería'}
+              </strong>
+              <span className={styles.infoHint}>Recogida sin costo</span>
             </div>
 
-            <div className="items-table-header">
-              <span className="col-prod">PRODUCTO</span>
-              <span className="col-qty">CANTIDAD</span>
-              <span className="col-price">PRECIO UNITARIO</span>
-              <span className="col-subtotal">IMPORTE</span>
+            <div className={styles.infoCell}>
+              <span className={styles.infoLabel}>Método de pago</span>
+              <strong className={styles.infoValue}>
+                {getPaymentMethodLabel(order.pago)}
+              </strong>
+              {isOnlinePayment ? (
+                <div className={styles.paymentMeta}>
+                  {paymentStatusInfo && (
+                    <span
+                      id="order-payment-status-badge"
+                      className={`${styles.statusPill} ${getPaymentStyleClass(paymentStatusInfo.badgeClass)}`}
+                    >
+                      {paymentStatusInfo.label}
+                    </span>
+                  )}
+                  {order.mp_payment_id && (
+                    <span className={styles.infoHint}>
+                      Referencia MP: #{order.mp_payment_id}
+                    </span>
+                  )}
+                </div>
+              ) : pagoUpper === 'EFECTIVO' ? (
+                <span className={styles.infoHint}>
+                  Pago al recoger en panadería.
+                </span>
+              ) : null}
             </div>
 
-            <div className="items-table-body">
-              {items.map((item, idx) => {
-                const isCustomized =
-                  item.sabor ||
-                  item.topping ||
-                  item.relleno ||
-                  item.notas ||
-                  item.producto_es_personalizable;
-
-                const saborVal = item.sabor ? item.sabor.opcion || item.sabor.sabor || item.sabor : null;
-                const toppingVal = item.topping ? item.topping.opcion || item.topping.topping || item.topping : null;
-                const rellenoVal = item.relleno ? item.relleno.opcion || item.relleno.relleno || item.relleno : null;
-                const notasVal = item.notas || null;
-
-                const itemSubtotal = item.subtotal || (item.cantidad * item.precio_unitario);
-                const tag = item.producto_categoria === 'SALADO' ? 'Pan salado' : 'Pan dulce';
-                const tagFull = isCustomized && (saborVal || toppingVal || rellenoVal) ? `${tag} · Personalizado` : tag;
-
-                // Cálculo visual de desglose base + extras si aplica
-                let breakdownNote = 'Sin personalización';
-                if (isCustomized && (saborVal || toppingVal || rellenoVal)) {
-                  const basePrice = item.producto_precio_base || item.precio_unitario;
-                  if (toppingVal && toppingVal !== 'Sin topping') {
-                    breakdownNote = `Base $${basePrice.toFixed(2)} + topping ${toppingVal} $3.00`;
-                  } else {
-                    breakdownNote = `Base $${basePrice.toFixed(2)}`;
-                  }
-                }
-
-                return (
-                  <div key={item.detalle_pedido_id || idx} className="order-item-card">
-                    <div className="item-main-row">
-                      <div className="item-identity-cell">
-                        <img
-                          src={item.producto_imagen_url || '/images/placeholder.svg'}
-                          alt={item.producto_nombre || 'Pan artesanal'}
-                          className="item-photo"
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = '/images/placeholder.svg';
-                          }}
-                        />
-                        <div className="item-text-info">
-                          <h4 className="item-name">{item.producto_nombre || 'Pan artesanal'}</h4>
-                          <span className="item-tag-text">{tagFull}</span>
-                          <span className="item-breakdown-text">{breakdownNote}</span>
-                        </div>
-                      </div>
-
-                      <span className="item-qty-cell">{item.cantidad}</span>
-                      <span className="item-price-cell">{formatPrice(item.precio_unitario)}</span>
-                      <span className="item-subtotal-cell">{formatPrice(itemSubtotal)}</span>
-                    </div>
-
-                    {/* Caja de personalización del renglón */}
-                    <div className="item-customization-box">
-                      <div className="custom-options-row">
-                        <div className="custom-opt-field">
-                          <span className="opt-label">Sabor</span>
-                          <strong className="opt-val">{saborVal || 'No aplica'}</strong>
-                        </div>
-                        <div className="custom-opt-field">
-                          <span className="opt-label">Topping</span>
-                          <strong className="opt-val">{toppingVal || 'No aplica'}</strong>
-                        </div>
-                        <div className="custom-opt-field">
-                          <span className="opt-label">Relleno</span>
-                          <strong className="opt-val">{rellenoVal || 'No aplica'}</strong>
-                        </div>
-                      </div>
-
-                      <div className="custom-notes-field">
-                        <span className="opt-label">Notas específicas</span>
-                        <p className="notes-val-text">
-                          {notasVal || 'Sin notas adicionales.'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className={styles.infoCell}>
+              <span className={styles.infoLabel}>Contenido del pedido</span>
+              <strong className={styles.infoValue}>
+                {totalProductos}{' '}
+                {totalProductos === 1 ? 'producto' : 'productos'} ·{' '}
+                {totalPiezas} {totalPiezas === 1 ? 'pieza' : 'piezas'}
+              </strong>
+              <span className={styles.infoHint}>
+                Importes en pesos mexicanos (MXN).
+              </span>
             </div>
-          </div>
-
-          {/* Cierre del pedido (Figma 81:1976) */}
-          <div className="order-closing-row">
-            <div className="closing-quote-card">
-              <h3 className="closing-quote-title">Un pequeño gusto. Un gran momento.</h3>
-              <p className="closing-quote-desc">
-                La fecha de entrega y el estado{' '}
-                <strong>{st.label}</strong> se muestran tal como están registrados.
-              </p>
-            </div>
-
-            <aside className="closing-total-card">
-              <div className="total-calc-line">
-                <span className="calc-title">Subtotal · {totalPiezas} {totalPiezas === 1 ? 'pieza' : 'piezas'}</span>
-                <span className="calc-val">{formatPrice(order.monto_total)}</span>
-              </div>
-
-              <div className="total-calc-line">
-                <span className="calc-title">Recogida en panadería</span>
-                <span className="calc-val val-free">Sin costo</span>
-              </div>
-
-              <div className="total-card-separator" />
-
-              <div className="total-grand-line">
-                <span className="grand-title">Total general</span>
-                <strong className="grand-val">
-                  {formatPrice(order.monto_total)} <span className="currency-pill">MXN</span>
-                </strong>
-              </div>
-            </aside>
           </div>
         </div>
-      </main>
-  );
 
-  const confirmModal = confirmTerminalStatus ? (
-    <div
-      className="admin-modal-backdrop"
-      id="detail-confirm-status-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="detail-confirm-status-modal-title"
-    >
-      <div className="admin-modal-card" id="detail-confirm-status-modal">
-        <span className="admin-modal-eyebrow">CONFIRMAR CAMBIO DE ESTADO</span>
-        <h2 className="admin-modal-title" id="detail-confirm-status-modal-title">
-          ¿Marcar pedido {formattedCode} como {getStatusInfo(confirmTerminalStatus).label}?
-        </h2>
-        <p className="admin-modal-desc">
-          Los pedidos marcados como <strong>Entregado</strong> o{' '}
-          <strong>Cancelado</strong> quedan finalizados y no podrán volver a cambiar de estado.
-        </p>
+        {/* Productos del pedido */}
+        <div className={styles.itemsSection}>
+          <div className={styles.itemsHeader}>
+            <h2 className={styles.itemsTitle}>Lo que elegiste</h2>
+            <span className={styles.itemsSubtitle}>
+              Personalización conservada por producto
+            </span>
+          </div>
 
-        <div className="admin-modal-actions">
-          <button
-            type="button"
-            className="admin-btn admin-btn-secondary admin-modal-btn"
-            id="btn-detail-cancel-status"
-            disabled={updatingStatus}
-            onClick={() => setConfirmTerminalStatus(null)}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            className="admin-btn admin-btn-primary admin-modal-btn"
-            id="btn-detail-confirm-status"
-            disabled={updatingStatus}
-            onClick={() => executeStatusUpdate(confirmTerminalStatus)}
-          >
-            {updatingStatus ? 'Actualizando...' : 'Confirmar cambio'}
-          </button>
+          <div className={styles.itemsTableHeader}>
+            <span>PRODUCTO</span>
+            <span className={styles.alignCenter}>CANTIDAD</span>
+            <span className={styles.alignRight}>PRECIO UNITARIO</span>
+            <span className={styles.alignRight}>IMPORTE</span>
+          </div>
+
+          <div className={styles.itemsBody}>
+            {items.map((item, idx) => {
+              const isCustomized =
+                item.sabor ||
+                item.topping ||
+                item.relleno ||
+                item.notas ||
+                item.producto_es_personalizable;
+
+              const saborVal = item.sabor
+                ? item.sabor.opcion || item.sabor.sabor || item.sabor
+                : null;
+              const toppingVal = item.topping
+                ? item.topping.opcion || item.topping.topping || item.topping
+                : null;
+              const rellenoVal = item.relleno
+                ? item.relleno.opcion || item.relleno.relleno || item.relleno
+                : null;
+              const notasVal = item.notas || null;
+
+              const itemSubtotal =
+                item.subtotal || item.cantidad * item.precio_unitario;
+              const tag =
+                item.producto_categoria === 'SALADO'
+                  ? 'Pan salado'
+                  : 'Pan dulce';
+              const tagFull =
+                isCustomized && (saborVal || toppingVal || rellenoVal)
+                  ? `${tag} · Personalizado`
+                  : tag;
+
+              let breakdownNote = 'Sin personalización';
+              if (isCustomized && (saborVal || toppingVal || rellenoVal)) {
+                const basePrice =
+                  item.producto_precio_base || item.precio_unitario;
+                if (toppingVal && toppingVal !== 'Sin topping') {
+                  breakdownNote = `Base $${basePrice.toFixed(2)} + topping ${toppingVal} $3.00`;
+                } else {
+                  breakdownNote = `Base $${basePrice.toFixed(2)}`;
+                }
+              }
+
+              return (
+                <div
+                  key={item.detalle_pedido_id || idx}
+                  className={styles.itemCard}
+                >
+                  <div className={styles.itemMainRow}>
+                    <div className={styles.itemIdentity}>
+                      <img
+                        src={
+                          item.producto_imagen_url || '/images/placeholder.svg'
+                        }
+                        alt={item.producto_nombre || 'Pan artesanal'}
+                        className={styles.itemPhoto}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = '/images/placeholder.svg';
+                        }}
+                      />
+                      <div className={styles.itemTextInfo}>
+                        <h3 className={styles.itemName}>
+                          {item.producto_nombre || 'Pan artesanal'}
+                        </h3>
+                        <span className={styles.itemTag}>{tagFull}</span>
+                        <span className={styles.itemBreakdown}>
+                          {breakdownNote}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span className={styles.itemQty}>{item.cantidad}</span>
+                    <span className={styles.itemPrice}>
+                      {formatPrice(item.precio_unitario)}
+                    </span>
+                    <span className={styles.itemSubtotal}>
+                      {formatPrice(itemSubtotal)}
+                    </span>
+                  </div>
+
+                  <div className={styles.itemCustomizationBox}>
+                    <div className={styles.customOptionsRow}>
+                      <div className={styles.customOptField}>
+                        <span className={styles.optLabel}>Sabor</span>
+                        <strong className={styles.optVal}>
+                          {saborVal || 'No aplica'}
+                        </strong>
+                      </div>
+                      <div className={styles.customOptField}>
+                        <span className={styles.optLabel}>Topping</span>
+                        <strong className={styles.optVal}>
+                          {toppingVal || 'No aplica'}
+                        </strong>
+                      </div>
+                      <div className={styles.customOptField}>
+                        <span className={styles.optLabel}>Relleno</span>
+                        <strong className={styles.optVal}>
+                          {rellenoVal || 'No aplica'}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className={styles.customNotesField}>
+                      <span className={styles.optLabel}>Notas específicas</span>
+                      <p className={styles.notesText}>
+                        {notasVal || 'Sin notas adicionales.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Cierre financiero */}
+        <div className={styles.closingRow}>
+          <div className={styles.closingQuoteCard}>
+            <h3 className={styles.closingQuoteTitle}>
+              Un pequeño gusto. Un gran momento.
+            </h3>
+            <p className={styles.closingQuoteDesc}>
+              La fecha de entrega y el estado <strong>{st.label}</strong> se
+              muestran tal como están registrados.
+            </p>
+          </div>
+
+          <aside className={styles.closingTotalCard}>
+            <div className={styles.totalCalcLine}>
+              <span>
+                Subtotal · {totalPiezas}{' '}
+                {totalPiezas === 1 ? 'pieza' : 'piezas'}
+              </span>
+              <span className={styles.calcVal}>
+                {formatPrice(order.monto_total)}
+              </span>
+            </div>
+
+            <div className={styles.totalCalcLine}>
+              <span>Recogida en panadería</span>
+              <span className={`${styles.calcVal} ${styles.valFree}`}>
+                Sin costo
+              </span>
+            </div>
+
+            <div className={styles.separator} />
+
+            <div className={styles.grandLine}>
+              <span className={styles.grandTitle}>Total general</span>
+              <strong className={styles.grandVal}>
+                {formatPrice(order.monto_total)}{' '}
+                <span className={styles.currencyPill}>MXN</span>
+              </strong>
+            </div>
+          </aside>
         </div>
       </div>
-    </div>
-  ) : null;
+    </main>
+  );
+
+  const confirmModal = (
+    <AnimatePresence>
+      {confirmTerminalStatus && (
+        <motion.div
+          key="detail-confirm-modal-backdrop"
+          ref={confirmDialogRef}
+          tabIndex={-1}
+          className={styles.modalBackdrop}
+          id="detail-confirm-status-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="detail-confirm-status-modal-title"
+          variants={overlayMotion}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
+        >
+          <motion.div
+            key="detail-confirm-modal-card"
+            className={styles.modalCard}
+            id="detail-confirm-status-modal"
+            variants={contentMotion}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+          >
+            <span className={styles.eyebrow}>CONFIRMAR CAMBIO DE ESTADO</span>
+            <h2
+              className={styles.modalTitle}
+              id="detail-confirm-status-modal-title"
+            >
+              ¿Marcar pedido {formattedCode} como{' '}
+              {getStatusInfo(confirmTerminalStatus).label}?
+            </h2>
+            <p className={styles.modalDesc}>
+              Los pedidos marcados como <strong>Entregado</strong> o{' '}
+              <strong>Cancelado</strong> quedan finalizados y no podrán volver a
+              cambiar de estado.
+            </p>
+
+            {confirmTerminalStatus === 'CANCELADO' && (
+              <div className={styles.reasonGroup}>
+                <label
+                  htmlFor="detail-cancel-order-reason-input"
+                  className={styles.reasonLabel}
+                >
+                  Motivo de cancelación (opcional)
+                </label>
+                <input
+                  id="detail-cancel-order-reason-input"
+                  type="text"
+                  className={styles.reasonInput}
+                  placeholder="Ej. Producto agotado o solicitud del cliente"
+                  maxLength={200}
+                  value={cancelReason}
+                  disabled={updatingStatus}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                />
+              </div>
+            )}
+
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                id="btn-detail-cancel-status"
+                disabled={updatingStatus}
+                onClick={() => {
+                  setConfirmTerminalStatus(null);
+                  setCancelReason('');
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className={styles.primaryBtn}
+                id="btn-detail-confirm-status"
+                disabled={updatingStatus}
+                onClick={() =>
+                  executeStatusUpdate(confirmTerminalStatus, cancelReason)
+                }
+              >
+                {updatingStatus ? 'Actualizando...' : 'Confirmar cambio'}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 
   if (useAdminShell) {
     return (
-      <div className="admin-page-container">
+      <div className={adminStyles.shell}>
         <AdminSidebar currentSection="pedidos" onNavigate={handleNav} />
-        <div className="admin-main-area">
+        <div className={adminStyles.mainArea}>
           <AdminTopBar
             breadcrumb={`Panel de gestión / Pedidos e historial / ${formattedCode}`}
             onNavigate={handleNav}
           />
           {detailMainContent}
-          <footer className="admin-footer">
-            <span className="admin-footer-craft">
-              Las Glorias de Azomalli · Gestión artesanal
-            </span>
-            <span className="admin-footer-currency">MXN</span>
+          <footer className={adminStyles.footer}>
+            <span>Las Glorias de Azomalli · Gestión artesanal</span>
+            <span>MXN</span>
           </footer>
         </div>
         {confirmModal}
@@ -802,12 +979,18 @@ export function OrderDetailPage({
   }
 
   return (
-    <div className="azomalli-app order-detail-view">
-      <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+    <div className={styles.page}>
+      <Navbar
+        cartCount={cartCount}
+        onOpenCart={onOpenCart}
+        onNavigate={onNavigate}
+      />
       {detailMainContent}
-      <footer className="order-detail-footer">
-        <span className="footer-title">De nuestras manos a tu mesa.</span>
-        <span className="footer-credits">Las Glorias de Azomalli · MXN</span>
+      <footer className={styles.footer}>
+        <span className={styles.footerTitle}>De nuestras manos a tu mesa.</span>
+        <span className={styles.footerCredits}>
+          Las Glorias de Azomalli · MXN
+        </span>
       </footer>
       {confirmModal}
     </div>

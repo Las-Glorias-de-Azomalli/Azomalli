@@ -1,21 +1,49 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  Wallet,
+  ShoppingBag,
+  Clock,
+  Users,
+  Calendar,
+  ArrowUpRight,
+} from 'lucide-react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
 import { fetchDashboard } from '../services/adminService';
 import { getStatusInfo } from './OrdersPage';
+import {
+  fadeInUpVariants,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './AdminShared.module.css';
 
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MESES = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
 const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
-/** Convierte 'YYYY-MM-DD' en Date local (sin desfase de zona horaria). */
 export function parseIsoDate(value) {
-  const [y, m, d] = String(value || '').split('T')[0].split('-').map((n) => parseInt(n, 10));
+  const [y, m, d] = String(value || '')
+    .split('T')[0]
+    .split('-')
+    .map((n) => parseInt(n, 10));
   if (!y || !m || !d) return null;
   return new Date(y, m - 1, d);
 }
 
-/** Date local -> 'YYYY-MM-DD'. */
 export function toIsoDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -23,7 +51,6 @@ export function toIsoDate(date) {
   return `${y}-${m}-${d}`;
 }
 
-/** '2026-10-04' -> '04 oct 2026' */
 export function formatShortDate(value, withYear = true) {
   const date = parseIsoDate(value);
   if (!date) return '';
@@ -31,7 +58,6 @@ export function formatShortDate(value, withYear = true) {
   return withYear ? `${base} ${date.getFullYear()}` : base;
 }
 
-/** Rango legible: '28 sep – 04 oct 2026' (o con ambos años si difieren). */
 export function formatRangeLabel(desde, hasta) {
   const d1 = parseIsoDate(desde);
   const d2 = parseIsoDate(hasta);
@@ -42,20 +68,20 @@ export function formatRangeLabel(desde, hasta) {
   return `${formatShortDate(desde, true)} – ${formatShortDate(hasta, true)}`;
 }
 
-/** '2026-09-28' -> 'Lun 28' */
 export function formatDayLabel(value) {
   const date = parseIsoDate(value);
   if (!date) return '';
   return `${DIAS[date.getDay()]} ${String(date.getDate()).padStart(2, '0')}`;
 }
 
-/** 1046 -> '$1,046.00' */
 export function formatMoney(value) {
   const num = Number(value) || 0;
-  return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `$${num.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
-/** Tope "bonito" para el eje Y: 542 -> 600, 90 -> 100, 1260 -> 1500. */
 export function niceCeiling(max) {
   if (!max || max <= 0) return 0;
   const magnitude = Math.pow(10, Math.floor(Math.log10(max)));
@@ -64,11 +90,24 @@ export function niceCeiling(max) {
   return step * magnitude;
 }
 
-const plural = (n, singular, pluralWord) => `${n} ${n === 1 ? singular : pluralWord}`;
+const plural = (n, singular, pluralWord) =>
+  `${n} ${n === 1 ? singular : pluralWord}`;
 
-/* ── Gráfica de barras en SVG puro ──────────────────────────────────── */
+function getStatusPillClass(badgeClass) {
+  if (badgeClass === 'status-badge-ready') return styles.pillInfo;
+  if (badgeClass === 'status-badge-delivered') return styles.pillSuccess;
+  if (badgeClass === 'status-badge-cancelled') return styles.pillDanger;
+  return styles.pillWarning;
+}
 
-const CHART = { width: 640, height: 240, top: 24, right: 12, bottom: 32, left: 44 };
+const CHART = {
+  width: 640,
+  height: 240,
+  top: 24,
+  right: 12,
+  bottom: 32,
+  left: 44,
+};
 
 export function SalesBarChart({ data = [] }) {
   const maxValue = Math.max(0, ...data.map((d) => Number(d.importe) || 0));
@@ -78,7 +117,6 @@ export function SalesBarChart({ data = [] }) {
   const baseY = CHART.top + plotH;
   const slot = data.length ? plotW / data.length : plotW;
   const barW = Math.max(4, Math.min(40, slot * 0.6));
-  // Con rangos largos se muestra solo una de cada N etiquetas de día
   const labelEvery = Math.max(1, Math.ceil(data.length / 10));
   const showValues = data.length <= 14;
   const ticks = ceiling ? [0, ceiling / 2, ceiling] : [0];
@@ -91,7 +129,7 @@ export function SalesBarChart({ data = [] }) {
   return (
     <svg
       id="sales-chart"
-      className="admin-dashboard-chart-svg"
+      className={styles.chartSvg}
       viewBox={`0 0 ${CHART.width} ${CHART.height}`}
       role="img"
       aria-label={`Ventas por día. ${summary || 'Sin ventas en el periodo.'}`}
@@ -99,9 +137,19 @@ export function SalesBarChart({ data = [] }) {
       {ticks.map((t) => {
         const y = ceiling ? baseY - (t / ceiling) * plotH : baseY;
         return (
-          <g key={t} className="chart-gridline">
-            <line x1={CHART.left} x2={CHART.width - CHART.right} y1={y} y2={y} />
-            <text x={CHART.left - 10} y={y + 4} textAnchor="end" className="chart-axis-label">
+          <g key={t} className={styles.chartGridline}>
+            <line
+              x1={CHART.left}
+              x2={CHART.width - CHART.right}
+              y1={y}
+              y2={y}
+            />
+            <text
+              x={CHART.left - 10}
+              y={y + 4}
+              textAnchor="end"
+              className={styles.chartAxisLabel}
+            >
               {Math.round(t).toLocaleString('en-US')}
             </text>
           </g>
@@ -114,28 +162,40 @@ export function SalesBarChart({ data = [] }) {
         const h = ceiling ? (value / ceiling) * plotH : 0;
         const isMax = value > 0 && value === maxValue;
         const barH = value > 0 ? Math.max(h, 2) : 2;
+        const barClass = isMax
+          ? styles.chartBarMax
+          : value > 0
+          ? styles.chartBar
+          : styles.chartBarEmpty;
+
         return (
-          <g
-            key={d.fecha}
-            className={`chart-bar-group ${value > 0 ? 'has-value' : 'is-empty'} ${isMax ? 'is-max' : ''}`}
-            data-testid="chart-bar"
-          >
+          <g key={d.fecha} data-testid="chart-bar">
             <title>{`${formatDayLabel(d.fecha)} · ${formatMoney(value)} · ${plural(d.pedidos || 0, 'pedido', 'pedidos')}`}</title>
             <rect
               x={cx - barW / 2}
               y={baseY - barH}
               width={barW}
               height={barH}
-              rx={value > 0 ? 3 : 1}
-              className="chart-bar"
+              rx={value > 0 ? 4 : 1}
+              className={barClass}
             />
             {showValues && (
-              <text x={cx} y={baseY - barH - 6} textAnchor="middle" className="chart-bar-value">
+              <text
+                x={cx}
+                y={baseY - barH - 6}
+                textAnchor="middle"
+                className={styles.chartBarValue}
+              >
                 {value > 0 ? `$${Math.round(value).toLocaleString('en-US')}` : '—'}
               </text>
             )}
             {i % labelEvery === 0 && (
-              <text x={cx} y={baseY + 20} textAnchor="middle" className="chart-axis-label">
+              <text
+                x={cx}
+                y={baseY + 20}
+                textAnchor="middle"
+                className={styles.chartAxisLabel}
+              >
                 {formatDayLabel(d.fecha)}
               </text>
             )}
@@ -146,54 +206,9 @@ export function SalesBarChart({ data = [] }) {
   );
 }
 
-/* ── Iconos ─────────────────────────────────────────────────────────── */
-
-const Icon = ({ children }) => (
-  <svg className="admin-kpi-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {children}
-  </svg>
-);
-
-const ICONS = {
-  wallet: (
-    <Icon>
-      <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
-      <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
-    </Icon>
-  ),
-  bag: (
-    <Icon>
-      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-      <path d="M3 6h18" />
-      <path d="M16 10a4 4 0 0 1-8 0" />
-    </Icon>
-  ),
-  clock: (
-    <Icon>
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </Icon>
-  ),
-  users: (
-    <Icon>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </Icon>
-  )
-};
-
-const ArrowUpRight = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <line x1="7" y1="17" x2="17" y2="7" />
-    <polyline points="7 7 17 7 17 17" />
-  </svg>
-);
-
-/* ── Página ─────────────────────────────────────────────────────────── */
-
 export function AdminDashboardPage({ initialData = null, onNavigate }) {
+  const shouldReduceMotion = useReducedMotion();
+
   let auth = null;
   try {
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -205,12 +220,15 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
   const isAuthenticated = auth ? auth.isAuthenticated : false;
   const user = auth ? auth.user : null;
   const isAuthLoading = auth ? Boolean(auth.isLoading) : false;
-  const isAdmin = !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
+  const isAdmin =
+    !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
 
   const [data, setData] = useState(initialData);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState('');
-  const [lastUpdated, setLastUpdated] = useState(() => (initialData ? new Date() : null));
+  const [lastUpdated, setLastUpdated] = useState(() =>
+    initialData ? new Date() : null
+  );
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draftDesde, setDraftDesde] = useState(initialData?.rango?.desde || '');
@@ -277,7 +295,11 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
 
   const applyPreset = (days) => {
     const end = parseIsoDate(data?.rango?.hasta) || new Date();
-    const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (days - 1));
+    const start = new Date(
+      end.getFullYear(),
+      end.getMonth(),
+      end.getDate() - (days - 1)
+    );
     const desde = toIsoDate(start);
     const hasta = toIsoDate(end);
     setDraftDesde(desde);
@@ -297,28 +319,40 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
 
   const enPrep = kpis.en_preparacion || 0;
   const listos = kpis.listos_para_recoger || 0;
+  const popoverMotion = getAccessibleVariants(
+    fadeInUpVariants,
+    shouldReduceMotion
+  );
 
   return (
-    <div className="admin-page-container">
+    <div className={styles.shell}>
       <AdminSidebar currentSection="dashboard" onNavigate={handleNav} />
 
-      <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Dashboard" />
+      <div className={styles.mainArea}>
+        <AdminTopBar
+          breadcrumb="Panel de gestión / Dashboard"
+          onNavigate={handleNav}
+        />
 
-        <main className="admin-content admin-dashboard" id="admin-dashboard-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-dashboard-content"
+        >
           {/* Encabezado */}
-          <section className="admin-page-header">
-            <div className="admin-header-presentation">
-              <h1 className="admin-page-title">Un vistazo al obrador</h1>
-              <p className="admin-page-subtitle">
+          <section className={styles.pageHeader}>
+            <div className={styles.headerPresentation}>
+              <h1 className={styles.pageTitle}>Un vistazo al obrador</h1>
+              <p className={styles.pageSubtitle}>
                 Tus pedidos, panes y clientes del periodo, en un solo lugar.
               </p>
             </div>
 
-            <div className="admin-header-actions admin-dashboard-range">
+            <div className={styles.headerActions}>
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary admin-dashboard-range-btn"
+                className={`${styles.btn} ${styles.btnSecondary}`}
                 id="dashboard-range-btn"
                 aria-expanded={pickerOpen}
                 aria-controls="dashboard-range-popover"
@@ -330,79 +364,116 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
                 <span id="dashboard-range-label">
                   {formatRangeLabel(data?.rango?.desde, data?.rango?.hasta)}
                 </span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
+                <Calendar size={16} strokeWidth={1.85} aria-hidden="true" />
               </button>
 
-              {pickerOpen && (
-                <form
-                  className="admin-dashboard-range-popover"
-                  id="dashboard-range-popover"
-                  aria-label="Seleccionar periodo"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    applyRange(draftDesde, draftHasta);
-                  }}
-                >
-                  <div className="admin-dashboard-range-presets">
-                    <button type="button" className="admin-dashboard-chip" onClick={() => applyPreset(7)}>
-                      Últimos 7 días
-                    </button>
-                    <button type="button" className="admin-dashboard-chip" onClick={() => applyPreset(30)}>
-                      Últimos 30 días
-                    </button>
-                  </div>
-                  <div className="admin-dashboard-range-fields">
-                    <label htmlFor="dashboard-desde">
-                      Desde
-                      <input
-                        type="date"
-                        id="dashboard-desde"
-                        value={draftDesde}
-                        max={draftHasta || undefined}
-                        onChange={(e) => setDraftDesde(e.target.value)}
-                      />
-                    </label>
-                    <label htmlFor="dashboard-hasta">
-                      Hasta
-                      <input
-                        type="date"
-                        id="dashboard-hasta"
-                        value={draftHasta}
-                        min={draftDesde || undefined}
-                        onChange={(e) => setDraftHasta(e.target.value)}
-                      />
-                    </label>
-                  </div>
-                  {rangeError && (
-                    <p className="admin-dashboard-range-error" role="alert" id="dashboard-range-error">
-                      {rangeError}
-                    </p>
-                  )}
-                  <div className="admin-dashboard-range-actions">
-                    <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setPickerOpen(false)}>
-                      Cancelar
-                    </button>
-                    <button type="submit" className="admin-btn admin-btn-primary" id="dashboard-range-apply" disabled={loading}>
-                      Aplicar
-                    </button>
-                  </div>
-                </form>
-              )}
+              <AnimatePresence>
+                {pickerOpen && (
+                  <motion.form
+                    key="dashboard-range-popover"
+                    className={styles.rangePopover}
+                    id="dashboard-range-popover"
+                    aria-label="Seleccionar periodo"
+                    variants={popoverMotion}
+                    initial="hidden"
+                    animate="visible"
+                    exit="hidden"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      applyRange(draftDesde, draftHasta);
+                    }}
+                  >
+                    <div className={styles.rangePresets}>
+                      <button
+                        type="button"
+                        className={styles.rangeChip}
+                        onClick={() => applyPreset(7)}
+                      >
+                        Últimos 7 días
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.rangeChip}
+                        onClick={() => applyPreset(30)}
+                      >
+                        Últimos 30 días
+                      </button>
+                    </div>
+                    <div className={styles.rangeFields}>
+                      <label
+                        htmlFor="dashboard-desde"
+                        className={styles.rangeFieldLabel}
+                      >
+                        Desde
+                        <input
+                          type="date"
+                          id="dashboard-desde"
+                          className={styles.input}
+                          value={draftDesde}
+                          max={draftHasta || undefined}
+                          onChange={(e) => setDraftDesde(e.target.value)}
+                        />
+                      </label>
+                      <label
+                        htmlFor="dashboard-hasta"
+                        className={styles.rangeFieldLabel}
+                      >
+                        Hasta
+                        <input
+                          type="date"
+                          id="dashboard-hasta"
+                          className={styles.input}
+                          value={draftHasta}
+                          min={draftDesde || undefined}
+                          onChange={(e) => setDraftHasta(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                    {rangeError && (
+                      <p
+                        className={styles.errorBanner}
+                        role="alert"
+                        id="dashboard-range-error"
+                      >
+                        {rangeError}
+                      </p>
+                    )}
+                    <div className={styles.rangeActions}>
+                      <button
+                        type="button"
+                        className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
+                        onClick={() => setPickerOpen(false)}
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className={`${styles.btn} ${styles.btnPrimary} ${styles.btnCompact}`}
+                        id="dashboard-range-apply"
+                        disabled={loading}
+                      >
+                        Aplicar
+                      </button>
+                    </div>
+                  </motion.form>
+                )}
+              </AnimatePresence>
             </div>
           </section>
 
           {error && (
-            <div className="admin-dashboard-error" role="alert" id="dashboard-error">
+            <div className={styles.errorBanner} role="alert" id="dashboard-error">
               <span>{error}</span>
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
-                onClick={() => loadDashboard(data?.rango ? { desde: data.rango.desde, hasta: data.rango.hasta } : {})}
+                className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
+                onClick={() =>
+                  loadDashboard(
+                    data?.rango
+                      ? { desde: data.rango.desde, hasta: data.rango.hasta }
+                      : {}
+                  )
+                }
               >
                 Reintentar
               </button>
@@ -410,162 +481,261 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
           )}
 
           {loading && !data ? (
-            <div className="admin-loading-state" id="dashboard-loading">
-              <div className="admin-spinner" />
+            <div className={styles.loadingState} id="dashboard-loading">
+              <div className={styles.spinner} />
               <span>Cargando el resumen del obrador…</span>
             </div>
           ) : data ? (
-            <div className={`admin-dashboard-body ${loading ? 'is-refreshing' : ''}`} aria-busy={loading}>
+            <div
+              className={`${styles.dashboardBody} ${loading ? styles.dashboardRefreshing : ''}`}
+              aria-busy={loading}
+            >
               {/* KPIs */}
-              <section className="admin-dashboard-kpis" aria-label="Indicadores del periodo">
-                <article className="admin-kpi-card" id="kpi-importe">
-                  <header className="admin-kpi-header">
-                    <span className="admin-kpi-label">Importe de pedidos</span>
-                    {ICONS.wallet}
+              <section
+                className={styles.metricsGrid4}
+                aria-label="Indicadores del periodo"
+              >
+                <article className={styles.metricCard} id="kpi-importe">
+                  <header className={styles.metricHeader}>
+                    <span className={styles.metricLabel}>
+                      Importe de pedidos
+                    </span>
+                    <Wallet
+                      size={18}
+                      strokeWidth={1.85}
+                      className={styles.metricIcon}
+                      aria-hidden="true"
+                    />
                   </header>
-                  <strong className="admin-kpi-value">{formatMoney(kpis.importe)}</strong>
-                  <p className="admin-kpi-hint">{plural(kpis.pedidos || 0, 'pedido', 'pedidos')} · sin cancelados</p>
-                </article>
-
-                <article className="admin-kpi-card" id="kpi-pedidos">
-                  <header className="admin-kpi-header">
-                    <span className="admin-kpi-label">Pedidos recibidos</span>
-                    {ICONS.bag}
-                  </header>
-                  <strong className="admin-kpi-value">{kpis.pedidos || 0}</strong>
-                  <p className="admin-kpi-hint">{plural(kpis.piezas || 0, 'pieza', 'piezas')} en total</p>
-                </article>
-
-                <article className="admin-kpi-card" id="kpi-en-curso">
-                  <header className="admin-kpi-header">
-                    <span className="admin-kpi-label">Pedidos en curso</span>
-                    {ICONS.clock}
-                  </header>
-                  <strong className="admin-kpi-value">{kpis.en_curso || 0}</strong>
-                  <p className="admin-kpi-hint">
-                    {enPrep} en preparación · {listos} {listos === 1 ? 'listo' : 'listos'} para recoger
+                  <strong className={styles.metricValue}>
+                    {formatMoney(kpis.importe)}
+                  </strong>
+                  <p className={styles.metricHint}>
+                    {plural(kpis.pedidos || 0, 'pedido', 'pedidos')} · sin
+                    cancelados
                   </p>
                 </article>
 
-                <article className="admin-kpi-card" id="kpi-clientes">
-                  <header className="admin-kpi-header">
-                    <span className="admin-kpi-label">Clientes compradores</span>
-                    {ICONS.users}
+                <article className={styles.metricCard} id="kpi-pedidos">
+                  <header className={styles.metricHeader}>
+                    <span className={styles.metricLabel}>Pedidos recibidos</span>
+                    <ShoppingBag
+                      size={18}
+                      strokeWidth={1.85}
+                      className={styles.metricIcon}
+                      aria-hidden="true"
+                    />
                   </header>
-                  <strong className="admin-kpi-value">{kpis.clientes_compradores || 0}</strong>
-                  <p className="admin-kpi-hint">En el periodo seleccionado</p>
+                  <strong className={styles.metricValue}>
+                    {kpis.pedidos || 0}
+                  </strong>
+                  <p className={styles.metricHint}>
+                    {plural(kpis.piezas || 0, 'pieza', 'piezas')} en total
+                  </p>
+                </article>
+
+                <article className={styles.metricCard} id="kpi-en-curso">
+                  <header className={styles.metricHeader}>
+                    <span className={styles.metricLabel}>Pedidos en curso</span>
+                    <Clock
+                      size={18}
+                      strokeWidth={1.85}
+                      className={styles.metricIcon}
+                      aria-hidden="true"
+                    />
+                  </header>
+                  <strong className={styles.metricValue}>
+                    {kpis.en_curso || 0}
+                  </strong>
+                  <p className={styles.metricHint}>
+                    {enPrep} en preparación · {listos}{' '}
+                    {listos === 1 ? 'listo' : 'listos'} para recoger
+                  </p>
+                </article>
+
+                <article className={styles.metricCard} id="kpi-clientes">
+                  <header className={styles.metricHeader}>
+                    <span className={styles.metricLabel}>
+                      Clientes compradores
+                    </span>
+                    <Users
+                      size={18}
+                      strokeWidth={1.85}
+                      className={styles.metricIcon}
+                      aria-hidden="true"
+                    />
+                  </header>
+                  <strong className={styles.metricValue}>
+                    {kpis.clientes_compradores || 0}
+                  </strong>
+                  <p className={styles.metricHint}>
+                    En el periodo seleccionado
+                  </p>
                 </article>
               </section>
 
               {/* Ventas por día + Favoritos */}
-              <section className="admin-dashboard-grid">
-                <article className="admin-dashboard-card admin-dashboard-sales" aria-labelledby="sales-title">
-                  <header className="admin-dashboard-card-header">
-                    <h2 className="admin-dashboard-card-title" id="sales-title">Ventas por día</h2>
-                    <span className="admin-dashboard-card-meta">Importes en MXN</span>
+              <section className={styles.dashboardGrid}>
+                <article className={styles.card} aria-labelledby="sales-title">
+                  <header className={styles.cardHeader}>
+                    <h2 className={styles.cardTitle} id="sales-title">
+                      Ventas por día
+                    </h2>
+                    <span className={styles.cardMeta}>Importes en MXN</span>
                   </header>
                   {hasSales ? (
-                    <div className="admin-dashboard-chart-wrap">
+                    <div className={styles.chartWrap}>
                       <SalesBarChart data={ventas} />
                     </div>
                   ) : (
-                    <div className="admin-dashboard-empty" id="sales-chart-empty">
+                    <div className={styles.loadingState} id="sales-chart-empty">
                       <strong>Sin pedidos en este periodo</strong>
                       <span>Prueba con otro rango de fechas.</span>
                     </div>
                   )}
-                  <p className="admin-dashboard-card-footnote">
+                  <p className={styles.cardFootnote}>
                     Importes de pedidos recibidos; no incluye cancelaciones.
                   </p>
                 </article>
 
-                <article className="admin-dashboard-card admin-dashboard-favorites" aria-labelledby="favorites-title" id="dashboard-favorites">
-                  <h2 className="admin-dashboard-card-title" id="favorites-title">Los favoritos del periodo</h2>
+                <article
+                  className={styles.card}
+                  aria-labelledby="favorites-title"
+                  id="dashboard-favorites"
+                >
+                  <h2 className={styles.cardTitle} id="favorites-title">
+                    Los favoritos del periodo
+                  </h2>
                   {topProductos.length > 0 ? (
-                    <ul className="admin-favorites-list">
+                    <ul className={styles.favoritesList}>
                       {topProductos.map((p) => (
-                        <li key={p.producto_id} className="admin-favorite-item">
+                        <li key={p.producto_id} className={styles.favoriteItem}>
                           <img
                             src={p.imagen_url || '/images/placeholder.svg'}
                             alt=""
-                            className="admin-favorite-img"
+                            className={styles.favoriteImg}
                             onError={(e) => {
                               e.currentTarget.src = '/images/placeholder.svg';
                             }}
                           />
-                          <div className="admin-favorite-text">
-                            <span className="admin-favorite-name">{p.nombre}</span>
-                            <span className="admin-favorite-pieces">{plural(p.piezas, 'pieza', 'piezas')}</span>
+                          <div className={styles.favoriteText}>
+                            <span className={styles.favoriteName}>
+                              {p.nombre}
+                            </span>
+                            <span className={styles.mutedText}>
+                              {plural(p.piezas, 'pieza', 'piezas')}
+                            </span>
                           </div>
-                          <span className="admin-favorite-amount">{formatMoney(p.importe)}</span>
+                          <span className={styles.amountText}>
+                            {formatMoney(p.importe)}
+                          </span>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="admin-favorites-empty">Aún no hay panes pedidos en este periodo.</p>
+                    <p className={styles.mutedText}>
+                      Aún no hay panes pedidos en este periodo.
+                    </p>
                   )}
-                  <p className="admin-favorites-footer">
+                  <p className={styles.cardFootnote}>
                     {plural(kpis.piezas || 0, 'pieza', 'piezas')} ·{' '}
-                    {plural(kpis.productos_distintos || 0, 'producto', 'productos')} del catálogo
+                    {plural(
+                      kpis.productos_distintos || 0,
+                      'producto',
+                      'productos'
+                    )}{' '}
+                    del catálogo
                   </p>
                 </article>
               </section>
 
               {/* Pedidos recientes */}
-              <section className="admin-dashboard-card admin-dashboard-recent" aria-labelledby="recent-title">
-                <header className="admin-dashboard-card-header">
-                  <h2 className="admin-dashboard-card-title" id="recent-title">Pedidos recientes</h2>
+              <section className={styles.card} aria-labelledby="recent-title">
+                <header className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle} id="recent-title">
+                    Pedidos recientes
+                  </h2>
                   <button
                     type="button"
-                    className="admin-btn admin-btn-secondary"
+                    className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
                     id="btn-view-history"
                     onClick={() => handleNav('/admin/pedidos')}
                   >
                     <span>Ver historial</span>
-                    <ArrowUpRight />
+                    <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </header>
 
-                <div className="admin-dashboard-table-wrap">
-                  <table className="admin-dashboard-table" id="dashboard-recent-table">
+                <div className={styles.tableScroll}>
+                  <table
+                    className={styles.table}
+                    id="dashboard-recent-table"
+                    aria-label="Pedidos recientes del obrador"
+                  >
                     <thead>
                       <tr>
                         <th scope="col">Pedido</th>
                         <th scope="col">Cliente</th>
                         <th scope="col">Fecha</th>
                         <th scope="col">Estado</th>
-                        <th scope="col" className="is-numeric">Total</th>
-                        <th scope="col" className="is-action">Ver</th>
+                        <th scope="col" className={styles.numeric}>
+                          Total
+                        </th>
+                        <th scope="col" className={styles.numeric}>
+                          Ver
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {recientes.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="admin-dashboard-table-empty" id="dashboard-recent-empty">
+                          <td
+                            colSpan={6}
+                            className={styles.tableStateCell}
+                            id="dashboard-recent-empty"
+                          >
                             No hay pedidos recibidos en este periodo.
                           </td>
                         </tr>
                       ) : (
                         recientes.map((o) => {
                           const st = getStatusInfo(o.estado);
-                          const code = o.codigo_pedido || `AG-${String(o.pedido_id).padStart(4, '0')}`;
+                          const code =
+                            o.codigo_pedido ||
+                            `AG-${String(o.pedido_id).padStart(4, '0')}`;
                           return (
-                            <tr key={o.pedido_id} className="admin-dashboard-recent-row">
-                              <td className="admin-dashboard-order-code">{code}</td>
+                            <tr key={o.pedido_id}>
+                              <td className={styles.codeText}>{code}</td>
                               <td>{o.cliente_nombre || '—'}</td>
-                              <td className="admin-dashboard-muted">{formatShortDate(o.fecha_pedido)}</td>
-                              <td>
-                                <span className={`status-pill ${st.badgeClass}`}>{st.label}</span>
+                              <td className={styles.mutedText}>
+                                {formatShortDate(o.fecha_pedido)}
                               </td>
-                              <td className="is-numeric admin-dashboard-amount">{formatMoney(o.monto_total)}</td>
-                              <td className="is-action">
+                              <td>
+                                <span
+                                  className={`${styles.pill} ${getStatusPillClass(st.badgeClass)}`}
+                                >
+                                  {st.label}
+                                </span>
+                              </td>
+                              <td
+                                className={`${styles.numeric} ${styles.amountText}`}
+                              >
+                                {formatMoney(o.monto_total)}
+                              </td>
+                              <td className={styles.numeric}>
                                 <button
                                   type="button"
-                                  className="admin-dashboard-row-link"
+                                  className={styles.iconBtn}
                                   aria-label={`Ver pedido ${code}`}
-                                  onClick={() => handleNav(`/admin/pedidos/${o.pedido_id}`)}
+                                  onClick={() =>
+                                    handleNav(`/admin/pedidos/${o.pedido_id}`)
+                                  }
                                 >
-                                  <ArrowUpRight />
+                                  <ArrowUpRight
+                                    size={15}
+                                    strokeWidth={2}
+                                    aria-hidden="true"
+                                  />
                                 </button>
                               </td>
                             </tr>
@@ -577,9 +747,9 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
                 </div>
 
                 {lastUpdated && (
-                  <p className="admin-dashboard-card-footnote">
-                    Última actualización: {formatShortDate(toIsoDate(lastUpdated))},{' '}
-                    {String(lastUpdated.getHours()).padStart(2, '0')}:
+                  <p className={styles.cardFootnote}>
+                    Última actualización: {formatShortDate(toIsoDate(lastUpdated))}
+                    , {String(lastUpdated.getHours()).padStart(2, '0')}:
                     {String(lastUpdated.getMinutes()).padStart(2, '0')}
                   </p>
                 )}
@@ -587,6 +757,11 @@ export function AdminDashboardPage({ initialData = null, onNavigate }) {
             </div>
           ) : null}
         </main>
+
+        <footer className={styles.footer}>
+          <span>Las Glorias de Azomalli · Gestión artesanal</span>
+          <span>MXN</span>
+        </footer>
       </div>
     </div>
   );

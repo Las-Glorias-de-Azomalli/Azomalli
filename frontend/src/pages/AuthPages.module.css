@@ -1,0 +1,565 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--az-bg-canvas);
+  color: var(--az-text-primary);
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--az-space-10) var(--az-space-6);
+}
+
+.cardLayout {
+  width: min(1040px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  background-color: var(--az-bg-surface);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: var(--az-radius-xl);
+  overflow: hidden;
+  box-shadow: var(--az-shadow-lg);
+}
+
+/* --------------------------------------------------------------------------
+   Columna Visual Izquierda
+   -------------------------------------------------------------------------- */
+
+.visualCard {
+  position: relative;
+  min-height: 540px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--az-space-8);
+  background-color: var(--az-brand-espresso);
+  color: var(--az-text-inverse);
+  overflow: hidden;
+}
+
+.visualBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.visualOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(44, 29, 21, 0.34) 0%,
+    rgba(44, 29, 21, 0.78) 100%
+  );
+}
+
+.stampBadge {
+  position: relative;
+  z-index: 1;
+  width: 78px;
+  height: 78px;
+  border-radius: var(--az-radius-pill);
+  background-color: rgba(250, 246, 240, 0.94);
+  color: var(--az-brand-primary);
+  border: 1px dashed rgba(140, 29, 24, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--az-shadow-md);
+}
+
+.stampPercent {
+  font-family: var(--az-font-display);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.stampLabel {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.visualWelcome {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+}
+
+.welcomeHeadline {
+  font-family: var(--az-font-display);
+  font-size: clamp(1.85rem, 2.8vw, 2.5rem);
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--az-text-inverse);
+}
+
+.welcomeSubline {
+  font-size: var(--az-text-sm);
+  line-height: 1.55;
+  color: rgba(250, 246, 240, 0.88);
+  max-width: 340px;
+}
+
+/* --------------------------------------------------------------------------
+   Columna Derecha: Formulario / Estado
+   -------------------------------------------------------------------------- */
+
+.formCard {
+  padding: var(--az-space-10) var(--az-space-10);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--az-space-5);
+}
+
+.backLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--az-text-xs);
+  font-weight: 600;
+  color: var(--az-text-secondary);
+  text-decoration: none;
+  padding: 6px 12px;
+  margin-left: -12px;
+  border-radius: var(--az-radius-pill);
+  transition:
+    color var(--az-duration-fast) var(--az-ease-out-expo),
+    background-color var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.backLink:hover {
+  color: var(--az-brand-primary);
+  background-color: var(--az-bg-subtle);
+}
+
+.headerGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eyebrow {
+  font-size: var(--az-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--az-brand-primary);
+}
+
+.title {
+  font-family: var(--az-font-display);
+  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  font-weight: 400;
+  line-height: 1.12;
+  color: var(--az-text-primary);
+}
+
+.description {
+  font-size: var(--az-text-sm);
+  line-height: 1.6;
+  color: var(--az-text-secondary);
+}
+
+.errorBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--az-space-3);
+  padding: 12px 14px;
+  border-radius: var(--az-radius-md);
+  background-color: var(--az-danger-bg);
+  border: 1px solid var(--az-danger-border);
+  color: var(--az-danger-text);
+  font-size: var(--az-text-sm);
+  line-height: 1.45;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-4);
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  color: var(--az-text-primary);
+}
+
+.inputWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input {
+  width: 100%;
+  height: 46px;
+  padding: 0 44px 0 16px;
+  border-radius: var(--az-radius-md);
+  border: 1px solid var(--az-border-input);
+  background-color: var(--az-bg-canvas);
+  color: var(--az-text-primary);
+  font-size: var(--az-text-sm);
+  transition:
+    border-color var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo),
+    background-color var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.input::placeholder {
+  color: var(--az-text-muted);
+}
+
+.input:focus {
+  outline: 2px solid transparent;
+  background-color: var(--az-bg-surface);
+  border-color: var(--az-border-focus);
+  box-shadow: var(--az-focus-ring);
+}
+
+.inputIcon {
+  position: absolute;
+  right: 14px;
+  color: var(--az-text-muted);
+  pointer-events: none;
+}
+
+.passwordToggleBtn {
+  position: absolute;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--az-radius-pill);
+  border: none;
+  background: transparent;
+  color: var(--az-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    color var(--az-duration-fast) var(--az-ease-out-expo),
+    background-color var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.passwordToggleBtn:hover {
+  color: var(--az-text-primary);
+  background-color: var(--az-bg-subtle);
+}
+
+.optionsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--az-space-3);
+}
+
+.checkboxLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--az-text-sm);
+  color: var(--az-text-secondary);
+  cursor: pointer;
+}
+
+.checkboxInput {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--az-brand-primary);
+  cursor: pointer;
+}
+
+.forgotLink {
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  color: var(--az-brand-primary);
+  text-decoration: none;
+  transition: color var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.forgotLink:hover {
+  color: var(--az-brand-primary-hover);
+  text-decoration: underline;
+}
+
+.submitBtn {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 22px;
+  border-radius: var(--az-radius-pill);
+  border: none;
+  background-color: var(--az-brand-espresso);
+  color: var(--az-text-inverse);
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color var(--az-duration-fast) var(--az-ease-out-expo),
+    transform var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.submitBtn:hover:not(:disabled) {
+  background-color: var(--az-brand-primary);
+  box-shadow: var(--az-shadow-sm);
+}
+
+.submitBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.submitBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.secondaryBtn {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 20px;
+  border-radius: var(--az-radius-pill);
+  border: 1px solid var(--az-border-default);
+  background-color: var(--az-bg-surface);
+  color: var(--az-text-primary);
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--az-duration-fast) var(--az-ease-out-expo),
+    border-color var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.secondaryBtn:hover {
+  background-color: var(--az-bg-subtle);
+  border-color: var(--az-border-strong);
+}
+
+.divider {
+  height: 1px;
+  background-color: var(--az-border-subtle);
+}
+
+.registerPrompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--az-text-sm);
+  color: var(--az-text-secondary);
+}
+
+.promptLink {
+  font-weight: 600;
+  color: var(--az-brand-primary);
+  text-decoration: none;
+}
+
+.promptLink:hover {
+  text-decoration: underline;
+}
+
+.securityNote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--az-space-2);
+  font-size: var(--az-text-xs);
+  line-height: 1.5;
+  color: var(--az-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Estados de recuperación y validación
+   -------------------------------------------------------------------------- */
+
+.statusCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-5);
+}
+
+.statusIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--az-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.statusIconSuccess {
+  background-color: var(--az-success-bg);
+  color: var(--az-success-text);
+}
+
+.statusIconError {
+  background-color: var(--az-danger-bg);
+  color: var(--az-danger-text);
+}
+
+.accountPill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: var(--az-radius-md);
+  background-color: var(--az-bg-subtle);
+  border: 1px solid var(--az-border-subtle);
+  font-size: var(--az-text-sm);
+  color: var(--az-text-secondary);
+}
+
+.accountPill strong {
+  color: var(--az-text-primary);
+}
+
+.tipsList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-2);
+  font-size: var(--az-text-xs);
+  line-height: 1.55;
+  color: var(--az-text-secondary);
+}
+
+.actionsStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+}
+
+.loadingBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--az-space-3);
+  padding: var(--az-space-8) var(--az-space-4);
+}
+
+.spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--az-radius-pill);
+  border: 3px solid var(--az-border-subtle);
+  border-top-color: var(--az-brand-primary);
+  animation: az-auth-spin 0.8s linear infinite;
+}
+
+@keyframes az-auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loadingTitle {
+  font-size: var(--az-text-base);
+  font-weight: 600;
+  color: var(--az-text-primary);
+}
+
+.rulesList {
+  list-style: none;
+  margin: 0;
+  padding: var(--az-space-3) var(--az-space-4);
+  border-radius: var(--az-radius-md);
+  background-color: var(--az-bg-canvas);
+  border: 1px solid var(--az-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ruleItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--az-text-xs);
+  color: var(--az-text-muted);
+}
+
+.ruleItemValid {
+  color: var(--az-success-text);
+  font-weight: 600;
+}
+
+.matchHint {
+  font-size: var(--az-text-xs);
+  font-weight: 500;
+}
+
+.matchValid {
+  color: var(--az-success-text);
+}
+
+.matchMismatch {
+  color: var(--az-danger-text);
+}
+
+.footer {
+  border-top: 1px solid var(--az-border-subtle);
+  background-color: var(--az-bg-subtle);
+  padding: var(--az-space-5) var(--az-space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--az-space-3);
+}
+
+.footerHeadline {
+  font-family: var(--az-font-display);
+  font-size: 1.1rem;
+  color: var(--az-text-primary);
+}
+
+.footerSubtext {
+  font-size: var(--az-text-xs);
+  color: var(--az-text-muted);
+}
+
+@media (max-width: 860px) {
+  .main {
+    padding: var(--az-space-6) var(--az-space-4);
+  }
+
+  .cardLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .visualCard {
+    min-height: 240px;
+    padding: var(--az-space-6);
+  }
+
+  .formCard {
+    padding: var(--az-space-6) var(--az-space-5);
+  }
+}

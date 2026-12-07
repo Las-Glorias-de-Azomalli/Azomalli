@@ -787,3 +787,90 @@ def test_create_order_ignores_client_price_tampering_and_calculates_server_side(
         headers=h_cli,
     )
     assert res_non_custom.status_code == 400
+
+
+def test_order_creation_and_cancellation_trigger_dedicated_whatsapp_templates(client, db_session):
+    """
+    Verifica que:
+    1. POST /api/orders dispare la plantilla de confirmación (send_order_confirmed_whatsapp)
+       y sea tolerante a fallos si WhatsApp lanza excepción.
+    2. PATCH /api/orders/<id>/status hacia CANCELADO dispare la plantilla de cancelación
+       (send_order_cancelled_whatsapp) con el motivo recibido, sin invocar send_order_status_whatsapp.
+    """
+    c_cli, h_cli = _create_account(
+        db_session, "cli_wa_templates@azomalli.com", "9213332211", RolDeUsuario.CLIENTE, "Elena", "Cruz"
+    )
+    _, h_admin = _create_account(
+        db_session, "admin_wa_templates@azomalli.com", "9217776655", RolDeUsuario.ADMINISTRADOR, "Admin", "TPL"
+    )
+
+    prod = Producto(
+        nombre="Concha Especial WA",
+        descripcion="Concha para prueba de plantillas WhatsApp",
+        precio_unitario=25.00,
+        es_personalizable=False,
+        activo=True,
+        categoria=CategoriaProducto.DULCE,
+        es_temporada=False,
+    )
+    db_session.add(prod)
+    db_session.commit()
+
+    # 1. Crear pedido -> dispara send_order_confirmed_whatsapp
+    with patch(
+        'app.blueprints.orders.routes.send_order_confirmed_whatsapp',
+        return_value={"sent": True, "reason": None},
+    ) as mock_confirmed:
+        res_create = client.post(
+            '/api/orders',
+            json={
+                "items": [{"producto_id": prod.producto_id, "cantidad": 2}],
+                "fecha_entrega": "2026-12-22",
+                "pago": "EFECTIVO",
+            },
+            headers=h_cli,
+        )
+
+    assert res_create.status_code == 201
+    created_data = res_create.get_json()
+    pedido_id = created_data["pedido"]["pedido_id"]
+    mock_confirmed.assert_called_once()
+    assert mock_confirmed.call_args[0][0]["pedido_id"] == pedido_id
+    assert created_data["whatsapp_notification"] == {"sent": True, "reason": None}
+
+    # 2. Tolerancia a fallos en POST /api/orders si WhatsApp falla inesperadamente
+    with patch(
+        'app.blueprints.orders.routes.send_order_confirmed_whatsapp',
+        side_effect=RuntimeError("boom"),
+    ):
+        res_create_fail_wa = client.post(
+            '/api/orders',
+            json={
+                "items": [{"producto_id": prod.producto_id, "cantidad": 1}],
+                "fecha_entrega": "2026-12-23",
+                "pago": "EFECTIVO",
+            },
+            headers=h_cli,
+        )
+    assert res_create_fail_wa.status_code == 201
+    assert res_create_fail_wa.get_json()["whatsapp_notification"]["sent"] is False
+
+    # 3. Cancelar pedido -> dispara send_order_cancelled_whatsapp con motivo y NO send_order_status_whatsapp
+    with patch(
+        'app.blueprints.orders.routes.send_order_cancelled_whatsapp',
+        return_value={"sent": True, "reason": None},
+    ) as mock_cancelled, patch(
+        'app.blueprints.orders.routes.send_order_status_whatsapp'
+    ) as mock_status:
+        res_cancel = client.patch(
+            f'/api/orders/{pedido_id}/status',
+            json={"estado": "CANCELADO", "motivo": "Sin ingredientes de temporada"},
+            headers=h_admin,
+        )
+
+    assert res_cancel.status_code == 200
+    assert res_cancel.get_json()["pedido"]["estado"] == "CANCELADO"
+    mock_status.assert_not_called()
+    mock_cancelled.assert_called_once()
+    assert mock_cancelled.call_args[0][0]["pedido_id"] == pedido_id
+    assert mock_cancelled.call_args.kwargs["motivo"] == "Sin ingredientes de temporada"

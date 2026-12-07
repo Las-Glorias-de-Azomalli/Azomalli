@@ -1,12 +1,43 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  Search,
+  X,
+  ChevronDown,
+  ChevronRight,
+  ShieldCheck,
+  ArrowUpRight,
+  UserPlus,
+} from 'lucide-react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
-import { fetchClients, deactivateClient, activateClient } from '../services/clientService';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+import {
+  fetchClients,
+  deactivateClient,
+  activateClient,
+} from '../services/clientService';
+import {
+  modalOverlayVariants,
+  modalContentVariants,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './AdminShared.module.css';
 
 const MONTHS_ES = [
-  'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-  'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
 ];
 
 function formatDateEs(isoDate) {
@@ -35,11 +66,19 @@ function formatPhone(phone) {
 
 function formatOrderStatus(estado) {
   const clean = String(estado || '').toUpperCase();
-  if (clean === 'PENDIENTE') return { label: 'En preparación', className: 'status-in-progress' };
-  if (clean === 'LISTO_PARA_RECOGER') return { label: 'Listo para recoger', className: 'status-ready' };
-  if (clean === 'ENTREGADO') return { label: 'Entregado', className: 'status-delivered' };
-  if (clean === 'CANCELADO') return { label: 'Cancelado', className: 'status-cancelled' };
-  return { label: estado || 'Registrado', className: 'status-archived' };
+  if (clean === 'PENDIENTE') {
+    return { label: 'En preparación', pillClass: styles.pillWarning };
+  }
+  if (clean === 'LISTO_PARA_RECOGER') {
+    return { label: 'Listo para recoger', pillClass: styles.pillInfo };
+  }
+  if (clean === 'ENTREGADO') {
+    return { label: 'Entregado', pillClass: styles.pillSuccess };
+  }
+  if (clean === 'CANCELADO') {
+    return { label: 'Cancelado', pillClass: styles.pillDanger };
+  }
+  return { label: estado || 'Registrado', pillClass: styles.pillNeutral };
 }
 
 export function AdminClientsPage({
@@ -48,8 +87,10 @@ export function AdminClientsPage({
   initialSelectedClientId = null,
   onClearBanner,
   onNavigate,
-  onShowToast
+  onShowToast,
 }) {
+  const shouldReduceMotion = useReducedMotion();
+
   let auth = null;
   try {
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -61,16 +102,20 @@ export function AdminClientsPage({
   const isAuthenticated = auth ? auth.isAuthenticated : false;
   const user = auth ? auth.user : null;
   const isAuthLoading = auth ? Boolean(auth.isLoading) : false;
-  const isAdmin = !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
+  const isAdmin =
+    !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
 
   const [clients, setClients] = useState(initialClients || []);
   const [loading, setLoading] = useState(!initialClients);
   const [error, setError] = useState(null);
-  const [statusTab, setStatusTab] = useState('active'); // 'active' | 'inactive'
+  const [statusTab, setStatusTab] = useState('active');
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterType, setFilterType] = useState('all'); // 'all' | 'with_orders' | 'without_orders' | 'in_progress'
+  const [filterType, setFilterType] = useState('all');
   const [selectedClientId, setSelectedClientId] = useState(() => {
-    if (initialSelectedClientId !== null && initialSelectedClientId !== undefined) {
+    if (
+      initialSelectedClientId !== null &&
+      initialSelectedClientId !== undefined
+    ) {
       return initialSelectedClientId;
     }
     if (Array.isArray(initialClients) && initialClients.length > 0) {
@@ -82,6 +127,15 @@ export function AdminClientsPage({
   const [banner, setBanner] = useState(initialBanner);
   const [clientToDeactivate, setClientToDeactivate] = useState(null);
   const [statusActionLoading, setStatusActionLoading] = useState(false);
+
+  const handleCloseDeactivateModal = useCallback(() => {
+    setClientToDeactivate(null);
+  }, []);
+
+  const deactivateDialogRef = useAccessibleDialog(
+    Boolean(clientToDeactivate),
+    handleCloseDeactivateModal
+  );
 
   useEffect(() => {
     if (initialBanner) {
@@ -116,8 +170,13 @@ export function AdminClientsPage({
       const list = Array.isArray(data) ? data : [];
       setClients(list);
 
-      if (initialSelectedClientId !== null && initialSelectedClientId !== undefined) {
-        const target = list.find((c) => c.cuenta_id === initialSelectedClientId);
+      if (
+        initialSelectedClientId !== null &&
+        initialSelectedClientId !== undefined
+      ) {
+        const target = list.find(
+          (c) => c.cuenta_id === initialSelectedClientId
+        );
         if (target) {
           setSelectedClientId(target.cuenta_id);
           setStatusTab(target.activo === false ? 'inactive' : 'active');
@@ -181,14 +240,17 @@ export function AdminClientsPage({
 
       if (filterType === 'with_orders' && !(c.total_pedidos > 0)) return false;
       if (filterType === 'without_orders' && c.total_pedidos > 0) return false;
-      if (filterType === 'in_progress' && !(c.pedidos_en_curso > 0)) return false;
+      if (filterType === 'in_progress' && !(c.pedidos_en_curso > 0))
+        return false;
 
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toLowerCase();
         const fullName = String(c.nombre_completo || '').toLowerCase();
         const email = String(c.email || '').toLowerCase();
         const phone = String(c.telefono || '').toLowerCase();
-        const code = String(c.codigo_cliente || `CLI-${String(c.cuenta_id).padStart(3, '0')}`).toLowerCase();
+        const code = String(
+          c.codigo_cliente || `CLI-${String(c.cuenta_id).padStart(3, '0')}`
+        ).toLowerCase();
         if (
           !fullName.includes(term) &&
           !email.includes(term) &&
@@ -214,7 +276,8 @@ export function AdminClientsPage({
       setStatusActionLoading(true);
       setError(null);
       const updated = await deactivateClient(clientToDeactivate.cuenta_id);
-      const clientName = clientToDeactivate.nombre_completo || clientToDeactivate.email;
+      const clientName =
+        clientToDeactivate.nombre_completo || clientToDeactivate.email;
 
       setClients((prev) =>
         prev.map((c) =>
@@ -229,7 +292,7 @@ export function AdminClientsPage({
       setBanner({
         type: 'deactivated',
         title: 'Cliente desactivado correctamente',
-        detail: `La cuenta de ${clientName} se desactivó. Sus pedidos se conservan y puedes reactivarla cuando quieras.`
+        detail: `La cuenta de ${clientName} se desactivó. Sus pedidos se conservan y puedes reactivarla cuando quieras.`,
       });
 
       if (onShowToast) {
@@ -264,7 +327,7 @@ export function AdminClientsPage({
       setBanner({
         type: 'activated',
         title: 'Cliente activado correctamente',
-        detail: `La cuenta de ${clientName} fue reactivada y vuelve a estar disponible.`
+        detail: `La cuenta de ${clientName} fue reactivada y vuelve a estar disponible.`,
       });
 
       if (onShowToast) {
@@ -291,81 +354,108 @@ export function AdminClientsPage({
       : 'clientes desactivados'
   } · Importes sin pedidos cancelados`;
 
-  const pendingOrderForModal = clientToDeactivate?.pedidos?.find(
-    (p) => ['PENDIENTE', 'LISTO_PARA_RECOGER'].includes(String(p.estado || '').toUpperCase())
+  const pendingOrderForModal = clientToDeactivate?.pedidos?.find((p) =>
+    ['PENDIENTE', 'LISTO_PARA_RECOGER'].includes(
+      String(p.estado || '').toUpperCase()
+    )
   );
 
-  const selectedIsActive = selectedClient ? selectedClient.activo !== false : true;
+  const selectedIsActive = selectedClient
+    ? selectedClient.activo !== false
+    : true;
+
+  const overlayMotion = getAccessibleVariants(
+    modalOverlayVariants,
+    shouldReduceMotion
+  );
+  const contentMotion = getAccessibleVariants(
+    modalContentVariants,
+    shouldReduceMotion
+  );
 
   return (
-    <div className="admin-page-container">
+    <div className={styles.shell}>
       <AdminSidebar currentSection="clientes" onNavigate={handleNav} />
 
-      <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Clientes" onNavigate={onNavigate} />
+      <div className={styles.mainArea}>
+        <AdminTopBar
+          breadcrumb="Panel de gestión / Clientes"
+          onNavigate={onNavigate}
+        />
 
-        <main className="admin-content" id="admin-clients-content">
-          {/* Encabezado de página */}
-          <section className="admin-page-header">
-            <div className="admin-header-presentation">
-              <h1 className="admin-page-title">Nuestros clientes</h1>
-              <p className="admin-page-subtitle">
-                Consulta, agrega y administra las cuentas y los pedidos de cada cliente.
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-clients-content"
+        >
+          <section className={styles.pageHeader}>
+            <div className={styles.headerPresentation}>
+              <h1 className={styles.pageTitle}>Nuestros clientes</h1>
+              <p className={styles.pageSubtitle}>
+                Consulta, agrega y administra las cuentas y los pedidos de cada
+                cliente.
               </p>
             </div>
 
-            <div className="admin-header-actions">
+            <div className={styles.headerActions}>
               <button
                 type="button"
-                className="admin-btn admin-btn-primary"
+                className={`${styles.btn} ${styles.btnPrimary}`}
                 id="btn-add-client"
                 onClick={() => handleNav('/admin/clientes/nuevo')}
               >
+                <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Agregar cliente</span>
               </button>
             </div>
           </section>
 
-          {/* Confirmación de éxito (agregado, actualizado, desactivado o activado) */}
           {banner && (
             <section
-              className="admin-success-banner"
+              className={styles.successBanner}
               id="clients-success-banner"
               role="status"
               aria-live="polite"
             >
-              <div className="admin-success-banner-content">
-                <strong className="admin-success-banner-title">{banner.title}</strong>
+              <div className={styles.bannerContent}>
+                <strong className={styles.bannerTitle}>{banner.title}</strong>
                 {banner.detail && (
-                  <p className="admin-success-banner-detail">{banner.detail}</p>
+                  <p className={styles.bannerDetail}>{banner.detail}</p>
                 )}
               </div>
               <button
                 type="button"
-                className="admin-success-banner-close"
+                className={styles.bannerClose}
                 aria-label="Cerrar aviso"
                 onClick={handleDismissBanner}
               >
-                ×
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             </section>
           )}
 
           {error && (
-            <div className="admin-alert-error" role="alert">
+            <div className={styles.errorBanner} role="alert">
               <span>{error}</span>
             </div>
           )}
 
-          {/* Herramientas de clientes: pestañas Activos/Desactivados + buscador + filtro */}
-          <section className="admin-clients-toolbar" aria-label="Herramientas de clientes">
-            <div className="admin-status-tabs" role="tablist" aria-label="Estado de cuentas">
+          <section
+            className={styles.toolbar}
+            aria-label="Herramientas de clientes"
+          >
+            <div
+              className={styles.tabs}
+              role="tablist"
+              aria-label="Estado de cuentas"
+            >
               <button
                 type="button"
                 role="tab"
                 id="tab-clients-active"
                 aria-selected={statusTab === 'active'}
-                className={`admin-tab-btn ${statusTab === 'active' ? 'is-active' : ''}`}
+                className={`${styles.tabBtn} ${statusTab === 'active' ? styles.tabBtnActive : ''}`}
                 onClick={() => {
                   setStatusTab('active');
                   setSelectedClientId(null);
@@ -379,7 +469,7 @@ export function AdminClientsPage({
                 role="tab"
                 id="tab-clients-inactive"
                 aria-selected={statusTab === 'inactive'}
-                className={`admin-tab-btn ${statusTab === 'inactive' ? 'is-active' : ''}`}
+                className={`${styles.tabBtn} ${statusTab === 'inactive' ? styles.tabBtnActive : ''}`}
                 onClick={() => {
                   setStatusTab('inactive');
                   setSelectedClientId(null);
@@ -389,25 +479,20 @@ export function AdminClientsPage({
               </button>
             </div>
 
-            <div className="admin-filters-controls">
-              <div className="admin-search-wrapper admin-clients-search">
-                <svg
-                  className="admin-search-icon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
+            <div className={styles.filtersControls}>
+              <div className={styles.searchWrap}>
+                <label htmlFor="input-search-client" className="az-sr-only">
+                  Buscar cliente por nombre o correo
+                </label>
+                <Search
+                  size={16}
+                  strokeWidth={1.85}
+                  className={styles.searchIcon}
+                  aria-hidden="true"
+                />
                 <input
                   type="text"
-                  className="admin-search-input"
+                  className={styles.searchInput}
                   id="input-search-client"
                   placeholder="Buscar por nombre o correo"
                   value={searchTerm}
@@ -416,18 +501,22 @@ export function AdminClientsPage({
                 {searchTerm && (
                   <button
                     type="button"
-                    className="admin-search-clear"
+                    className={styles.searchClear}
                     onClick={() => setSearchTerm('')}
+                    aria-label="Limpiar búsqueda"
                     title="Limpiar búsqueda"
                   >
-                    ×
+                    <X size={13} strokeWidth={2} aria-hidden="true" />
                   </button>
                 )}
               </div>
 
-              <div className="admin-select-wrapper">
+              <div className={styles.selectWrap}>
+                <label htmlFor="select-client-filter" className="az-sr-only">
+                  Filtrar clientes
+                </label>
                 <select
-                  className="admin-select"
+                  className={styles.selectControl}
                   id="select-client-filter"
                   value={filterType}
                   onChange={(e) => setFilterType(e.target.value)}
@@ -438,49 +527,44 @@ export function AdminClientsPage({
                   <option value="without_orders">Sin pedidos</option>
                   <option value="in_progress">Con pedidos en curso</option>
                 </select>
-                <svg
-                  className="admin-select-chevron"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
+                <ChevronDown
+                  size={15}
+                  strokeWidth={2}
+                  className={styles.selectChevron}
+                  aria-hidden="true"
+                />
               </div>
             </div>
           </section>
 
-          {/* Directorio y perfil */}
-          <section className="admin-clients-layout">
-            {/* Columna izquierda: Lista de clientes + tarjeta de confianza */}
-            <div className="admin-clients-list-col">
-              <div className="admin-table-panel">
-                <div className="admin-table-container">
-                  <table className="admin-table admin-clients-table" id="admin-clients-table">
+          <section className={styles.twoColLayout}>
+            <div className={styles.columnStack}>
+              <div className={styles.tablePanel}>
+                <div className={styles.tableScroll}>
+                  <table
+                    className={styles.table}
+                    id="admin-clients-table"
+                    aria-label="Directorio administrativo de clientes"
+                  >
                     <thead>
                       <tr>
-                        <th scope="col" className="col-client">CLIENTE</th>
-                        <th scope="col" className="col-orders">PEDIDOS</th>
-                        <th scope="col" className="col-amount">IMPORTE</th>
-                        <th scope="col" className="col-last-order">ÚLTIMO PEDIDO</th>
-                        <th scope="col" className="col-chevron" aria-label="Ver perfil" />
+                        <th scope="col">CLIENTE</th>
+                        <th scope="col">PEDIDOS</th>
+                        <th scope="col">IMPORTE</th>
+                        <th scope="col">ÚLTIMO PEDIDO</th>
+                        <th scope="col" aria-label="Ver perfil" />
                       </tr>
                     </thead>
                     <tbody>
                       {loading ? (
                         <tr>
-                          <td colSpan="5" className="admin-table-state">
+                          <td colSpan="5" className={styles.tableStateCell}>
                             <p>Cargando cartera de clientes...</p>
                           </td>
                         </tr>
                       ) : filteredClients.length === 0 ? (
                         <tr>
-                          <td colSpan="5" className="admin-table-state">
+                          <td colSpan="5" className={styles.tableStateCell}>
                             <p>
                               {searchTerm || filterType !== 'all'
                                 ? 'No se encontraron clientes con los filtros seleccionados.'
@@ -492,61 +576,62 @@ export function AdminClientsPage({
                         </tr>
                       ) : (
                         filteredClients.map((client) => {
-                          const isSelected = selectedClient?.cuenta_id === client.cuenta_id;
+                          const isSelected =
+                            selectedClient?.cuenta_id === client.cuenta_id;
                           const isInactive = client.activo === false;
                           return (
                             <tr
                               key={client.cuenta_id}
                               id={`client-row-${client.cuenta_id}`}
-                              className={`admin-client-row ${isSelected ? 'is-selected' : ''} ${
-                                isInactive ? 'is-archived' : ''
-                              }`}
-                              onClick={() => setSelectedClientId(client.cuenta_id)}
+                              tabIndex={0}
+                              aria-selected={isSelected}
+                              className={`${styles.rowClickable} ${isSelected ? styles.rowSelected : ''} ${isInactive ? styles.rowArchived : ''}`}
+                              onClick={() =>
+                                setSelectedClientId(client.cuenta_id)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setSelectedClientId(client.cuenta_id);
+                                }
+                              }}
                             >
-                              <td className="col-client">
-                                <div className="admin-client-identity">
-                                  <strong className="admin-client-name">
-                                    {client.nombre_completo}
-                                  </strong>
-                                  <span className="admin-client-email">{client.email}</span>
+                              <td>
+                                <div className={styles.stackCell}>
+                                  <strong>{client.nombre_completo}</strong>
+                                  <span className={styles.mutedText}>
+                                    {client.email}
+                                  </span>
                                   {isInactive && (
-                                    <span className="admin-status-pill status-archived admin-client-status-tag">
+                                    <span
+                                      className={`${styles.pill} ${styles.pillNeutral}`}
+                                      style={{
+                                        alignSelf: 'flex-start',
+                                        marginTop: 2,
+                                      }}
+                                    >
                                       Desactivada
                                     </span>
                                   )}
                                 </div>
                               </td>
-                              <td className="col-orders">
-                                <span className="admin-client-orders-count">
-                                  {client.total_pedidos ?? 0}
-                                </span>
+                              <td className={styles.amountText}>
+                                {client.total_pedidos ?? 0}
                               </td>
-                              <td className="col-amount">
-                                <span className="admin-client-amount">
-                                  {formatCurrency(client.importe_total)}
-                                </span>
+                              <td className={styles.amountText}>
+                                {formatCurrency(client.importe_total)}
                               </td>
-                              <td className="col-last-order">
-                                <span className="admin-client-last-order">
-                                  {client.ultimo_pedido
-                                    ? formatDateEs(client.ultimo_pedido)
-                                    : 'Sin pedidos'}
-                                </span>
+                              <td className={styles.mutedText}>
+                                {client.ultimo_pedido
+                                  ? formatDateEs(client.ultimo_pedido)
+                                  : 'Sin pedidos'}
                               </td>
-                              <td className="col-chevron">
-                                <svg
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
+                              <td>
+                                <ChevronRight
+                                  size={16}
+                                  strokeWidth={2}
                                   aria-hidden="true"
-                                >
-                                  <polyline points="9 18 15 12 9 6" />
-                                </svg>
+                                />
                               </td>
                             </tr>
                           );
@@ -556,73 +641,68 @@ export function AdminClientsPage({
                   </table>
                 </div>
 
-                <div className="admin-table-footer">
-                  <span className="admin-results-count" id="clients-results-count">
-                    {clientCountLabel}
-                  </span>
-                  <span className="admin-results-pagination">Página 1 de 1</span>
+                <div className={styles.tableFooter}>
+                  <span id="clients-results-count">{clientCountLabel}</span>
+                  <span>Página 1 de 1</span>
                 </div>
               </div>
 
-              {/* Aviso de uso responsable de datos */}
-              <div className="admin-privacy-card">
-                <div className="admin-privacy-icon" aria-hidden="true">
-                  <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-                    <path d="m9 12 2 2 4-4" />
-                  </svg>
+              <div className={styles.guideCard}>
+                <div className={styles.guideIcon} aria-hidden="true">
+                  <ShieldCheck size={20} strokeWidth={1.85} aria-hidden="true" />
                 </div>
-                <div className="admin-privacy-body">
-                  <h3 className="admin-privacy-title">La confianza también se cuida.</h3>
-                  <p className="admin-privacy-text">
+                <div>
+                  <h2 className={styles.guideTitle}>
+                    La confianza también se cuida.
+                  </h2>
+                  <p className={styles.guideText}>
                     Usa los datos únicamente para gestionar cuentas y pedidos.
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Columna derecha: Perfil y acciones del cliente */}
             <aside
-              className="admin-client-profile-panel"
+              className={styles.card}
               id="client-profile-panel"
               aria-label="Perfil y acciones del cliente"
             >
               {selectedClient ? (
                 <>
-                  <div className="admin-client-profile-header">
-                    <div className="admin-client-avatar" aria-hidden="true">
+                  <div className={styles.profileHeader}>
+                    <div className={styles.profileAvatar} aria-hidden="true">
                       <span>
                         {(selectedClient.nombre || selectedClient.email || 'C')
                           .charAt(0)
                           .toUpperCase()}
                       </span>
                     </div>
-                    <div className="admin-client-profile-identity">
-                      <h2 className="admin-client-profile-name" id="profile-client-name">
+                    <div className={styles.stackCell}>
+                      <h2
+                        className={styles.profileName}
+                        id="profile-client-name"
+                      >
                         {selectedClient.nombre_completo}
                       </h2>
-                      <p className="admin-client-profile-email" id="profile-client-email">
+                      <p
+                        className={styles.mutedText}
+                        id="profile-client-email"
+                      >
                         {selectedClient.email}
                       </p>
                       {selectedClient.telefono && (
-                        <p className="admin-client-profile-phone" id="profile-client-phone">
+                        <p
+                          className={styles.mutedText}
+                          id="profile-client-phone"
+                        >
                           Tel. {formatPhone(selectedClient.telefono)}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="admin-client-meta-row">
-                    <p className="admin-client-profile-meta" id="profile-client-meta">
+                  <div className={styles.profileMetaRow}>
+                    <p className={styles.mutedText} id="profile-client-meta">
                       {selectedClient.fecha_registro
                         ? `Cuenta creada el ${formatDateEs(selectedClient.fecha_registro)} · `
                         : ''}
@@ -630,31 +710,31 @@ export function AdminClientsPage({
                         `CLI-${String(selectedClient.cuenta_id).padStart(3, '0')}`}
                     </p>
                     <span
-                      className={`admin-status-pill ${
-                        selectedIsActive ? 'status-active' : 'status-archived'
-                      }`}
+                      className={`${styles.pill} ${selectedIsActive ? styles.pillSuccess : styles.pillNeutral}`}
                       id="profile-client-status"
                     >
                       {selectedIsActive ? 'Activa' : 'Desactivada'}
                     </span>
                   </div>
 
-                  <div className="admin-client-profile-actions">
+                  <div className={styles.profileActions}>
                     {selectedIsActive ? (
                       <>
                         <button
                           type="button"
-                          className="admin-btn admin-btn-primary admin-client-action-btn"
+                          className={`${styles.btn} ${styles.btnPrimary} ${styles.btnCompact}`}
                           id="btn-edit-client"
                           onClick={() =>
-                            handleNav(`/admin/clientes/editar/${selectedClient.cuenta_id}`)
+                            handleNav(
+                              `/admin/clientes/editar/${selectedClient.cuenta_id}`
+                            )
                           }
                         >
                           Editar datos
                         </button>
                         <button
                           type="button"
-                          className="admin-btn admin-btn-secondary admin-client-action-btn"
+                          className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
                           id="btn-deactivate-client"
                           disabled={statusActionLoading}
                           onClick={() => setClientToDeactivate(selectedClient)}
@@ -666,7 +746,7 @@ export function AdminClientsPage({
                       <>
                         <button
                           type="button"
-                          className="admin-btn admin-btn-primary admin-client-action-btn"
+                          className={`${styles.btn} ${styles.btnPrimary} ${styles.btnCompact}`}
                           id="btn-activate-client"
                           disabled={statusActionLoading}
                           onClick={() => handleActivateClient(selectedClient)}
@@ -675,10 +755,12 @@ export function AdminClientsPage({
                         </button>
                         <button
                           type="button"
-                          className="admin-btn admin-btn-secondary admin-client-action-btn"
+                          className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
                           id="btn-edit-client"
                           onClick={() =>
-                            handleNav(`/admin/clientes/editar/${selectedClient.cuenta_id}`)
+                            handleNav(
+                              `/admin/clientes/editar/${selectedClient.cuenta_id}`
+                            )
                           }
                         >
                           Editar datos
@@ -687,69 +769,87 @@ export function AdminClientsPage({
                     )}
                   </div>
 
-                  <hr className="admin-profile-divider" />
+                  <hr className={styles.divider} />
 
-                  {/* Resumen de compras */}
-                  <div className="admin-client-metrics-row">
-                    <div className="admin-client-metric">
-                      <span className="admin-client-metric-value" id="profile-orders-count">
+                  <div className={styles.profileMetrics}>
+                    <div className={styles.profileMetricBox}>
+                      <span
+                        className={styles.profileMetricVal}
+                        id="profile-orders-count"
+                      >
                         {selectedClient.total_pedidos ?? 0}
                       </span>
-                      <span className="admin-client-metric-label">Pedidos realizados</span>
+                      <span className={styles.mutedText}>
+                        Pedidos realizados
+                      </span>
                     </div>
-                    <div className="admin-client-metric">
-                      <span className="admin-client-metric-value" id="profile-total-amount">
+                    <div className={styles.profileMetricBox}>
+                      <span
+                        className={styles.profileMetricVal}
+                        id="profile-total-amount"
+                      >
                         {formatCurrency(selectedClient.importe_total)}
                       </span>
-                      <span className="admin-client-metric-label">Importe total MXN</span>
+                      <span className={styles.mutedText}>
+                        Importe total MXN
+                      </span>
                     </div>
                   </div>
 
                   {selectedClient.pedidos_en_curso > 0 && (
-                    <div className="admin-client-in-progress-badge">
+                    <span
+                      className={`${styles.pill} ${styles.pillWarning}`}
+                      style={{ alignSelf: 'flex-start' }}
+                    >
                       {selectedClient.pedidos_en_curso}{' '}
                       {selectedClient.pedidos_en_curso === 1
                         ? 'pedido en curso'
                         : 'pedidos en curso'}
-                    </div>
+                    </span>
                   )}
 
-                  <hr className="admin-profile-divider" />
+                  <hr className={styles.divider} />
 
-                  {/* Lista de pedidos del cliente o estado vacío */}
-                  {selectedClient.pedidos && selectedClient.pedidos.length > 0 ? (
-                    <div className="admin-client-orders-section">
-                      <h3 className="admin-client-orders-title">
-                        Pedidos de {selectedClient.nombre || selectedClient.nombre_completo}
+                  {selectedClient.pedidos &&
+                  selectedClient.pedidos.length > 0 ? (
+                    <div className={styles.columnStack} style={{ gap: 12 }}>
+                      <h3 className={styles.cardTitle}>
+                        Pedidos de{' '}
+                        {selectedClient.nombre ||
+                          selectedClient.nombre_completo}
                       </h3>
 
-                      <div className="admin-client-orders-list">
+                      <div className={styles.columnStack} style={{ gap: 8 }}>
                         {selectedClient.pedidos.slice(0, 5).map((order) => {
                           const statusInfo = formatOrderStatus(order.estado);
                           return (
                             <button
                               key={order.pedido_id}
                               type="button"
-                              className="admin-client-order-card"
-                              onClick={() => handleNav(`/admin/pedidos/${order.pedido_id}`)}
+                              className={styles.clientOrderCard}
+                              onClick={() =>
+                                handleNav(`/admin/pedidos/${order.pedido_id}`)
+                              }
                             >
-                              <div className="admin-client-order-top">
-                                <span className="admin-client-order-code">
+                              <div className={styles.clientOrderRow}>
+                                <span className={styles.codeText}>
                                   {order.codigo_pedido ||
                                     `AG-${String(order.pedido_id).padStart(4, '0')}`}
                                 </span>
-                                <strong className="admin-client-order-amount">
+                                <strong className={styles.amountText}>
                                   {formatCurrency(order.monto_total)}
                                 </strong>
                               </div>
-                              <div className="admin-client-order-bottom">
+                              <div className={styles.clientOrderRow}>
                                 <span
-                                  className={`admin-client-order-pill ${statusInfo.className}`}
+                                  className={`${styles.pill} ${statusInfo.pillClass}`}
                                 >
                                   {statusInfo.label}
                                 </span>
-                                <span className="admin-client-order-date">
-                                  {formatDateEs(order.fecha_pedido || order.fecha_entrega)}
+                                <span className={styles.mutedText}>
+                                  {formatDateEs(
+                                    order.fecha_pedido || order.fecha_entrega
+                                  )}
                                 </span>
                               </div>
                             </button>
@@ -759,55 +859,54 @@ export function AdminClientsPage({
 
                       <button
                         type="button"
-                        className="admin-btn admin-btn-secondary admin-client-history-btn"
+                        className={`${styles.btn} ${styles.btnSecondary}`}
                         id="btn-view-order-history"
                         onClick={() => handleNav('/admin/pedidos')}
                       >
                         <span>Ver historial de pedidos</span>
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
+                        <ArrowUpRight
+                          size={15}
+                          strokeWidth={2}
                           aria-hidden="true"
-                        >
-                          <line x1="7" y1="17" x2="17" y2="7" />
-                          <polyline points="7 7 17 7 17 17" />
-                        </svg>
+                        />
                       </button>
                     </div>
                   ) : (
-                    <div className="admin-client-empty-orders" id="profile-no-orders-box">
-                      <p className="admin-client-empty-summary">0 pedidos · $0.00 MXN</p>
-                      <h3 className="admin-client-empty-title">Aún no tiene pedidos</h3>
-                      <p className="admin-client-empty-text">
-                        Cuando realice su primera compra, podrás consultar sus pedidos aquí.
+                    <div className={styles.liveCard} id="profile-no-orders-box">
+                      <p className={styles.mutedText}>0 pedidos · $0.00 MXN</p>
+                      <h3 className={styles.guideTitle}>
+                        Aún no tiene pedidos
+                      </h3>
+                      <p className={styles.guideText}>
+                        Cuando realice su primera compra, podrás consultar sus
+                        pedidos aquí.
                       </p>
                     </div>
                   )}
                 </>
               ) : (
-                <div className="admin-client-no-selection" id="profile-empty-selection">
-                  <h2 className="admin-client-no-selection-title">Selecciona un cliente</h2>
-                  <p className="admin-client-no-selection-text">
-                    Elige una cuenta del directorio para consultar sus datos y gestionar su perfil.
+                <div
+                  className={styles.columnStack}
+                  id="profile-empty-selection"
+                >
+                  <h2 className={styles.cardTitle}>Selecciona un cliente</h2>
+                  <p className={styles.guideText}>
+                    Elige una cuenta del directorio para consultar sus datos y
+                    gestionar su perfil.
                   </p>
-                  <div className="admin-client-preserved-box">
-                    <h3 className="admin-client-preserved-title">
+                  <div className={styles.liveCard}>
+                    <h3 className={styles.guideTitle}>
                       Los pedidos siguen disponibles
                     </h3>
-                    <p className="admin-client-preserved-text">
-                      Desactivar una cuenta suspende su acceso sin cancelar ni borrar sus pedidos.
-                      Puedes reactivarla en cualquier momento desde la pestaña Desactivados.
+                    <p className={styles.guideText}>
+                      Desactivar una cuenta suspende su acceso sin cancelar ni
+                      borrar sus pedidos. Puedes reactivarla en cualquier
+                      momento desde la pestaña Desactivados.
                     </p>
                   </div>
                   <button
                     type="button"
-                    className="admin-btn admin-btn-secondary"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
                     id="btn-go-to-orders-history"
                     onClick={() => handleNav('/admin/pedidos')}
                   >
@@ -819,80 +918,103 @@ export function AdminClientsPage({
           </section>
         </main>
 
-        <footer className="admin-footer">
-          <span className="admin-footer-craft">
-            Las Glorias de Azomalli · Gestión artesanal
-          </span>
-          <span className="admin-footer-currency">MXN</span>
+        <footer className={styles.footer}>
+          <span>Las Glorias de Azomalli · Gestión artesanal</span>
+          <span>MXN</span>
         </footer>
       </div>
 
       {/* Modal de confirmación de desactivación */}
-      {clientToDeactivate && (
-        <div
-          className="admin-modal-backdrop"
-          id="deactivate-client-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="deactivate-client-modal-title"
-        >
-          <div className="admin-modal-card" id="deactivate-client-modal">
-            <span className="admin-modal-eyebrow">DESACTIVAR CUENTA</span>
-            <h2 className="admin-modal-title" id="deactivate-client-modal-title">
-              ¿Desactivar a {clientToDeactivate.nombre_completo}?
-            </h2>
-            <p className="admin-modal-desc">
-              El cliente perderá el acceso a su cuenta y pasará a la pestaña de cuentas
-              desactivadas. Podrás volver a activarla cuando lo necesites.
-            </p>
+      <AnimatePresence>
+        {clientToDeactivate && (
+          <motion.div
+            key="deactivate-client-backdrop"
+            ref={deactivateDialogRef}
+            tabIndex={-1}
+            className={styles.modalBackdrop}
+            id="deactivate-client-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deactivate-client-modal-title"
+            variants={overlayMotion}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+          >
+            <motion.div
+              key="deactivate-client-card"
+              className={styles.modalCard}
+              id="deactivate-client-modal"
+              variants={contentMotion}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+            >
+              <span className={styles.modalEyebrow}>DESACTIVAR CUENTA</span>
+              <h2
+                className={styles.modalTitle}
+                id="deactivate-client-modal-title"
+              >
+                ¿Desactivar a {clientToDeactivate.nombre_completo}?
+              </h2>
+              <p className={styles.modalDesc}>
+                El cliente perderá el acceso a su cuenta y pasará a la pestaña
+                de cuentas desactivadas. Podrás volver a activarla cuando lo
+                necesites.
+              </p>
 
-            <div className="admin-modal-summary-box">
-              <strong className="admin-modal-summary-name">
-                {clientToDeactivate.nombre_completo} ·{' '}
-                {clientToDeactivate.codigo_cliente ||
-                  `CLI-${String(clientToDeactivate.cuenta_id).padStart(3, '0')}`}
-              </strong>
-              <span className="admin-modal-summary-email">{clientToDeactivate.email}</span>
-            </div>
-
-            {clientToDeactivate.total_pedidos > 0 && (
-              <div className="admin-modal-orders-notice">
-                <strong className="admin-modal-orders-heading">
-                  {clientToDeactivate.total_pedidos === 1
-                    ? 'Su pedido se conservará intacto.'
-                    : `Sus ${clientToDeactivate.total_pedidos} pedidos se conservarán intactos.`}
+              <div className={styles.modalSummaryBox}>
+                <strong>
+                  {clientToDeactivate.nombre_completo} ·{' '}
+                  {clientToDeactivate.codigo_cliente ||
+                    `CLI-${String(clientToDeactivate.cuenta_id).padStart(3, '0')}`}
                 </strong>
-                <p className="admin-modal-orders-text">
-                  {pendingOrderForModal
-                    ? `El pedido ${pendingOrderForModal.codigo_pedido} seguirá como "${formatOrderStatus(pendingOrderForModal.estado).label}" y podrás gestionarlo desde Pedidos e historial.`
-                    : 'Podrás seguir consultando su historial desde Pedidos e historial.'}
-                </p>
+                <span className={styles.mutedText}>
+                  {clientToDeactivate.email}
+                </span>
               </div>
-            )}
 
-            <div className="admin-modal-actions">
-              <button
-                type="button"
-                className="admin-btn admin-btn-secondary admin-modal-btn"
-                id="btn-cancel-deactivate-client"
-                disabled={statusActionLoading}
-                onClick={() => setClientToDeactivate(null)}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="admin-btn admin-btn-primary admin-modal-btn"
-                id="btn-confirm-deactivate-client"
-                disabled={statusActionLoading}
-                onClick={handleConfirmDeactivate}
-              >
-                {statusActionLoading ? 'Desactivando...' : 'Sí, desactivar cliente'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              {clientToDeactivate.total_pedidos > 0 && (
+                <div className={styles.modalNoticeBox}>
+                  <strong>
+                    {clientToDeactivate.total_pedidos === 1
+                      ? 'Su pedido se conservará intacto.'
+                      : `Sus ${clientToDeactivate.total_pedidos} pedidos se conservarán intactos.`}
+                  </strong>
+                  <p>
+                    {pendingOrderForModal
+                      ? `El pedido ${pendingOrderForModal.codigo_pedido} seguirá como "${formatOrderStatus(pendingOrderForModal.estado).label}" y podrás gestionarlo desde Pedidos e historial.`
+                      : 'Podrás seguir consultando su historial desde Pedidos e historial.'}
+                  </p>
+                </div>
+              )}
+
+              <div className={styles.modalActions}>
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnSecondary}`}
+                  id="btn-cancel-deactivate-client"
+                  disabled={statusActionLoading}
+                  onClick={() => setClientToDeactivate(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnPrimary}`}
+                  id="btn-confirm-deactivate-client"
+                  disabled={statusActionLoading}
+                  onClick={handleConfirmDeactivate}
+                >
+                  {statusActionLoading
+                    ? 'Desactivando...'
+                    : 'Sí, desactivar cliente'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

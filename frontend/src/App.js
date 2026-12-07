@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PageTransition } from './components/PageTransition';
 import { HomePage } from './pages/HomePage';
 import { CatalogPage } from './pages/CatalogPage';
 import { LoginPage } from './pages/LoginPage';
@@ -22,6 +24,43 @@ import { useCart } from './hooks/useCart';
 import { useToast } from './hooks/useToast';
 import { CartDrawer } from './components/CartDrawer';
 import { Toast } from './components/Toast';
+
+const BASE_TITLE = 'Las Glorias de Azomalli';
+
+function getPageTitleForPath(path) {
+  const clean = String(path || '/');
+  if (clean === '/catalogo') return `Catálogo de panes · ${BASE_TITLE}`;
+  if (clean === '/login') return `Iniciar sesión · ${BASE_TITLE}`;
+  if (clean === '/recuperar-contrasena' || clean === '/forgot-password') {
+    return `Recuperar contraseña · ${BASE_TITLE}`;
+  }
+  if (clean === '/restablecer-contrasena' || clean === '/reset-password') {
+    return `Restablecer contraseña · ${BASE_TITLE}`;
+  }
+  if (clean === '/cart') return `Tu carrito · ${BASE_TITLE}`;
+  if (clean === '/checkout') return `Finalizar pedido · ${BASE_TITLE}`;
+  if (clean === '/pedidos/calendario') return `Calendario de pedidos · ${BASE_TITLE}`;
+  if (clean === '/pedidos' || clean === '/orders') return `Mis pedidos · ${BASE_TITLE}`;
+  if (clean.startsWith('/pedidos/') || clean.startsWith('/orders/')) {
+    return `Detalle de pedido · ${BASE_TITLE}`;
+  }
+  if (clean === '/admin') return `Panel de administración · ${BASE_TITLE}`;
+  if (clean === '/admin/pedidos') return `Gestión de pedidos · ${BASE_TITLE}`;
+  if (clean.startsWith('/admin/pedidos/')) return `Detalle de pedido (Admin) · ${BASE_TITLE}`;
+  if (clean === '/admin/productos' || clean === '/admin/catalogo') {
+    return `Gestión de catálogo · ${BASE_TITLE}`;
+  }
+  if (clean === '/admin/productos/nuevo' || clean === '/admin/catalogo/nuevo') {
+    return `Nuevo producto · ${BASE_TITLE}`;
+  }
+  if (clean.startsWith('/admin/productos/editar/') || clean.startsWith('/admin/catalogo/editar/')) {
+    return `Editar producto · ${BASE_TITLE}`;
+  }
+  if (clean === '/admin/clientes') return `Directorio de clientes · ${BASE_TITLE}`;
+  if (clean === '/admin/clientes/nuevo') return `Nuevo cliente · ${BASE_TITLE}`;
+  if (clean.startsWith('/admin/clientes/editar/')) return `Editar cliente · ${BASE_TITLE}`;
+  return `${BASE_TITLE} · Panadería 100% Casera`;
+}
 
 function AppRouter() {
   const [currentPath, setCurrentPath] = useState(() => {
@@ -60,6 +99,13 @@ function AppRouter() {
     window.addEventListener('popstate', handleLocationChange);
     return () => window.removeEventListener('popstate', handleLocationChange);
   }, []);
+
+  // Actualizar título del documento según la ruta activa (WCAG 2.4.2)
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = getPageTitleForPath(currentPath);
+    }
+  }, [currentPath]);
 
   useEffect(() => {
     const isProtectedOrdersRoute =
@@ -414,7 +460,28 @@ function AppRouter() {
 
   return (
     <>
-      {renderCurrentPage()}
+      <a
+        href="#main-content"
+        className="az-skip-link"
+        onClick={(e) => {
+          const target = document.getElementById('main-content');
+          if (target) {
+            e.preventDefault();
+            target.focus();
+            if (typeof target.scrollIntoView === 'function') {
+              target.scrollIntoView({ behavior: 'auto', block: 'start' });
+            }
+          }
+        }}
+      >
+        Saltar al contenido principal
+      </a>
+
+      <AnimatePresence mode="wait" initial={false}>
+        <PageTransition key={currentPath}>
+          {renderCurrentPage()}
+        </PageTransition>
+      </AnimatePresence>
 
       {/* Modal para editar personalizaciones desde la vista de carrito */}
       {editingItem && (
@@ -445,9 +512,11 @@ function AppRouter() {
 
 function App() {
   return (
-    <AuthProvider>
-      <AppRouter />
-    </AuthProvider>
+    <MotionConfig reducedMotion="user">
+      <AuthProvider>
+        <AppRouter />
+      </AuthProvider>
+    </MotionConfig>
   );
 }
 

@@ -16,7 +16,7 @@ def _login(page: Page, email: str, password: str, expected_url_pattern):
 def _create_client_order(page: Page) -> str:
     """Crea un pedido nuevo como cliente autenticado y retorna su código AG-XXXX."""
     page.goto(FRONTEND_URL)
-    btn_add = page.locator("#all-products-grid .btn-add-cart").first
+    btn_add = page.locator("#all-products-grid button", has_text="Agregar al carrito").first
     expect(btn_add).to_be_visible(timeout=15000)
     btn_add.click()
 
@@ -34,12 +34,14 @@ def _create_client_order(page: Page) -> str:
     confirm_btn = page.locator("#btn-confirm-order")
     expect(confirm_btn).to_be_enabled(timeout=10000)
     confirm_btn.click()
-    expect(page.locator(".success-title")).to_contain_text("¡Gracias por tu compra!", timeout=15000)
+    expect(page.get_by_role("heading", level=1)).to_contain_text("¡Gracias por tu compra!", timeout=15000)
 
     page.goto(f"{FRONTEND_URL}/pedidos")
     expect(page.locator("#orders-table-wrapper")).to_be_visible(timeout=15000)
-    expect(page.locator(".orders-loading-state")).to_have_count(0, timeout=15000)
-    first_code = page.locator(".order-code-text").first.inner_text().strip()
+    expect(page.get_by_text("Cargando pedidos...")).to_have_count(0, timeout=15000)
+    first_code_loc = page.locator("#orders-table-wrapper [data-order-id]").first.get_by_text(re.compile(r"^AG-\d+$"))
+    expect(first_code_loc).to_be_visible(timeout=15000)
+    first_code = first_code_loc.inner_text().strip()
     assert first_code.startswith("AG-")
     return first_code
 
@@ -67,7 +69,7 @@ def test_e2e_admin_updates_order_status_and_reflects_in_client_profile(page: Pag
     _login(page, "admin@azomalli.com", "Admin123!", re.compile(r"/admin"))
     page.locator("#admin-nav-pedidos").click()
     page.wait_for_url(f"{FRONTEND_URL}/admin/pedidos", timeout=15000)
-    expect(page.locator(".admin-page-title")).to_have_text("Pedidos e historial")
+    expect(page.get_by_role("heading", level=1, name="Pedidos e historial")).to_be_visible()
 
     # Buscar el pedido recién creado
     page.locator("#input-search-order").fill(order_code)
@@ -92,7 +94,7 @@ def test_e2e_admin_updates_order_status_and_reflects_in_client_profile(page: Pag
     page.locator("#btn-detail-confirm-status").click()
 
     expect(page.locator("#detail-order-terminal-msg")).to_be_visible(timeout=15000)
-    expect(page.locator(".status-banner-headline")).to_have_text("Entregado")
+    expect(page.get_by_role("heading", level=2, name="Entregado", exact=True)).to_be_visible()
 
     # Cerrar sesión como administrador
     page.locator("#admin-profile-btn").click()
@@ -103,11 +105,11 @@ def test_e2e_admin_updates_order_status_and_reflects_in_client_profile(page: Pag
     _login(page, "ana@example.com", "Panaderia123!", f"{FRONTEND_URL}/")
     page.goto(f"{FRONTEND_URL}/pedidos")
     expect(page.locator("#orders-table-wrapper")).to_be_visible(timeout=15000)
-    client_row = page.locator(f".orders-table-row[data-order-id='{order_numeric_id}']")
+    client_row = page.locator(f"#orders-table-wrapper [data-order-id='{order_numeric_id}']")
     expect(client_row).to_be_visible(timeout=15000)
     expect(client_row).to_contain_text("Entregado")
 
-    client_row.locator(".btn-view-order-detail").click()
+    client_row.get_by_role("button", name="Ver detalle").click()
     page.wait_for_url(f"{FRONTEND_URL}/pedidos/{order_numeric_id}", timeout=15000)
-    expect(page.locator(".status-banner-headline")).to_have_text("Entregado")
+    expect(page.get_by_role("heading", level=2, name="Entregado", exact=True)).to_be_visible()
     expect(page.locator("#admin-order-status-control")).to_have_count(0)

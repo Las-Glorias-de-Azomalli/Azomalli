@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { ArrowLeft, UserPlus } from 'lucide-react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
 import { createClient } from '../services/clientService';
+import styles from './AdminShared.module.css';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PHONE_PATTERN = /^\d{10}$/;
@@ -10,7 +12,7 @@ const PHONE_PATTERN = /^\d{10}$/;
 export function AdminClientCreatePage({
   onNavigate,
   onShowToast,
-  onCreateSuccess
+  onCreateSuccess,
 }) {
   let auth = null;
   try {
@@ -23,7 +25,8 @@ export function AdminClientCreatePage({
   const isAuthenticated = auth ? auth.isAuthenticated : false;
   const user = auth ? auth.user : null;
   const isAuthLoading = auth ? Boolean(auth.isLoading) : false;
-  const isAdmin = !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
+  const isAdmin =
+    !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
 
   const [nombre, setNombre] = useState('');
   const [primerApellido, setPrimerApellido] = useState('');
@@ -85,12 +88,20 @@ export function AdminClientCreatePage({
 
     const cleanPhone = telefono.trim();
     if (!PHONE_PATTERN.test(cleanPhone)) {
-      setError('El teléfono debe tener exactamente 10 dígitos numéricos sin espacios ni guiones.');
+      setError(
+        'El teléfono debe tener exactamente 10 dígitos numéricos sin espacios ni guiones.'
+      );
       return;
     }
 
-    if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
-      setError('La contraseña debe tener al menos 8 caracteres e incluir letras y números.');
+    if (
+      password.length < 8 ||
+      !/[a-zA-Z]/.test(password) ||
+      !/\d/.test(password)
+    ) {
+      setError(
+        'La contraseña debe tener al menos 8 caracteres e incluir letras y números.'
+      );
       return;
     }
 
@@ -100,7 +111,7 @@ export function AdminClientCreatePage({
       segundo_apellido: segundoApellido.trim() || null,
       email: cleanEmail,
       telefono: cleanPhone,
-      password
+      password,
     };
 
     try {
@@ -125,174 +136,229 @@ export function AdminClientCreatePage({
   }
 
   return (
-    <div className="admin-page-container">
+    <div className={styles.shell}>
       <AdminSidebar currentSection="clientes" onNavigate={handleNav} />
 
-      <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Clientes / Agregar" onNavigate={onNavigate} />
+      <div className={styles.mainArea}>
+        <AdminTopBar
+          breadcrumb="Panel de gestión / Clientes / Agregar"
+          onNavigate={onNavigate}
+        />
 
-        <main className="admin-content" id="admin-create-client-content">
-          {/* Encabezado de página */}
-          <section className="admin-page-header">
-            <div className="admin-header-presentation">
-              <h1 className="admin-page-title">Agregar cliente</h1>
-              <p className="admin-page-subtitle">
-                Crea una cuenta para un nuevo cliente. Los campos con * son obligatorios.
+        <main
+          className={styles.content}
+          id="main-content"
+          tabIndex={-1}
+          data-section="admin-create-client-content"
+        >
+          <section className={styles.pageHeader}>
+            <div className={styles.headerPresentation}>
+              <h1 className={styles.pageTitle}>Agregar cliente</h1>
+              <p className={styles.pageSubtitle}>
+                Crea una cuenta para un nuevo cliente. Los campos con * son
+                obligatorios.
               </p>
             </div>
 
-            <div className="admin-header-actions">
+            <div className={styles.headerActions}>
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                className={`${styles.btn} ${styles.btnSecondary}`}
                 id="btn-back-to-clients"
                 onClick={() => handleNav('/admin/clientes')}
               >
+                <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Volver a clientes</span>
               </button>
             </div>
           </section>
 
           {error && (
-            <div className="admin-alert-error" role="alert">
+            <div
+              className={styles.errorBanner}
+              id="admin-create-client-error"
+              role="alert"
+            >
               <span>{error}</span>
             </div>
           )}
 
-          {/* Formulario y orientación */}
-          <form className="admin-client-form-grid" onSubmit={handleSubmit} noValidate>
-            <div className="admin-form-column">
-              {/* Panel 1: Datos personales */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Datos personales</h2>
+          <form
+            className={styles.twoColLayout}
+            onSubmit={handleSubmit}
+            noValidate
+          >
+            <div className={styles.columnStack}>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Datos personales</h2>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-client-nombre" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label htmlFor="input-client-nombre" className={styles.label}>
                     Nombre *
                   </label>
                   <input
                     type="text"
                     id="input-client-nombre"
-                    className="admin-input"
+                    className={styles.input}
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
                     maxLength={100}
+                    autoComplete="given-name"
+                    aria-invalid={Boolean(error && !nombre.trim()) || undefined}
+                    aria-describedby={error ? 'admin-create-client-error' : undefined}
                     required
                   />
                 </div>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-client-primer-apellido" className="admin-label">
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-client-primer-apellido"
+                      className={styles.label}
+                    >
                       Primer apellido *
                     </label>
                     <input
                       type="text"
                       id="input-client-primer-apellido"
-                      className="admin-input"
+                      className={styles.input}
                       value={primerApellido}
                       onChange={(e) => setPrimerApellido(e.target.value)}
                       maxLength={50}
+                      autoComplete="family-name"
+                      aria-invalid={Boolean(error && !primerApellido.trim()) || undefined}
+                      aria-describedby={error ? 'admin-create-client-error' : undefined}
                       required
                     />
                   </div>
 
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-client-segundo-apellido" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-client-segundo-apellido"
+                      className={styles.label}
+                    >
                       Segundo apellido
                     </label>
                     <input
                       type="text"
                       id="input-client-segundo-apellido"
-                      className="admin-input"
+                      className={styles.input}
                       value={segundoApellido}
                       onChange={(e) => setSegundoApellido(e.target.value)}
                       maxLength={50}
                     />
-                    <span className="admin-input-hint">Opcional.</span>
+                    <span className={styles.inputHint}>Opcional.</span>
                   </div>
                 </div>
               </div>
 
-              {/* Panel 2: Datos de contacto */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Datos de contacto</h2>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Datos de contacto</h2>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-client-email" className="admin-label">
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-client-email"
+                      className={styles.label}
+                    >
                       Email *
                     </label>
                     <input
                       type="email"
                       id="input-client-email"
-                      className="admin-input"
+                      className={styles.input}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       maxLength={255}
+                      autoComplete="email"
+                      aria-invalid={Boolean(error && !email.trim()) || undefined}
+                      aria-describedby={
+                        error
+                          ? 'admin-create-client-error input-client-email-hint'
+                          : 'input-client-email-hint'
+                      }
                       required
                     />
-                    <span className="admin-input-hint">
+                    <span id="input-client-email-hint" className={styles.inputHint}>
                       Debe ser válido y no estar registrado.
                     </span>
                   </div>
 
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-client-telefono" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-client-telefono"
+                      className={styles.label}
+                    >
                       Teléfono *
                     </label>
                     <input
                       type="tel"
                       id="input-client-telefono"
-                      className="admin-input"
+                      className={styles.input}
                       value={telefono}
                       onChange={(e) => setTelefono(e.target.value)}
                       maxLength={10}
+                      autoComplete="tel"
+                      aria-invalid={Boolean(error && telefono.trim().length !== 10) || undefined}
+                      aria-describedby={
+                        error
+                          ? 'admin-create-client-error input-client-tel-hint'
+                          : 'input-client-tel-hint'
+                      }
                       required
                     />
-                    <span className="admin-input-hint">
+                    <span id="input-client-tel-hint" className={styles.inputHint}>
                       10 dígitos, sin espacios ni guiones.
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Panel 3: Acceso a la cuenta */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Acceso a la cuenta</h2>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Acceso a la cuenta</h2>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-client-password" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label
+                    htmlFor="input-client-password"
+                    className={styles.label}
+                  >
                     Contraseña *
                   </label>
                   <input
                     type="password"
                     id="input-client-password"
-                    className="admin-input"
+                    className={styles.input}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    aria-invalid={Boolean(error && password.length < 8) || undefined}
+                    aria-describedby={
+                      error
+                        ? 'admin-create-client-error input-client-pwd-hint'
+                        : 'input-client-pwd-hint'
+                    }
                     required
                   />
-                  <span className="admin-input-hint">
+                  <span id="input-client-pwd-hint" className={styles.inputHint}>
                     Mínimo 8 caracteres; incluye letras y números.
                   </span>
                 </div>
 
-                <p className="admin-panel-footer-note">
-                  La contraseña permanece oculta y nunca se muestra en el perfil del cliente.
+                <p className={styles.cardFootnote}>
+                  La contraseña permanece oculta y nunca se muestra en el perfil
+                  del cliente.
                 </p>
               </div>
 
-              {/* Acciones del formulario */}
-              <div className="admin-form-actions-panel">
-                <span className="admin-actions-note">
+              <div className={styles.formActionsBar}>
+                <span className={styles.mutedText}>
                   El cliente se agregará al directorio.
                 </span>
 
-                <div className="admin-actions-buttons">
+                <div className={styles.actionsCell}>
                   <button
                     type="button"
-                    className="admin-btn admin-btn-secondary"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
                     id="btn-cancel-create-client"
                     onClick={() => handleNav('/admin/clientes')}
                     disabled={loading}
@@ -302,32 +368,35 @@ export function AdminClientCreatePage({
 
                   <button
                     type="submit"
-                    className="admin-btn admin-btn-primary"
+                    className={`${styles.btn} ${styles.btnPrimary}`}
                     id="btn-submit-create-client"
                     disabled={loading}
                   >
+                    <UserPlus size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{loading ? 'Guardando...' : 'Agregar cliente'}</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Columna derecha: Ayuda para administrar cuentas */}
-            <aside className="admin-client-guide-column" aria-label="Ayuda para administrar cuentas">
-              <div className="admin-client-guide-highlight">
-                <h2 className="admin-panel-title">Todo listo para recibirle</h2>
-                <p className="admin-client-guide-text">
-                  Registra sus datos de contacto para identificar su cuenta y dar seguimiento a sus
-                  pedidos.
+            <aside
+              className={styles.columnStack}
+              aria-label="Ayuda para administrar cuentas"
+            >
+              <div className={styles.guideHighlight}>
+                <h2 className={styles.cardTitle}>Todo listo para recibirle</h2>
+                <p className={styles.guideText}>
+                  Registra sus datos de contacto para identificar su cuenta y
+                  dar seguimiento a sus pedidos.
                 </p>
-                <p className="admin-client-guide-emphasis">
+                <strong className={styles.mutedText}>
                   La cuenta se crea sin pedidos ni compras.
-                </p>
+                </strong>
               </div>
 
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Antes de guardar</h2>
-                <ol className="admin-client-checklist">
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Antes de guardar</h2>
+                <ol className={styles.checklist}>
                   <li>Completa nombre y primer apellido.</li>
                   <li>Usa un email válido y único.</li>
                   <li>Revisa los 10 dígitos del teléfono.</li>
@@ -335,21 +404,23 @@ export function AdminClientCreatePage({
                 </ol>
               </div>
 
-              <div className="admin-client-privacy-note">
-                <h3 className="admin-client-privacy-title">La confianza también se cuida.</h3>
-                <p className="admin-client-privacy-text">
-                  Usa estos datos solo para gestionar cuentas y pedidos.
-                </p>
+              <div className={styles.guideCard}>
+                <div>
+                  <h3 className={styles.guideTitle}>
+                    La confianza también se cuida.
+                  </h3>
+                  <p className={styles.guideText}>
+                    Usa estos datos solo para gestionar cuentas y pedidos.
+                  </p>
+                </div>
               </div>
             </aside>
           </form>
         </main>
 
-        <footer className="admin-footer">
-          <span className="admin-footer-craft">
-            Las Glorias de Azomalli · Gestión artesanal
-          </span>
-          <span className="admin-footer-currency">MXN</span>
+        <footer className={styles.footer}>
+          <span>Las Glorias de Azomalli · Gestión artesanal</span>
+          <span>MXN</span>
         </footer>
       </div>
     </div>

@@ -227,7 +227,7 @@ describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
     expect(handleNavigate).toHaveBeenCalledWith('/admin/pedidos');
   });
 
-  test('Muestra estado real de notificación por WhatsApp al actualizar desde el detalle', async () => {
+  test('Actualiza estado desde el detalle sin mostrar leyendas de WhatsApp y envía motivo al cancelar', async () => {
     jest.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: { nombre: 'Administradora', rol: 'ADMINISTRADOR', email: 'admin@azomalli.com' },
       token: 'fake-admin-jwt',
@@ -237,16 +237,19 @@ describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
       ...DEMO_ORDERS[0],
       estado: 'PENDIENTE'
     });
-    jest.spyOn(OrderServiceModule, 'updateOrderStatus').mockResolvedValueOnce({
-      pedido: { ...DEMO_ORDERS[0], estado: 'LISTO_PARA_RECOGER' },
-      whatsapp_notification: { sent: true, reason: null }
-    }).mockResolvedValueOnce({
-      pedido: { ...DEMO_ORDERS[0], estado: 'ENTREGADO' },
-      whatsapp_notification: {
-        sent: false,
-        reason: 'El teléfono del cliente no está en la lista de destinatarios permitidos en el entorno de prueba de Meta (código 131030).'
-      }
-    });
+    jest
+      .spyOn(OrderServiceModule, 'updateOrderStatus')
+      .mockResolvedValueOnce({
+        pedido: { ...DEMO_ORDERS[0], estado: 'LISTO_PARA_RECOGER' },
+        whatsapp_notification: { sent: true, reason: null }
+      })
+      .mockResolvedValueOnce({
+        pedido: { ...DEMO_ORDERS[0], estado: 'CANCELADO' },
+        whatsapp_notification: {
+          sent: false,
+          reason: 'El teléfono del cliente no está en la lista de destinatarios permitidos en el entorno de prueba de Meta (código 131030).'
+        }
+      });
 
     const handleToast = jest.fn();
     render(<OrderDetailPage orderId={1048} isAdminView={true} onShowToast={handleToast} />);
@@ -260,28 +263,41 @@ describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
 
     await waitFor(() => {
-      expect(document.getElementById('detail-status-feedback')).toHaveTextContent(
-        'Se envió aviso por WhatsApp al cliente.'
-      );
+      const feedback = document.getElementById('detail-status-feedback');
+      expect(feedback).toHaveTextContent('Estado actualizado a "Listo para recoger".');
+      expect(feedback.textContent).not.toMatch(/whatsapp/i);
     });
     expect(handleToast).toHaveBeenCalledWith(
-      'Estado del pedido AG-1048 actualizado a Listo para recoger · WhatsApp enviado'
+      'Estado del pedido AG-1048 actualizado a Listo para recoger'
     );
 
-    // Segundo cambio (terminal) con rechazo sandbox 131030
-    fireEvent.change(select, { target: { value: 'ENTREGADO' } });
+    // Segundo cambio (cancelación con motivo opcional y fallo sandbox 131030) -> sin leyenda de WhatsApp
+    fireEvent.change(select, { target: { value: 'CANCELADO' } });
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado' }));
+
+    const reasonInput = document.getElementById('detail-cancel-order-reason-input');
+    expect(reasonInput).toBeInTheDocument();
+    fireEvent.change(reasonInput, { target: { value: 'Sin disponibilidad' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambio' }));
 
     await waitFor(() => {
-      expect(document.getElementById('detail-status-feedback')).toHaveTextContent(
-        'No se envió aviso por WhatsApp:'
+      expect(OrderServiceModule.updateOrderStatus).toHaveBeenLastCalledWith(
+        1048,
+        'CANCELADO',
+        'fake-admin-jwt',
+        'Sin disponibilidad'
       );
-      expect(document.getElementById('detail-status-feedback')).toHaveTextContent('131030');
+      const feedback = document.getElementById('detail-status-feedback');
+      expect(feedback).toHaveTextContent('Estado actualizado a "Cancelado".');
+      expect(feedback.textContent).not.toMatch(/whatsapp/i);
+      expect(feedback.textContent).not.toContain('131030');
     });
+    expect(handleToast).toHaveBeenLastCalledWith(
+      'Estado del pedido AG-1048 actualizado a Cancelado'
+    );
   });
 
-  test('Confirma automáticamente el pago al volver de Mercado Pago con ?payment_id=... y limpia query params', async () => {
+  test('Confirma automáticamente el pago al volver de Mercado Pago con ?payment_id=... sin mostrar leyendas redundantes', async () => {
     window.history.replaceState({}, '', '/pedidos/1048?mp_return=success&payment_id=987654321');
     const confirmSpy = jest
       .spyOn(PaymentServiceModule, 'confirmMercadoPagoPayment')
@@ -304,9 +320,8 @@ describe('Pantalla OrderDetailPage (Figma 81:1829)', () => {
     });
 
     expect(window.location.search).toBe('');
-    expect(document.getElementById('order-payment-feedback')).toHaveTextContent(
-      'Pago confirmado por Mercado Pago.'
-    );
+    expect(document.getElementById('order-payment-feedback')).not.toBeInTheDocument();
+    expect(handleToast).not.toHaveBeenCalled();
     expect(document.getElementById('btn-pay-mercadopago')).not.toBeInTheDocument();
   });
 

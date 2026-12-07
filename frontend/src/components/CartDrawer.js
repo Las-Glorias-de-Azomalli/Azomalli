@@ -1,20 +1,33 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { X, ShoppingBag, Minus, Plus, Trash2, ArrowRight } from 'lucide-react';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+import {
+  modalOverlayVariants,
+  drawerRightVariants,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './CartDrawer.module.css';
 
 export function CartDrawer({
   isOpen,
   onClose,
-  items,
+  items = [],
   onUpdateQuantity,
   onRemoveItem,
   totalAmount,
-  onCheckout
+  onCheckout,
 }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
+  const dialogRef = useAccessibleDialog(isOpen, onClose);
 
   const formattedTotal = new Intl.NumberFormat('es-MX', {
     style: 'currency',
-    currency: 'MXN'
+    currency: 'MXN',
   }).format(totalAmount || 0);
+
+  const totalPieces = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
 
   const handleCheckoutClick = async () => {
     setIsSubmitting(true);
@@ -25,125 +38,163 @@ export function CartDrawer({
     }
   };
 
+  const overlayMotion = getAccessibleVariants(
+    modalOverlayVariants,
+    shouldReduceMotion
+  );
+  const panelMotion = getAccessibleVariants(
+    drawerRightVariants,
+    shouldReduceMotion
+  );
+
   return (
-    <div className="cart-drawer-wrapper">
-      <div
-        className={`drawer-backdrop ${isOpen ? 'is-open' : ''}`}
-        id="cart-backdrop"
-        onClick={onClose}
-      />
-
-      <aside
-        className={`drawer-panel ${isOpen ? 'is-open' : ''}`}
-        aria-label="Carrito de compras"
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="drawer-header">
-          <h3 className="drawer-title">Tu Cesta de Pan</h3>
-          <button
-            type="button"
-            className="drawer-close-btn"
-            id="close-cart-btn"
+    <AnimatePresence>
+      {isOpen && (
+        <div className={styles.wrapper}>
+          <motion.div
+            key="cart-backdrop"
+            className={styles.backdrop}
+            id="cart-backdrop"
             onClick={onClose}
-            aria-label="Cerrar carrito"
+            variants={overlayMotion}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+          />
+
+          <motion.aside
+            key="cart-panel"
+            ref={dialogRef}
+            tabIndex={-1}
+            className={styles.panel}
+            aria-label="Carrito de compras"
+            role="dialog"
+            aria-modal="true"
+            variants={panelMotion}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
           >
-            &times;
-          </button>
-        </div>
-
-        <div className="drawer-body">
-          {items.length === 0 ? (
-            <div className="empty-state">
-              <svg
-                width="48"
-                height="48"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#79685C"
-                strokeWidth="1.5"
+            <div className={styles.header}>
+              <div className={styles.titleGroup}>
+                <h3 className={styles.title}>Tu Cesta de Pan</h3>
+                {totalPieces > 0 && (
+                  <span className={styles.itemCount}>
+                    {totalPieces} {totalPieces === 1 ? 'pieza' : 'piezas'}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className={styles.closeBtn}
+                id="close-cart-btn"
+                onClick={onClose}
+                aria-label="Cerrar carrito"
               >
-                <circle cx="8" cy="21" r="1"></circle>
-                <circle cx="19" cy="21" r="1"></circle>
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path>
-              </svg>
-              <p>Tu carrito está vacío.</p>
-              <small>Elige un pan recién salido del horno en nuestro catálogo.</small>
+                <X size={18} strokeWidth={1.85} aria-hidden="true" />
+              </button>
             </div>
-          ) : (
-            items.map((item) => {
-              const itemId = item.producto_id;
-              const itemName = item.nombre;
-              const itemPrice = Number(item.precio_unitario ?? 0);
-              const itemImage = item.imagen_url || '/images/placeholder.svg';
 
-              return (
-                <div key={itemId} className="cart-item" data-id={itemId}>
-                  <img
-                    src={itemImage}
-                    alt={itemName}
-                    className="cart-item-img"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = '/images/placeholder.svg';
-                    }}
-                  />
-                  <div className="cart-item-info">
-                    <h4 className="cart-item-name">{itemName}</h4>
-                    <span className="cart-item-price">
-                      ${(itemPrice * item.quantity).toFixed(2)} MXN
-                    </span>
-                    <div className="cart-item-controls">
-                      <button
-                        type="button"
-                        className="qty-btn btn-decrease"
-                        onClick={() => onUpdateQuantity(itemId, -1)}
-                        aria-label="Disminuir cantidad"
-                      >
-                        -
-                      </button>
-                      <span className="cart-item-qty">{item.quantity}</span>
-                      <button
-                        type="button"
-                        className="qty-btn btn-increase"
-                        onClick={() => onUpdateQuantity(itemId, 1)}
-                        aria-label="Aumentar cantidad"
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        className="cart-item-remove"
-                        onClick={() => onRemoveItem(itemId)}
-                      >
-                        Quitar
-                      </button>
-                    </div>
+            <div className={styles.body}>
+              {items.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <div className={styles.emptyIconWrap}>
+                    <ShoppingBag size={28} strokeWidth={1.5} aria-hidden="true" />
                   </div>
+                  <p className={styles.emptyTitle}>Tu carrito está vacío.</p>
+                  <small className={styles.emptyHint}>
+                    Elige un pan recién salido del horno en nuestro catálogo.
+                  </small>
                 </div>
-              );
-            })
-          )}
-        </div>
+              ) : (
+                items.map((item) => {
+                  const itemKey = item.cartItemId || item.producto_id;
+                  const itemId = item.producto_id;
+                  const itemName = item.nombre;
+                  const itemPrice = Number(item.precio_unitario ?? 0);
+                  const itemImage = item.imagen_url || '/images/placeholder.svg';
 
-        {items.length > 0 && (
-          <div className="drawer-footer">
-            <div className="drawer-subtotal">
-              <span>Subtotal estimado:</span>
-              <span className="drawer-subtotal-val">{formattedTotal}</span>
+                  return (
+                    <div key={itemKey} className={styles.item} data-id={itemId}>
+                      <img
+                        src={itemImage}
+                        alt={itemName}
+                        className={styles.itemImg}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = '/images/placeholder.svg';
+                        }}
+                      />
+                      <div className={styles.itemInfo}>
+                        <div className={styles.itemTopRow}>
+                          <h4 className={styles.itemName}>{itemName}</h4>
+                          <span className={styles.itemPrice}>
+                            ${(itemPrice * item.quantity).toFixed(2)} MXN
+                          </span>
+                        </div>
+                        <div className={styles.itemControls}>
+                          <div className={styles.stepper}>
+                            <button
+                              type="button"
+                              className={styles.qtyBtn}
+                              onClick={() => onUpdateQuantity(itemKey, -1)}
+                              aria-label="Disminuir cantidad"
+                            >
+                              <Minus size={14} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                            <span className={styles.qtyValue}>
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              className={styles.qtyBtn}
+                              onClick={() => onUpdateQuantity(itemKey, 1)}
+                              aria-label="Aumentar cantidad"
+                            >
+                              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            className={styles.removeBtn}
+                            onClick={() => onRemoveItem(itemKey)}
+                          >
+                            <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Quitar</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
-            <button
-              type="button"
-              className="drawer-checkout-btn"
-              id="cart-checkout-btn"
-              disabled={isSubmitting}
-              onClick={handleCheckoutClick}
-            >
-              {isSubmitting ? 'Procesando encargo...' : 'Proceder al pago de tu encargo'}
-            </button>
-          </div>
-        )}
-      </aside>
-    </div>
+
+            {items.length > 0 && (
+              <div className={styles.footer}>
+                <div className={styles.subtotalRow}>
+                  <span>Subtotal estimado:</span>
+                  <span className={styles.subtotalVal}>{formattedTotal}</span>
+                </div>
+                <button
+                  type="button"
+                  className={styles.checkoutBtn}
+                  id="cart-checkout-btn"
+                  disabled={isSubmitting}
+                  onClick={handleCheckoutClick}
+                >
+                  <span>
+                    {isSubmitting
+                      ? 'Procesando encargo...'
+                      : 'Proceder al pago de tu encargo'}
+                  </span>
+                  <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -1,0 +1,193 @@
+.wrapper {
+  display: flex;
+  height: 100%;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--az-bg-surface);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: var(--az-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--az-shadow-xs);
+  transition:
+    transform var(--az-duration-normal) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-normal) var(--az-ease-out-expo),
+    border-color var(--az-duration-normal) var(--az-ease-out-expo);
+}
+
+.card:hover {
+  transform: translate3d(0, -4px, 0);
+  box-shadow: var(--az-shadow-md);
+  border-color: var(--az-border-default);
+}
+
+.imageBox {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background-color: var(--az-bg-subtle);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  transition: transform var(--az-duration-slow) var(--az-ease-out-expo);
+  will-change: transform;
+}
+
+.card:hover .image {
+  transform: scale(1.035);
+}
+
+.priceBadge {
+  position: absolute;
+  top: var(--az-space-3);
+  right: var(--az-space-3);
+  padding: 5px 12px;
+  border-radius: var(--az-radius-pill);
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: var(--az-text-primary);
+  font-size: var(--az-text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(220, 208, 191, 0.7);
+  box-shadow: var(--az-shadow-xs);
+}
+
+.details {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-2);
+  padding: var(--az-space-5);
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--az-space-2);
+  min-height: 22px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--az-radius-pill);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background-color: var(--az-bg-subtle);
+  color: var(--az-text-secondary);
+}
+
+.tagSeasonal {
+  background-color: var(--az-brand-amber-soft);
+  color: var(--az-warning-text);
+}
+
+.tagSweet {
+  background-color: var(--az-brand-primary-soft);
+  color: var(--az-brand-primary);
+}
+
+.tagSavory {
+  background-color: var(--az-bg-subtle);
+  color: var(--az-brand-espresso);
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--az-space-3);
+}
+
+.name {
+  font-family: var(--az-font-display);
+  font-size: 1.3rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--az-text-primary);
+}
+
+.titleArrow {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--az-brand-primary);
+  opacity: 0.75;
+  transition:
+    transform var(--az-duration-fast) var(--az-ease-out-expo),
+    opacity var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.card:hover .titleArrow {
+  transform: translate3d(2px, -2px, 0);
+  opacity: 1;
+}
+
+.desc {
+  font-size: var(--az-text-sm);
+  line-height: 1.55;
+  color: var(--az-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: var(--az-space-2);
+}
+
+.actions {
+  margin-top: auto;
+  padding-top: var(--az-space-2);
+}
+
+.addBtn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: var(--az-radius-pill);
+  border: none;
+  background-color: var(--az-brand-espresso);
+  color: var(--az-text-inverse);
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color var(--az-duration-fast) var(--az-ease-out-expo),
+    transform var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.addBtn:hover {
+  background-color: var(--az-brand-primary);
+  box-shadow: var(--az-shadow-sm);
+}
+
+.addBtn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover,
+  .card:hover .image,
+  .card:hover .titleArrow,
+  .addBtn:active {
+    transform: none;
+  }
+}
