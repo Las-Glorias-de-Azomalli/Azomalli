@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
 import { fetchClientById, updateClient } from '../services/clientService';
+import styles from './AdminShared.module.css';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PHONE_PATTERN = /^\d{10}$/;
@@ -12,7 +14,7 @@ export function AdminClientEditPage({
   initialClient = null,
   onNavigate,
   onShowToast,
-  onUpdateSuccess
+  onUpdateSuccess,
 }) {
   let auth = null;
   try {
@@ -25,14 +27,19 @@ export function AdminClientEditPage({
   const isAuthenticated = auth ? auth.isAuthenticated : false;
   const user = auth ? auth.user : null;
   const isAuthLoading = auth ? Boolean(auth.isLoading) : false;
-  const isAdmin = !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
+  const isAdmin =
+    !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
 
   const [client, setClient] = useState(initialClient);
   const [loadingInitial, setLoadingInitial] = useState(!initialClient);
 
   const [nombre, setNombre] = useState(initialClient?.nombre || '');
-  const [primerApellido, setPrimerApellido] = useState(initialClient?.primer_apellido || '');
-  const [segundoApellido, setSegundoApellido] = useState(initialClient?.segundo_apellido || '');
+  const [primerApellido, setPrimerApellido] = useState(
+    initialClient?.primer_apellido || ''
+  );
+  const [segundoApellido, setSegundoApellido] = useState(
+    initialClient?.segundo_apellido || ''
+  );
   const [email, setEmail] = useState(initialClient?.email || '');
   const [telefono, setTelefono] = useState(initialClient?.telefono || '');
   const [password, setPassword] = useState('');
@@ -94,7 +101,9 @@ export function AdminClientEditPage({
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err.message || 'No se pudo cargar la información del cliente.');
+          setError(
+            err.message || 'No se pudo cargar la información del cliente.'
+          );
         }
       } finally {
         if (!cancelled) {
@@ -140,12 +149,21 @@ export function AdminClientEditPage({
 
     const cleanPhone = telefono.trim();
     if (!PHONE_PATTERN.test(cleanPhone)) {
-      setError('El teléfono debe tener exactamente 10 dígitos numéricos sin espacios ni guiones.');
+      setError(
+        'El teléfono debe tener exactamente 10 dígitos numéricos sin espacios ni guiones.'
+      );
       return;
     }
 
-    if (password && (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password))) {
-      setError('Si cambias la contraseña, debe tener al menos 8 caracteres e incluir letras y números.');
+    if (
+      password &&
+      (password.length < 8 ||
+        !/[a-zA-Z]/.test(password) ||
+        !/\d/.test(password))
+    ) {
+      setError(
+        'Si cambias la contraseña, debe tener al menos 8 caracteres e incluir letras y números.'
+      );
       return;
     }
 
@@ -154,7 +172,7 @@ export function AdminClientEditPage({
       primer_apellido: primerApellido.trim(),
       segundo_apellido: segundoApellido.trim() || null,
       email: cleanEmail,
-      telefono: cleanPhone
+      telefono: cleanPhone,
     };
 
     if (password) {
@@ -198,59 +216,69 @@ export function AdminClientEditPage({
       : '');
 
   return (
-    <div className="admin-page-container">
+    <div className={styles.shell}>
       <AdminSidebar currentSection="clientes" onNavigate={handleNav} />
 
-      <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Clientes / Editar" onNavigate={onNavigate} />
+      <div className={styles.mainArea}>
+        <AdminTopBar
+          breadcrumb="Panel de gestión / Clientes / Editar"
+          onNavigate={onNavigate}
+        />
 
-        <main className="admin-content" id="admin-edit-client-content">
-          {/* Encabezado de página */}
-          <section className="admin-page-header">
-            <div className="admin-header-presentation">
-              <h1 className="admin-page-title">Editar cliente</h1>
-              <p className="admin-page-subtitle">
-                Actualiza los datos de {clientDisplayName}. Los campos con * son obligatorios.
+        <main className={styles.content} id="admin-edit-client-content">
+          <section className={styles.pageHeader}>
+            <div className={styles.headerPresentation}>
+              <h1 className={styles.pageTitle}>Editar cliente</h1>
+              <p className={styles.pageSubtitle}>
+                Actualiza los datos de {clientDisplayName}. Los campos con * son
+                obligatorios.
               </p>
             </div>
 
-            <div className="admin-header-actions">
+            <div className={styles.headerActions}>
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                className={`${styles.btn} ${styles.btnSecondary}`}
                 id="btn-back-to-clients"
                 onClick={() => handleNav('/admin/clientes')}
               >
+                <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Volver a clientes</span>
               </button>
             </div>
           </section>
 
           {error && (
-            <div className="admin-alert-error" role="alert">
+            <div className={styles.errorBanner} role="alert">
               <span>{error}</span>
             </div>
           )}
 
           {loadingInitial ? (
-            <div className="admin-form-panel">
+            <div className={styles.card}>
               <p>Cargando datos del cliente...</p>
             </div>
           ) : (
-            <form className="admin-client-form-grid" onSubmit={handleSubmit} noValidate>
-              <div className="admin-form-column">
-                {/* Panel 1: Datos personales */}
-                <div className="admin-form-panel">
-                  <h2 className="admin-panel-title">Datos personales</h2>
+            <form
+              className={styles.twoColLayout}
+              onSubmit={handleSubmit}
+              noValidate
+            >
+              <div className={styles.columnStack}>
+                <div className={styles.card}>
+                  <h2 className={styles.cardTitle}>Datos personales</h2>
 
-                  <div className="admin-form-group">
-                    <label htmlFor="input-edit-client-nombre" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-edit-client-nombre"
+                      className={styles.label}
+                    >
                       Nombre *
                     </label>
                     <input
                       type="text"
                       id="input-edit-client-nombre"
-                      className="admin-input"
+                      className={styles.input}
                       value={nombre}
                       onChange={(e) => setNombre(e.target.value)}
                       maxLength={100}
@@ -258,15 +286,18 @@ export function AdminClientEditPage({
                     />
                   </div>
 
-                  <div className="admin-form-row">
-                    <div className="admin-form-group flex-1">
-                      <label htmlFor="input-edit-client-primer-apellido" className="admin-label">
+                  <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                      <label
+                        htmlFor="input-edit-client-primer-apellido"
+                        className={styles.label}
+                      >
                         Primer apellido *
                       </label>
                       <input
                         type="text"
                         id="input-edit-client-primer-apellido"
-                        className="admin-input"
+                        className={styles.input}
                         value={primerApellido}
                         onChange={(e) => setPrimerApellido(e.target.value)}
                         maxLength={50}
@@ -274,105 +305,115 @@ export function AdminClientEditPage({
                       />
                     </div>
 
-                    <div className="admin-form-group flex-1">
-                      <label htmlFor="input-edit-client-segundo-apellido" className="admin-label">
+                    <div className={styles.formGroup}>
+                      <label
+                        htmlFor="input-edit-client-segundo-apellido"
+                        className={styles.label}
+                      >
                         Segundo apellido
                       </label>
                       <input
                         type="text"
                         id="input-edit-client-segundo-apellido"
-                        className="admin-input"
+                        className={styles.input}
                         placeholder="Sin registrar"
                         value={segundoApellido}
                         onChange={(e) => setSegundoApellido(e.target.value)}
                         maxLength={50}
                       />
-                      <span className="admin-input-hint">
+                      <span className={styles.inputHint}>
                         Opcional. Puedes completarlo después.
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Panel 2: Datos de contacto */}
-                <div className="admin-form-panel">
-                  <h2 className="admin-panel-title">Datos de contacto</h2>
+                <div className={styles.card}>
+                  <h2 className={styles.cardTitle}>Datos de contacto</h2>
 
-                  <div className="admin-form-row">
-                    <div className="admin-form-group flex-1">
-                      <label htmlFor="input-edit-client-email" className="admin-label">
+                  <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                      <label
+                        htmlFor="input-edit-client-email"
+                        className={styles.label}
+                      >
                         Email *
                       </label>
                       <input
                         type="email"
                         id="input-edit-client-email"
-                        className="admin-input"
+                        className={styles.input}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         maxLength={255}
                         required
                       />
-                      <span className="admin-input-hint">
+                      <span className={styles.inputHint}>
                         Debe ser válido y no estar registrado.
                       </span>
                     </div>
 
-                    <div className="admin-form-group flex-1">
-                      <label htmlFor="input-edit-client-telefono" className="admin-label">
+                    <div className={styles.formGroup}>
+                      <label
+                        htmlFor="input-edit-client-telefono"
+                        className={styles.label}
+                      >
                         Teléfono *
                       </label>
                       <input
                         type="tel"
                         id="input-edit-client-telefono"
-                        className="admin-input"
+                        className={styles.input}
                         value={telefono}
                         onChange={(e) => setTelefono(e.target.value)}
                         maxLength={10}
                         required
                       />
-                      <span className="admin-input-hint">
+                      <span className={styles.inputHint}>
                         10 dígitos, sin espacios ni guiones.
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Panel 3: Acceso a la cuenta */}
-                <div className="admin-form-panel">
-                  <h2 className="admin-panel-title">Acceso a la cuenta</h2>
+                <div className={styles.card}>
+                  <h2 className={styles.cardTitle}>Acceso a la cuenta</h2>
 
-                  <div className="admin-form-group">
-                    <label htmlFor="input-edit-client-password" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-edit-client-password"
+                      className={styles.label}
+                    >
                       Nueva contraseña
                     </label>
                     <input
                       type="password"
                       id="input-edit-client-password"
-                      className="admin-input"
+                      className={styles.input}
                       placeholder="Dejar en blanco para conservar la actual"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
-                    <span className="admin-input-hint">
+                    <span className={styles.inputHint}>
                       Solo se cambia si escribes una nueva contraseña.
                     </span>
                   </div>
 
-                  <p className="admin-panel-footer-note">
-                    La contraseña permanece oculta y nunca se muestra en el perfil del cliente.
+                  <p className={styles.cardFootnote}>
+                    La contraseña permanece oculta y nunca se muestra en el
+                    perfil del cliente.
                   </p>
                 </div>
 
-                {/* Acciones del formulario */}
-                <div className="admin-form-actions-panel">
-                  <span className="admin-actions-note">
+                <div className={styles.formActionsBar}>
+                  <span className={styles.mutedText}>
                     Los pedidos e importes no se modifican.
                   </span>
 
-                  <div className="admin-actions-buttons">
+                  <div className={styles.actionsCell}>
                     <button
                       type="button"
-                      className="admin-btn admin-btn-secondary"
+                      className={`${styles.btn} ${styles.btnSecondary}`}
                       id="btn-cancel-edit-client"
                       onClick={() => handleNav('/admin/clientes')}
                       disabled={saving}
@@ -382,57 +423,64 @@ export function AdminClientEditPage({
 
                     <button
                       type="submit"
-                      className="admin-btn admin-btn-primary"
+                      className={`${styles.btn} ${styles.btnPrimary}`}
                       id="btn-submit-edit-client"
                       disabled={saving}
                     >
+                      <Check size={16} strokeWidth={2.2} aria-hidden="true" />
                       <span>{saving ? 'Guardando...' : 'Guardar cambios'}</span>
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Columna derecha: Ayuda para administrar cuentas */}
-              <aside className="admin-client-guide-column" aria-label="Ayuda para administrar cuentas">
-                <div className="admin-client-guide-highlight">
-                  <h2 className="admin-panel-title">Una cuenta al día</h2>
-                  <p className="admin-client-guide-text">
-                    Modifica únicamente los datos que hayan cambiado. El historial de compras
-                    seguirá asociado a la misma cuenta.
+              <aside
+                className={styles.columnStack}
+                aria-label="Ayuda para administrar cuentas"
+              >
+                <div className={styles.guideHighlight}>
+                  <h2 className={styles.cardTitle}>Una cuenta al día</h2>
+                  <p className={styles.guideText}>
+                    Modifica únicamente los datos que hayan cambiado. El
+                    historial de compras seguirá asociado a la misma cuenta.
                   </p>
                   {clientCode && (
-                    <p className="admin-client-guide-emphasis">
+                    <strong className={styles.mutedText}>
                       {clientCode} · {clientDisplayName}
-                    </p>
+                    </strong>
                   )}
                 </div>
 
-                <div className="admin-form-panel">
-                  <h2 className="admin-panel-title">Antes de guardar</h2>
-                  <ol className="admin-client-checklist">
+                <div className={styles.card}>
+                  <h2 className={styles.cardTitle}>Antes de guardar</h2>
+                  <ol className={styles.checklist}>
                     <li>Completa nombre y primer apellido.</li>
                     <li>Usa un email válido y único.</li>
                     <li>Revisa los 10 dígitos del teléfono.</li>
-                    <li>Si cambias la contraseña, usa al menos 8 caracteres.</li>
+                    <li>
+                      Si cambias la contraseña, usa al menos 8 caracteres.
+                    </li>
                   </ol>
                 </div>
 
-                <div className="admin-client-privacy-note">
-                  <h3 className="admin-client-privacy-title">La confianza también se cuida.</h3>
-                  <p className="admin-client-privacy-text">
-                    Usa estos datos solo para gestionar cuentas y pedidos.
-                  </p>
+                <div className={styles.guideCard}>
+                  <div>
+                    <h3 className={styles.guideTitle}>
+                      La confianza también se cuida.
+                    </h3>
+                    <p className={styles.guideText}>
+                      Usa estos datos solo para gestionar cuentas y pedidos.
+                    </p>
+                  </div>
                 </div>
               </aside>
             </form>
           )}
         </main>
 
-        <footer className="admin-footer">
-          <span className="admin-footer-craft">
-            Las Glorias de Azomalli · Gestión artesanal
-          </span>
-          <span className="admin-footer-currency">MXN</span>
+        <footer className={styles.footer}>
+          <span>Las Glorias de Azomalli · Gestión artesanal</span>
+          <span>MXN</span>
         </footer>
       </div>
     </div>

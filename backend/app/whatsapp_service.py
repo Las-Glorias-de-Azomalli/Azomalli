@@ -41,8 +41,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_API_VERSION = "v21.0"
 DEFAULT_TEMPLATE_NAME = "pedido_estado_actualizado"
-DEFAULT_CONFIRMED_TEMPLATE_NAME = "confirmacion_pedido"
-DEFAULT_CANCELLED_TEMPLATE_NAME = "pedido_cancelado"
+DEFAULT_CONFIRMED_TEMPLATE_NAME = DEFAULT_TEMPLATE_NAME
+DEFAULT_CANCELLED_TEMPLATE_NAME = DEFAULT_TEMPLATE_NAME
 DEFAULT_TEMPLATE_LANG = "es_MX"
 DEFAULT_COUNTRY_CODE = "52"
 DEFAULT_TIMEOUT_SECONDS = 5.0
@@ -111,12 +111,12 @@ def get_whatsapp_config() -> dict:
         or DEFAULT_TEMPLATE_NAME
     )
     template_confirmed = (
-        _get_config_value("WHATSAPP_TEMPLATE_ORDER_CONFIRMED", DEFAULT_CONFIRMED_TEMPLATE_NAME)
-        or DEFAULT_CONFIRMED_TEMPLATE_NAME
+        _get_config_value("WHATSAPP_TEMPLATE_ORDER_CONFIRMED", "")
+        or template_name
     )
     template_cancelled = (
-        _get_config_value("WHATSAPP_TEMPLATE_ORDER_CANCELLED", DEFAULT_CANCELLED_TEMPLATE_NAME)
-        or DEFAULT_CANCELLED_TEMPLATE_NAME
+        _get_config_value("WHATSAPP_TEMPLATE_ORDER_CANCELLED", "")
+        or template_name
     )
     template_lang = _get_config_value("WHATSAPP_TEMPLATE_LANG", DEFAULT_TEMPLATE_LANG) or DEFAULT_TEMPLATE_LANG
     country_code = (
@@ -443,7 +443,20 @@ def _dispatch_whatsapp_payload(payload: dict, cfg: dict, resolved_code: str | No
         return {"sent": True, "reason": None}
 
     reason = _extract_meta_error_reason(response)
-    logger.warning("Fallo al enviar WhatsApp para pedido %s: %s", resolved_code, reason)
+    template_info = payload.get("template") if isinstance(payload, dict) else {}
+    template_name = template_info.get("name") if isinstance(template_info, dict) else None
+    template_lang = (
+        template_info.get("language", {}).get("code")
+        if isinstance(template_info, dict) and isinstance(template_info.get("language"), dict)
+        else None
+    )
+    logger.warning(
+        "Fallo al enviar WhatsApp para pedido %s (template=%s, lang=%s): %s",
+        resolved_code,
+        template_name,
+        template_lang,
+        reason,
+    )
     return {"sent": False, "reason": reason}
 
 
@@ -553,15 +566,26 @@ def send_order_confirmed_whatsapp(
             logger.warning("WhatsApp omitido para pedido %s: %s", resolved_code, reason)
             return {"sent": False, "reason": reason}
 
-        payload = build_order_confirmed_template_payload(
-            to_phone=to_phone,
-            cliente_nombre=resolved_name,
-            codigo_pedido=resolved_code,
-            monto_total=resolved_total,
-            fecha_entrega=resolved_delivery_date,
-            template_name=cfg["template_confirmed"],
-            template_lang=cfg["template_lang"],
-        )
+        if cfg["template_confirmed"] == cfg["template_name"]:
+            payload = build_order_status_template_payload(
+                to_phone=to_phone,
+                cliente_nombre=resolved_name,
+                codigo_pedido=resolved_code,
+                estado="Confirmado (En preparación)",
+                fecha_entrega=resolved_delivery_date,
+                template_name=cfg["template_confirmed"],
+                template_lang=cfg["template_lang"],
+            )
+        else:
+            payload = build_order_confirmed_template_payload(
+                to_phone=to_phone,
+                cliente_nombre=resolved_name,
+                codigo_pedido=resolved_code,
+                monto_total=resolved_total,
+                fecha_entrega=resolved_delivery_date,
+                template_name=cfg["template_confirmed"],
+                template_lang=cfg["template_lang"],
+            )
         return _dispatch_whatsapp_payload(payload, cfg, resolved_code)
 
     except Exception as exc:
@@ -580,6 +604,7 @@ def send_order_cancelled_whatsapp(
     cliente_nombre: str | None = None,
     codigo_pedido: str | None = None,
     motivo: str | None = None,
+    fecha_entrega=None,
 ) -> dict:
     """Envía la notificación de pedido cancelado vía Meta WhatsApp Cloud API.
 
@@ -608,6 +633,9 @@ def send_order_cancelled_whatsapp(
             if motivo is not None
             else pedido_data.get("motivo_cancelacion") or pedido_data.get("motivo")
         )
+        resolved_delivery_date = (
+            fecha_entrega if fecha_entrega is not None else pedido_data.get("fecha_entrega")
+        )
 
         cfg = get_whatsapp_config()
         to_phone = normalize_phone_e164(raw_phone, country_code=cfg["default_country_code"])
@@ -616,14 +644,27 @@ def send_order_cancelled_whatsapp(
             logger.warning("WhatsApp omitido para pedido %s: %s", resolved_code, reason)
             return {"sent": False, "reason": reason}
 
-        payload = build_order_cancelled_template_payload(
-            to_phone=to_phone,
-            cliente_nombre=resolved_name,
-            codigo_pedido=resolved_code,
-            motivo=resolved_reason,
-            template_name=cfg["template_cancelled"],
-            template_lang=cfg["template_lang"],
-        )
+        if cfg["template_cancelled"] == cfg["template_name"]:
+            cleaned_reason = _sanitize_template_param(resolved_reason, "")
+            status_text = f"Cancelado ({cleaned_reason})" if cleaned_reason else "CANCELADO"
+            payload = build_order_status_template_payload(
+                to_phone=to_phone,
+                cliente_nombre=resolved_name,
+                codigo_pedido=resolved_code,
+                estado=status_text,
+                fecha_entrega=resolved_delivery_date,
+                template_name=cfg["template_cancelled"],
+                template_lang=cfg["template_lang"],
+            )
+        else:
+            payload = build_order_cancelled_template_payload(
+                to_phone=to_phone,
+                cliente_nombre=resolved_name,
+                codigo_pedido=resolved_code,
+                motivo=resolved_reason,
+                template_name=cfg["template_cancelled"],
+                template_lang=cfg["template_lang"],
+            )
         return _dispatch_whatsapp_payload(payload, cfg, resolved_code)
 
     except Exception as exc:

@@ -1,21 +1,54 @@
 import React, { useState, useMemo } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  CalendarCheck,
+  Check,
+  AlertCircle,
+} from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import {
   createMercadoPagoPreference,
-  redirectToCheckout
+  redirectToCheckout,
 } from '../services/paymentService';
+import {
+  fadeInUpVariants,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './CheckoutPage.module.css';
 
 const DAYS_NAMES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 const MONTHS_NAMES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
 ];
 
 function formatDateSpanish(dateObj) {
   if (!dateObj) return '';
-  const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const dayNames = [
+    'Domingo',
+    'Lunes',
+    'Martes',
+    'Miércoles',
+    'Jueves',
+    'Viernes',
+    'Sábado',
+  ];
   const dayName = dayNames[dateObj.getDay()];
   const dayNum = dateObj.getDate();
   const monthName = MONTHS_NAMES[dateObj.getMonth()].toLowerCase();
@@ -24,20 +57,19 @@ function formatDateSpanish(dateObj) {
 }
 
 export function CheckoutPage({
-  cart,
-  totalCount,
-  totalAmount,
+  cart = [],
+  totalCount = 0,
+  totalAmount = 0,
   onOpenCart,
   onNavigate,
   onCompleteOrder,
-  onShowToast
+  onShowToast,
 }) {
   const { user, token } = useAuth();
+  const shouldReduceMotion = useReducedMotion();
 
-  // Fecha base: hoy
   const today = useMemo(() => new Date(), []);
-  
-  // Por defecto, seleccionar 4 días en el futuro (o lunes próximo)
+
   const [selectedDate, setSelectedDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 4);
@@ -55,37 +87,36 @@ export function CheckoutPage({
   const [orderConfirmed, setOrderConfirmed] = useState(null);
   const [paymentFailure, setPaymentFailure] = useState(null);
 
-  // Generar cuadrícula de días para el mes visible
   const calendarDays = useMemo(() => {
     const year = currentViewDate.getFullYear();
     const month = currentViewDate.getMonth();
 
-    const firstDayIndex = new Date(year, month, 1).getDay(); // 0 es domingo
-    // Convertir a lunes = 0, domingo = 6
+    const firstDayIndex = new Date(year, month, 1).getDay();
     const adjustedFirstDay = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
 
     const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
     const days = [];
 
-    // Días del mes anterior para rellenar
     const prevMonthDays = new Date(year, month, 0).getDate();
     for (let i = adjustedFirstDay - 1; i >= 0; i--) {
       days.push({
         dayNumber: prevMonthDays - i,
         isCurrentMonth: false,
         date: new Date(year, month - 1, prevMonthDays - i),
-        isPast: true
+        isPast: true,
       });
     }
 
-    // Días del mes actual
-    const todayZero = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const todayZero = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate()
+    );
 
     for (let i = 1; i <= totalDaysInMonth; i++) {
       const d = new Date(year, month, i);
       const isPast = d < todayZero;
       const isToday = d.getTime() === todayZero.getTime();
-      // En domingo se puede marcar no disponible para descanso o disponible
       const isAvailable = !isPast;
 
       days.push({
@@ -94,18 +125,17 @@ export function CheckoutPage({
         date: d,
         isPast,
         isToday,
-        isAvailable
+        isAvailable,
       });
     }
 
-    // Rellenar días del próximo mes hasta completar múltiplo de 7
     const remaining = (7 - (days.length % 7)) % 7;
     for (let i = 1; i <= remaining; i++) {
       days.push({
         dayNumber: i,
         isCurrentMonth: false,
         date: new Date(year, month + 1, i),
-        isPast: false
+        isPast: false,
       });
     }
 
@@ -113,11 +143,23 @@ export function CheckoutPage({
   }, [currentViewDate, today]);
 
   const handlePrevMonth = () => {
-    setCurrentViewDate(new Date(currentViewDate.getFullYear(), currentViewDate.getMonth() - 1, 1));
+    setCurrentViewDate(
+      new Date(
+        currentViewDate.getFullYear(),
+        currentViewDate.getMonth() - 1,
+        1
+      )
+    );
   };
 
   const handleNextMonth = () => {
-    setCurrentViewDate(new Date(currentViewDate.getFullYear(), currentViewDate.getMonth() + 1, 1));
+    setCurrentViewDate(
+      new Date(
+        currentViewDate.getFullYear(),
+        currentViewDate.getMonth() + 1,
+        1
+      )
+    );
   };
 
   const handleSelectDay = (day) => {
@@ -127,7 +169,11 @@ export function CheckoutPage({
 
   const handleConfirmOrder = async () => {
     if (!selectedDate) {
-      if (onShowToast) onShowToast('Por favor selecciona una fecha de entrega en el calendario', 'error');
+      if (onShowToast)
+        onShowToast(
+          'Por favor selecciona una fecha de entrega en el calendario',
+          'error'
+        );
       return;
     }
 
@@ -138,12 +184,14 @@ export function CheckoutPage({
 
     setIsSubmitting(true);
     try {
-      const isoDate = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
+      const isoDate = `${selectedDate.getFullYear()}-${String(
+        selectedDate.getMonth() + 1
+      ).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
 
       const result = await onCompleteOrder({
         fecha_entrega: isoDate,
         lugar_entrega: 'Panadería · recogida sin costo',
-        pago: paymentMethod
+        pago: paymentMethod,
       });
 
       if (result && result.success) {
@@ -151,17 +199,23 @@ export function CheckoutPage({
 
         if (paymentMethod === 'TRANSFERENCIA') {
           try {
-            const pref = await createMercadoPagoPreference(createdOrder.pedido_id, token);
+            const pref = await createMercadoPagoPreference(
+              createdOrder.pedido_id,
+              token
+            );
             if (!pref || !pref.checkout_url) {
-              throw new Error('Mercado Pago no devolvió una URL de checkout válida.');
+              throw new Error(
+                'Mercado Pago no devolvió una URL de checkout válida.'
+              );
             }
             redirectToCheckout(pref.checkout_url);
             return;
           } catch (mpErr) {
-            const errMsg = mpErr.message || 'No se pudo iniciar el pago con Mercado Pago.';
+            const errMsg =
+              mpErr.message || 'No se pudo iniciar el pago con Mercado Pago.';
             setPaymentFailure({
               pedido: createdOrder,
-              message: errMsg
+              message: errMsg,
             });
             if (onShowToast) {
               onShowToast(errMsg, 'error');
@@ -188,31 +242,64 @@ export function CheckoutPage({
   const todayShortStr = `${today.getDate()} de ${MONTHS_NAMES[today.getMonth()].toLowerCase()} de ${today.getFullYear()}`;
   const todayBadgeStr = `${today.getDate()} ${MONTHS_NAMES[today.getMonth()].substr(0, 3).toLowerCase()} ${today.getFullYear()}`;
 
-  // Si el pedido se registró en línea pero falló la creación de la preferencia en Mercado Pago
+  const cardMotion = getAccessibleVariants(
+    fadeInUpVariants,
+    shouldReduceMotion
+  );
+
+  // Fallo al crear preferencia en Mercado Pago
   if (paymentFailure) {
     const failedOrder = paymentFailure.pedido || {};
     const orderCode =
       failedOrder.codigo_pedido ||
-      (failedOrder.pedido_id ? `AG-${String(failedOrder.pedido_id).padStart(4, '0')}` : '');
-    const orderDetailPath = failedOrder.pedido_id ? `/pedidos/${failedOrder.pedido_id}` : '/pedidos';
+      (failedOrder.pedido_id
+        ? `AG-${String(failedOrder.pedido_id).padStart(4, '0')}`
+        : '');
+    const orderDetailPath = failedOrder.pedido_id
+      ? `/pedidos/${failedOrder.pedido_id}`
+      : '/pedidos';
 
     return (
-      <div className="azomalli-app checkout-success-view">
-        <Navbar cartCount={0} onOpenCart={onOpenCart} onNavigate={onNavigate} />
-        <main className="checkout-success-main">
-          <div className="checkout-success-card" id="checkout-mp-error-card">
-            <span className="success-eyebrow">PAGO PENDIENTE</span>
-            <h1 className="success-title">No pudimos iniciar Mercado Pago</h1>
-            <p className="success-desc">
-              Tu pedido {orderCode && <strong>{orderCode}</strong>} quedó registrado con estado de pago pendiente, pero ocurrió un problema al conectar con Mercado Pago.
+      <div className={styles.page}>
+        <Navbar
+          cartCount={0}
+          onOpenCart={onOpenCart}
+          onNavigate={onNavigate}
+        />
+        <main className={styles.statusMain}>
+          <motion.div
+            className={styles.statusCard}
+            id="checkout-mp-error-card"
+            variants={cardMotion}
+            initial="hidden"
+            animate="visible"
+          >
+            <div
+              className={`${styles.statusIconBadge} ${styles.statusIconError}`}
+              aria-hidden="true"
+            >
+              <AlertCircle size={30} strokeWidth={1.85} />
+            </div>
+            <span className={styles.eyebrow}>PAGO PENDIENTE</span>
+            <h1 className={styles.statusTitle}>
+              No pudimos iniciar Mercado Pago
+            </h1>
+            <p className={styles.statusDesc}>
+              Tu pedido {orderCode && <strong>{orderCode}</strong>} quedó
+              registrado con estado de pago pendiente, pero ocurrió un problema
+              al conectar con Mercado Pago.
             </p>
-            <div className="checkout-mp-error-box" id="mp-checkout-error" role="alert">
+            <div
+              className={styles.errorAlertBox}
+              id="mp-checkout-error"
+              role="alert"
+            >
               {paymentFailure.message}
             </div>
-            <div className="success-actions-row">
+            <div className={styles.statusActions}>
               <button
                 type="button"
-                className="btn-primary-azomalli"
+                className={styles.primaryActionBtn}
                 id="btn-go-to-order-retry"
                 onClick={() => onNavigate && onNavigate(orderDetailPath)}
               >
@@ -220,61 +307,73 @@ export function CheckoutPage({
               </button>
               <button
                 type="button"
-                className="btn-secondary-azomalli"
+                className={styles.secondaryActionBtn}
                 onClick={() => onNavigate && onNavigate('/pedidos')}
               >
                 Ver mis pedidos
               </button>
             </div>
-          </div>
+          </motion.div>
         </main>
       </div>
     );
   }
 
-  // Si ya se confirmó el pedido, mostrar pantalla de confirmación exitosa
+  // Confirmación exitosa de pedido
   if (orderConfirmed) {
-    const orderNum = orderConfirmed.pedido_id ? `GLO-${String(orderConfirmed.pedido_id).padStart(4, '0')}` : 'GLO-0001';
+    const orderNum = orderConfirmed.pedido_id
+      ? `GLO-${String(orderConfirmed.pedido_id).padStart(4, '0')}`
+      : 'GLO-0001';
+
     return (
-      <div className="azomalli-app checkout-success-view">
-        <Navbar cartCount={0} onOpenCart={onOpenCart} onNavigate={onNavigate} />
-        <main className="checkout-success-main">
-          <div className="checkout-success-card">
-            <div className="success-icon-badge">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2.5">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
+      <div className={styles.page}>
+        <Navbar
+          cartCount={0}
+          onOpenCart={onOpenCart}
+          onNavigate={onNavigate}
+        />
+        <main className={styles.statusMain}>
+          <motion.div
+            className={styles.statusCard}
+            variants={cardMotion}
+            initial="hidden"
+            animate="visible"
+          >
+            <div className={styles.statusIconBadge} aria-hidden="true">
+              <Check size={32} strokeWidth={2.25} />
             </div>
-            <span className="success-eyebrow">PEDIDO REGISTRADO</span>
-            <h1 className="success-title">¡Gracias por tu compra!</h1>
-            <p className="success-desc">
-              Tu pedido ha sido recibido con el folio <strong>{orderNum}</strong> y se horneará con dedicación artesanal para el día{' '}
-              <strong>{formatDateSpanish(selectedDate)}</strong>.
+            <span className={styles.eyebrow}>PEDIDO REGISTRADO</span>
+            <h1 className={styles.statusTitle}>¡Gracias por tu compra!</h1>
+            <p className={styles.statusDesc}>
+              Tu pedido ha sido recibido con el folio{' '}
+              <strong>{orderNum}</strong> y se horneará con dedicación artesanal
+              para el día <strong>{formatDateSpanish(selectedDate)}</strong>.
             </p>
-            <div className="success-details-box">
-              <div className="success-row">
+            <div className={styles.successDetailsBox}>
+              <div className={styles.successRow}>
                 <span>Estado del pedido:</span>
-                <span className="badge-pending">Pendiente</span>
+                <span className={styles.badgePending}>Pendiente</span>
               </div>
-              <div className="success-row">
+              <div className={styles.successRow}>
                 <span>Método de pago:</span>
                 <span>Efectivo (al recoger)</span>
               </div>
-              <div className="success-row">
+              <div className={styles.successRow}>
                 <span>Lugar de entrega:</span>
                 <span>Panadería · recogida sin costo</span>
               </div>
-              <div className="success-row">
+              <div className={styles.successRow}>
                 <span>Total a liquidar:</span>
-                <span className="success-total">
-                  ${Number(orderConfirmed.monto_total ?? totalAmount).toFixed(2)} MXN
+                <span className={styles.successTotal}>
+                  ${Number(orderConfirmed.monto_total ?? totalAmount).toFixed(2)}{' '}
+                  MXN
                 </span>
               </div>
             </div>
-            <div className="success-actions-row">
+            <div className={styles.statusActions}>
               <button
                 type="button"
-                className="btn-primary-azomalli"
+                className={styles.primaryActionBtn}
                 id="btn-view-my-orders"
                 onClick={() => onNavigate && onNavigate('/pedidos')}
               >
@@ -282,108 +381,111 @@ export function CheckoutPage({
               </button>
               <button
                 type="button"
-                className="btn-secondary-azomalli"
+                className={styles.secondaryActionBtn}
                 onClick={() => onNavigate && onNavigate('/')}
               >
                 Volver al inicio
               </button>
             </div>
-          </div>
+          </motion.div>
         </main>
       </div>
     );
   }
 
   return (
-    <div className="azomalli-app checkout-page-view">
-      <Navbar cartCount={totalCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+    <div className={styles.page}>
+      <Navbar
+        cartCount={totalCount}
+        onOpenCart={onOpenCart}
+        onNavigate={onNavigate}
+      />
 
-      <main className="checkout-main-content">
-        <div className="checkout-container">
+      <main className={styles.main}>
+        <div className={styles.container}>
           {/* Volver y progreso */}
-          <div className="checkout-nav-progress">
+          <div className={styles.navProgress}>
             <button
               type="button"
-              className="btn-back-to-cart"
+              className={styles.backBtn}
               id="back-to-cart-btn"
               onClick={() => onNavigate && onNavigate('/cart')}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="19" y1="12" x2="5" y2="12"></line>
-                <polyline points="12 19 5 12 12 5"></polyline>
-              </svg>
+              <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
               <span>Volver al carrito</span>
             </button>
 
-            <div className="checkout-breadcrumb">
-              <span className="crumb-inactive" onClick={() => onNavigate && onNavigate('/cart')}>
+            <div className={styles.breadcrumb}>
+              <span
+                className={styles.crumbInactive}
+                onClick={() => onNavigate && onNavigate('/cart')}
+              >
                 Carrito
               </span>
-              <span className="crumb-sep"> / </span>
-              <span className="crumb-active">Fecha y confirmación</span>
+              <span>/</span>
+              <span className={styles.crumbActive}>Fecha y confirmación</span>
             </div>
           </div>
 
           {/* Presentación del checkout */}
-          <div className="checkout-presentation">
-            <span className="checkout-eyebrow">FINALIZAR PEDIDO</span>
-            <h1 className="checkout-title">Un día para disfrutarlo.</h1>
-            <p className="checkout-subtitle">
-              Elige el día en que deseas tener tu pedido listo y revisa los últimos detalles.
+          <div className={styles.presentation}>
+            <span className={styles.eyebrow}>FINALIZAR PEDIDO</span>
+            <h1 className={styles.title}>Un día para disfrutarlo.</h1>
+            <p className={styles.subtitle}>
+              Elige el día en que deseas tener tu pedido listo y revisa los
+              últimos detalles.
             </p>
           </div>
 
           {/* Distribución en dos columnas */}
-          <div className="checkout-grid-layout">
+          <div className={styles.gridLayout}>
             {/* Columna Izquierda: Calendario, Lugar y Pago */}
-            <div className="checkout-left-col">
+            <div className={styles.leftCol}>
               {/* Calendario de disponibilidad */}
-              <div className="checkout-calendar-card" id="availability-calendar-card">
-                <div className="calendar-header-row">
-                  <div className="calendar-month-titles">
-                    <h2 className="calendar-month-name">
-                      {MONTHS_NAMES[currentViewDate.getMonth()]} {currentViewDate.getFullYear()}
+              <div className={styles.calendarCard} id="availability-calendar-card">
+                <div className={styles.calendarHeader}>
+                  <div className={styles.monthTitles}>
+                    <h2 className={styles.monthName}>
+                      {MONTHS_NAMES[currentViewDate.getMonth()]}{' '}
+                      {currentViewDate.getFullYear()}
                     </h2>
-                    <span className="calendar-today-indicator">Hoy: {todayShortStr}</span>
+                    <span className={styles.todayIndicator}>
+                      Hoy: {todayShortStr}
+                    </span>
                   </div>
 
-                  <div className="calendar-month-nav">
+                  <div className={styles.monthNav}>
                     <button
                       type="button"
-                      className="btn-month-nav btn-month-prev"
+                      className={styles.monthNavBtn}
                       id="btn-calendar-prev"
                       onClick={handlePrevMonth}
                       aria-label="Mes anterior"
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <polyline points="15 18 9 12 15 6"></polyline>
-                      </svg>
+                      <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
-                      className="btn-month-nav btn-month-next"
+                      className={styles.monthNavBtn}
                       id="btn-calendar-next"
                       onClick={handleNextMonth}
                       aria-label="Mes siguiente"
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <polyline points="9 18 15 12 9 6"></polyline>
-                      </svg>
+                      <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
 
-                {/* Cuadrícula del mes */}
-                <div className="calendar-grid-wrapper">
-                  <div className="calendar-weekdays-row">
+                <div>
+                  <div className={styles.weekdaysRow}>
                     {DAYS_NAMES.map((name) => (
-                      <span key={name} className="calendar-weekday-label">
+                      <span key={name} className={styles.weekdayLabel}>
                         {name}
                       </span>
                     ))}
                   </div>
 
-                  <div className="calendar-days-grid" id="calendar-days-grid">
+                  <div className={styles.daysGrid} id="calendar-days-grid">
                     {calendarDays.map((day, idx) => {
                       const isSelected =
                         selectedDate &&
@@ -392,14 +494,14 @@ export function CheckoutPage({
                         day.date.getMonth() === selectedDate.getMonth() &&
                         day.date.getDate() === selectedDate.getDate();
 
-                      let stateClass = 'day-other-month';
+                      let stateClass = styles.dayOtherMonth;
                       if (day.isCurrentMonth) {
                         if (isSelected) {
-                          stateClass = 'day-selected';
+                          stateClass = styles.daySelected;
                         } else if (day.isAvailable) {
-                          stateClass = 'day-available';
+                          stateClass = styles.dayAvailable;
                         } else {
-                          stateClass = 'day-unavailable';
+                          stateClass = styles.dayUnavailable;
                         }
                       }
 
@@ -407,77 +509,89 @@ export function CheckoutPage({
                         <button
                           key={idx}
                           type="button"
-                          className={`calendar-day-cell ${stateClass}`}
+                          className={`${styles.dayCell} ${stateClass}`}
                           disabled={!day.isCurrentMonth || !day.isAvailable}
                           onClick={() => handleSelectDay(day)}
                           data-day={day.dayNumber}
                           aria-label={`Día ${day.dayNumber}`}
                         >
-                          <span className="day-number-text">{day.dayNumber}</span>
-                          {day.isToday && <span className="today-dot" title="Hoy" />}
+                          <span>{day.dayNumber}</span>
+                          {day.isToday && (
+                            <span className={styles.todayDot} title="Hoy" />
+                          )}
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Leyenda de disponibilidad */}
-                <div className="calendar-legend-row">
-                  <div className="legend-item">
-                    <span className="legend-sample sample-available" />
-                    <span className="legend-text">Disponible</span>
+                <div className={styles.legendRow}>
+                  <div className={styles.legendItem}>
+                    <span
+                      className={`${styles.legendSample} ${styles.sampleAvailable}`}
+                    />
+                    <span>Disponible</span>
                   </div>
-                  <div className="legend-item">
-                    <span className="legend-sample sample-unavailable" />
-                    <span className="legend-text">No disponible</span>
+                  <div className={styles.legendItem}>
+                    <span
+                      className={`${styles.legendSample} ${styles.sampleUnavailable}`}
+                    />
+                    <span>No disponible</span>
                   </div>
-                  <div className="legend-item">
-                    <span className="legend-sample sample-selected" />
-                    <span className="legend-text">Seleccionado</span>
+                  <div className={styles.legendItem}>
+                    <span
+                      className={`${styles.legendSample} ${styles.sampleSelected}`}
+                    />
+                    <span>Seleccionado</span>
                   </div>
                 </div>
               </div>
 
               {/* Tarjeta de Fecha Elegida */}
-              <div className="selected-date-card" id="selected-date-card">
-                <div className="date-icon-box">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9C291D" strokeWidth="2">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                    <polyline points="9 16 11 18 15 14"></polyline>
-                  </svg>
+              <div className={styles.selectedDateCard} id="selected-date-card">
+                <div className={styles.dateIconBox} aria-hidden="true">
+                  <CalendarCheck size={24} strokeWidth={1.85} />
                 </div>
 
-                <div className="selected-date-info">
-                  <span className="selected-date-eyebrow">FECHA DE ENTREGA ELEGIDA</span>
-                  <h3 className="selected-date-display" id="selected-date-display">
+                <div className={styles.selectedDateInfo}>
+                  <span className={styles.selectedDateEyebrow}>
+                    FECHA DE ENTREGA ELEGIDA
+                  </span>
+                  <h3
+                    className={styles.selectedDateDisplay}
+                    id="selected-date-display"
+                  >
                     {formatDateSpanish(selectedDate)}
                   </h3>
                 </div>
 
-                <span className="pickup-badge">Recogida</span>
+                <span className={styles.pickupBadge}>Recogida</span>
               </div>
 
               {/* Lugar y Pago */}
-              <div className="delivery-and-payment-box">
-                <div className="delivery-payment-grid">
-                  {/* Lugar de entrega */}
-                  <div className="field-group">
-                    <span className="field-label">Lugar de entrega *</span>
-                    <div className="field-card-option selected">
-                      <span className="radio-circle active" />
-                      <span className="field-option-text">Panadería · recogida sin costo</span>
+              <div className={styles.deliveryBox}>
+                <div className={styles.deliveryGrid}>
+                  <div className={styles.fieldGroup}>
+                    <span className={styles.fieldLabel}>Lugar de entrega *</span>
+                    <div
+                      className={`${styles.optionCard} ${styles.optionCardSelected}`}
+                    >
+                      <span
+                        className={`${styles.radioCircle} ${styles.radioCircleActive}`}
+                      />
+                      <span className={styles.optionText}>
+                        Panadería · recogida sin costo
+                      </span>
                     </div>
-                    <span className="field-hint">Recoge tu pedido en la panadería.</span>
+                    <span className={styles.fieldHint}>
+                      Recoge tu pedido en la panadería.
+                    </span>
                   </div>
 
-                  {/* Método de pago */}
-                  <div className="field-group">
-                    <span className="field-label">Método de pago *</span>
+                  <div className={styles.fieldGroup}>
+                    <span className={styles.fieldLabel}>Método de pago *</span>
                     <div
-                      className="payment-options-stack"
+                      className={styles.paymentStack}
                       role="radiogroup"
                       aria-label="Método de pago"
                     >
@@ -485,20 +599,24 @@ export function CheckoutPage({
                         type="button"
                         role="radio"
                         aria-checked={paymentMethod === 'EFECTIVO'}
-                        className={`field-card-option field-card-option-selectable ${
-                          paymentMethod === 'EFECTIVO' ? 'selected' : ''
+                        className={`${styles.optionCard} ${styles.optionCardSelectable} ${
+                          paymentMethod === 'EFECTIVO'
+                            ? styles.optionCardSelected
+                            : ''
                         }`}
                         id="payment-method-cash"
                         onClick={() => setPaymentMethod('EFECTIVO')}
                       >
                         <span
-                          className={`radio-circle ${
-                            paymentMethod === 'EFECTIVO' ? 'active' : ''
+                          className={`${styles.radioCircle} ${
+                            paymentMethod === 'EFECTIVO'
+                              ? styles.radioCircleActive
+                              : ''
                           }`}
                         />
-                        <span className="field-option-copy">
-                          <span className="field-option-text">Efectivo</span>
-                          <span className="field-option-desc">
+                        <span className={styles.optionCopy}>
+                          <span className={styles.optionText}>Efectivo</span>
+                          <span className={styles.optionDesc}>
                             Pagas al recoger tu pedido en panadería.
                           </span>
                         </span>
@@ -508,22 +626,26 @@ export function CheckoutPage({
                         type="button"
                         role="radio"
                         aria-checked={paymentMethod === 'TRANSFERENCIA'}
-                        className={`field-card-option field-card-option-selectable ${
-                          paymentMethod === 'TRANSFERENCIA' ? 'selected' : ''
+                        className={`${styles.optionCard} ${styles.optionCardSelectable} ${
+                          paymentMethod === 'TRANSFERENCIA'
+                            ? styles.optionCardSelected
+                            : ''
                         }`}
                         id="payment-method-mercadopago"
                         onClick={() => setPaymentMethod('TRANSFERENCIA')}
                       >
                         <span
-                          className={`radio-circle ${
-                            paymentMethod === 'TRANSFERENCIA' ? 'active' : ''
+                          className={`${styles.radioCircle} ${
+                            paymentMethod === 'TRANSFERENCIA'
+                              ? styles.radioCircleActive
+                              : ''
                           }`}
                         />
-                        <span className="field-option-copy">
-                          <span className="field-option-text">
+                        <span className={styles.optionCopy}>
+                          <span className={styles.optionText}>
                             Transferencia / Tarjeta (Mercado Pago)
                           </span>
-                          <span className="field-option-desc">
+                          <span className={styles.optionDesc}>
                             Paga en línea con SPEI, tarjeta de débito o crédito.
                           </span>
                         </span>
@@ -532,98 +654,131 @@ export function CheckoutPage({
                   </div>
                 </div>
 
-                <div className="order-creation-metadata-row">
-                  <span className="meta-info">Fecha de pedido: {todayBadgeStr}</span>
-                  <span className="meta-info">Cuenta: {accountDisplay}</span>
-                  <span className="meta-required">* Obligatorio</span>
+                <div className={styles.metadataRow}>
+                  <span>Fecha de pedido: {todayBadgeStr}</span>
+                  <span>Cuenta: {accountDisplay}</span>
+                  <span>* Obligatorio</span>
                 </div>
               </div>
             </div>
 
             {/* Columna Derecha: Resumen de Compra */}
-            <aside className="checkout-summary-panel">
-              <h2 className="checkout-summary-title">Tu pedido, casi listo</h2>
-              <span className="checkout-summary-status">Nuevo pedido · aún sin confirmar</span>
+            <aside className={styles.summaryPanel}>
+              <h2 className={styles.summaryTitle}>Tu pedido, casi listo</h2>
+              <span className={styles.summaryStatus}>
+                Nuevo pedido · aún sin confirmar
+              </span>
 
-              <div className="summary-divider" />
+              <div className={styles.divider} />
 
-              {/* Lista de productos elegidos */}
-              <div className="checkout-items-list" id="checkout-items-list">
+              <div className={styles.itemsList} id="checkout-items-list">
                 {cart.map((item) => {
                   const itemId = item.cartItemId || item.producto_id;
-                  const itemSubtotal = (Number(item.precio_unitario ?? 0) * item.quantity).toFixed(2);
+                  const itemSubtotal = (
+                    Number(item.precio_unitario ?? 0) * item.quantity
+                  ).toFixed(2);
                   return (
-                    <div key={itemId} className="checkout-item-row">
+                    <div key={itemId} className={styles.itemRow}>
                       <img
                         src={item.imagen_url || '/images/placeholder.svg'}
                         alt={item.nombre}
-                        className="checkout-item-thumb"
+                        className={styles.itemThumb}
                         onError={(e) => {
                           e.currentTarget.onerror = null;
                           e.currentTarget.src = '/images/placeholder.svg';
                         }}
                       />
-                      <div className="checkout-item-details">
-                        <h4 className="checkout-item-name">{item.nombre}</h4>
-                        <span className="checkout-item-calc">
-                          {item.quantity} × ${Number(item.precio_unitario ?? 0).toFixed(2)}
+                      <div className={styles.itemDetails}>
+                        <h4 className={styles.itemName}>{item.nombre}</h4>
+                        <span className={styles.itemCalc}>
+                          {item.quantity} × $
+                          {Number(item.precio_unitario ?? 0).toFixed(2)}
                         </span>
                       </div>
-                      <span className="checkout-item-subtotal">${itemSubtotal}</span>
+                      <span className={styles.itemSubtotal}>
+                        ${itemSubtotal}
+                      </span>
                     </div>
                   );
                 })}
               </div>
 
-              {/* Personalizaciones conservadas */}
-              {cart.some((i) => i.sabor || i.topping || i.relleno || i.notas) && (
-                <div className="preserved-customization-box">
+              {cart.some(
+                (i) => i.sabor || i.topping || i.relleno || i.notas
+              ) && (
+                <div className={styles.preservedBox}>
                   {cart
                     .filter((i) => i.sabor || i.topping || i.relleno || i.notas)
                     .map((item) => {
                       const itemId = item.cartItemId || item.producto_id;
                       const parts = [];
-                      if (item.sabor) parts.push(item.sabor.opcion || item.sabor.sabor || item.sabor);
-                      if (item.topping) parts.push(item.topping.opcion || item.topping.topping || item.topping);
-                      if (item.relleno) parts.push(item.relleno.opcion || item.relleno.relleno || item.relleno);
+                      if (item.sabor)
+                        parts.push(
+                          item.sabor.opcion || item.sabor.sabor || item.sabor
+                        );
+                      if (item.topping)
+                        parts.push(
+                          item.topping.opcion ||
+                            item.topping.topping ||
+                            item.topping
+                        );
+                      if (item.relleno)
+                        parts.push(
+                          item.relleno.opcion ||
+                            item.relleno.relleno ||
+                            item.relleno
+                        );
 
                       return (
-                        <div key={itemId} className="preserved-item">
-                          <span className="preserved-item-summary">
+                        <div key={itemId} className={styles.preservedItem}>
+                          <span className={styles.preservedSummary}>
                             {item.nombre}: {parts.join(' · ')}
                           </span>
-                          {item.notas && <span className="preserved-item-notes">Notas: {item.notas}</span>}
+                          {item.notas && (
+                            <span className={styles.preservedNotes}>
+                              Notas: {item.notas}
+                            </span>
+                          )}
                         </div>
                       );
                     })}
                 </div>
               )}
 
-              <div className="summary-divider" />
+              <div className={styles.divider} />
 
-              {/* Desglose financiero */}
-              <div className="checkout-calc-row">
-                <span className="calc-label">Subtotal · {totalCount} piezas</span>
-                <span className="calc-value">${totalAmount.toFixed(2)}</span>
+              <div className={styles.calcRow}>
+                <span className={styles.calcLabel}>
+                  Subtotal · {totalCount} piezas
+                </span>
+                <span className={styles.calcValue}>
+                  ${totalAmount.toFixed(2)}
+                </span>
               </div>
 
-              <div className="checkout-calc-row">
-                <span className="calc-label">Recogida en panadería</span>
-                <span className="calc-value value-free">Sin costo</span>
+              <div className={styles.calcRow}>
+                <span className={styles.calcLabel}>Recogida en panadería</span>
+                <span className={`${styles.calcValue} ${styles.valueFree}`}>
+                  Sin costo
+                </span>
               </div>
 
-              <div className="summary-divider" />
+              <div className={styles.divider} />
 
-              <div className="checkout-total-row">
-                <span className="total-title">Total</span>
-                <span className="total-number" id="checkout-total-amount">
-                  ${totalAmount.toFixed(2)} <span className="currency-tag">MXN</span>
+              <div className={styles.totalRow}>
+                <span className={styles.totalTitle}>Total</span>
+                <span
+                  className={styles.totalNumber}
+                  id="checkout-total-amount"
+                >
+                  ${totalAmount.toFixed(2)}{' '}
+                  <span className={styles.currencyTag}>MXN</span>
                 </span>
               </div>
 
               <button
                 type="button"
-                className="btn-confirm-order"
+                className={styles.confirmBtn}
                 id="btn-confirm-order"
                 disabled={isSubmitting || cart.length === 0}
                 onClick={handleConfirmOrder}
@@ -634,26 +789,26 @@ export function CheckoutPage({
                       ? 'Redirigiendo a Mercado Pago...'
                       : 'Confirmando pedido...'
                     : paymentMethod === 'TRANSFERENCIA'
-                      ? 'Continuar a Mercado Pago'
-                      : 'Confirmar pedido'}
+                    ? 'Continuar a Mercado Pago'
+                    : 'Confirmar pedido'}
                 </span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="7" y1="17" x2="17" y2="7"></line>
-                  <polyline points="7 7 17 7 17 17"></polyline>
-                </svg>
+                <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
               </button>
 
-              <p className="order-pending-notice">
-                Al confirmar, tu pedido se registrará con estado inicial Pendiente.
+              <p className={styles.pendingNotice}>
+                Al confirmar, tu pedido se registrará con estado inicial
+                Pendiente.
               </p>
             </aside>
           </div>
         </div>
       </main>
 
-      <footer className="checkout-page-footer">
-        <span className="footer-title">De nuestras manos a tu mesa.</span>
-        <span className="footer-credits">Las Glorias de Azomalli · MXN</span>
+      <footer className={styles.footer}>
+        <span className={styles.footerTitle}>De nuestras manos a tu mesa.</span>
+        <span className={styles.footerCredits}>
+          Las Glorias de Azomalli · MXN
+        </span>
       </footer>
     </div>
   );

@@ -1,0 +1,172 @@
+/* ==========================================================================
+   ANIMACIONES Y MICRO-INTERACCIONES EN CSS PURO
+   Todas las transiciones priorizan propiedades aceleradas por GPU
+   (transform y opacity) con curva cubic-bezier(0.22, 1, 0.36, 1).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Keyframes GPU-only
+   -------------------------------------------------------------------------- */
+
+@keyframes az-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes az-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes az-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes az-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes az-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Clases utilitarias de entrada y escalonamiento (stagger)
+   -------------------------------------------------------------------------- */
+
+.az-animate-fade-in {
+  animation: az-fade-in var(--az-duration-normal) var(--az-ease-out-expo) both;
+}
+
+.az-animate-fade-up {
+  animation: az-fade-up var(--az-duration-slow) var(--az-ease-out-expo) both;
+}
+
+.az-animate-scale-in {
+  animation: az-scale-in var(--az-duration-normal) var(--az-ease-out-expo) both;
+}
+
+.az-animate-slide-right {
+  animation: az-slide-in-right var(--az-duration-slow) var(--az-ease-out-expo) both;
+}
+
+.az-skeleton {
+  background-color: var(--az-bg-warm);
+  animation: az-skeleton-pulse 1.6s var(--az-ease-in-out) infinite;
+}
+
+.az-stagger-1 { animation-delay: 40ms; }
+.az-stagger-2 { animation-delay: 80ms; }
+.az-stagger-3 { animation-delay: 120ms; }
+.az-stagger-4 { animation-delay: 160ms; }
+.az-stagger-5 { animation-delay: 200ms; }
+.az-stagger-6 { animation-delay: 240ms; }
+.az-stagger-7 { animation-delay: 280ms; }
+.az-stagger-8 { animation-delay: 320ms; }
+
+/* --------------------------------------------------------------------------
+   3. Micro-interacciones fluidas (Botones, Tarjetas, Inputs, Imágenes)
+   -------------------------------------------------------------------------- */
+
+.az-interactive-btn {
+  transition:
+    transform var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo),
+    background-color var(--az-duration-fast) var(--az-ease-out-expo),
+    border-color var(--az-duration-fast) var(--az-ease-out-expo),
+    color var(--az-duration-fast) var(--az-ease-out-expo);
+  will-change: transform;
+}
+
+.az-interactive-btn:hover:not(:disabled) {
+  transform: translate3d(0, -1px, 0);
+}
+
+.az-interactive-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.az-interactive-card {
+  transition:
+    transform var(--az-duration-normal) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-normal) var(--az-ease-out-expo),
+    border-color var(--az-duration-normal) var(--az-ease-out-expo);
+  will-change: transform;
+}
+
+.az-interactive-card:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: var(--az-shadow-md);
+}
+
+.az-interactive-input {
+  transition:
+    border-color var(--az-duration-fast) var(--az-ease-out-expo),
+    box-shadow var(--az-duration-fast) var(--az-ease-out-expo),
+    background-color var(--az-duration-fast) var(--az-ease-out-expo);
+}
+
+.az-interactive-input:focus {
+  border-color: var(--az-border-focus);
+  box-shadow: var(--az-focus-ring);
+}
+
+.az-image-zoom {
+  transition: transform var(--az-duration-slow) var(--az-ease-out-expo);
+  will-change: transform;
+}
+
+.az-interactive-card:hover .az-image-zoom {
+  transform: scale(1.035);
+}
+
+/* --------------------------------------------------------------------------
+   4. Salvaguarda explícita de movimiento reducido
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .az-interactive-btn:hover:not(:disabled),
+  .az-interactive-btn:active:not(:disabled),
+  .az-interactive-card:hover,
+  .az-interactive-card:hover .az-image-zoom {
+    transform: none;
+  }
+
+  .az-animate-fade-in,
+  .az-animate-fade-up,
+  .az-animate-scale-in,
+  .az-animate-slide-right,
+  .az-skeleton {
+    animation: none;
+  }
+}

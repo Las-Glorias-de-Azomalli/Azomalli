@@ -1,9 +1,37 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ChevronDown, Store, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import {
+  MOTION_EASE,
+  MOTION_DURATIONS,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './AdminTopBar.module.css';
 
-export function AdminTopBar({ breadcrumb = 'Panel de gestión / Catálogo', onNavigate }) {
+const dropdownVariants = {
+  hidden: { opacity: 0, y: -6, scale: 0.97 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: MOTION_DURATIONS.fast, ease: MOTION_EASE },
+  },
+  exit: {
+    opacity: 0,
+    y: -6,
+    scale: 0.97,
+    transition: { duration: 0.12, ease: MOTION_EASE },
+  },
+};
+
+export function AdminTopBar({
+  breadcrumb = 'Panel de gestión / Catálogo',
+  onNavigate,
+}) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const shouldReduceMotion = useReducedMotion();
 
   let auth = null;
   try {
@@ -19,7 +47,10 @@ export function AdminTopBar({ breadcrumb = 'Panel de gestión / Catálogo', onNa
     ? user.nombre || (user.email ? user.email.split('@')[0] : 'Administradora')
     : 'Administradora';
   const initial = displayName.charAt(0).toUpperCase() || 'A';
-  const roleLabel = user?.rol === 'ADMINISTRADOR' ? 'Administradora' : (user?.rol || 'Administradora');
+  const roleLabel =
+    user?.rol === 'ADMINISTRADOR'
+      ? 'Administradora'
+      : user?.rol || 'Administradora';
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -55,102 +86,98 @@ export function AdminTopBar({ breadcrumb = 'Panel de gestión / Catálogo', onNa
     navigateTo('/login');
   };
 
+  const menuMotion = getAccessibleVariants(
+    dropdownVariants,
+    shouldReduceMotion
+  );
+
   return (
-    <header className="admin-topbar">
-      <div className="admin-breadcrumb">
+    <header className={styles.topbar}>
+      <div className={styles.breadcrumb}>
         <span>{breadcrumb}</span>
       </div>
 
-      <div className="admin-session" ref={dropdownRef}>
+      <div className={styles.session} ref={dropdownRef}>
         <button
           type="button"
-          className={`admin-session-trigger ${dropdownOpen ? 'is-active' : ''}`}
+          className={`${styles.trigger} ${dropdownOpen ? styles.triggerActive : ''}`}
           id="admin-profile-btn"
           onClick={() => setDropdownOpen((prev) => !prev)}
           aria-expanded={dropdownOpen}
           aria-haspopup="true"
           aria-label={`Menú de ${displayName}`}
         >
-          <span className="admin-user-title">{roleLabel}</span>
-          <div className="admin-avatar" title={displayName}>
+          <span className={styles.userTitle}>{roleLabel}</span>
+          <div className={styles.avatar} title={displayName}>
             <span>{initial}</span>
           </div>
-          <svg
-            className={`icon-chevron ${dropdownOpen ? 'rotated' : ''}`}
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <ChevronDown
+            size={14}
+            strokeWidth={2}
+            aria-hidden="true"
+            className={`${styles.chevron} ${dropdownOpen ? styles.chevronRotated : ''}`}
+          />
         </button>
 
-        {dropdownOpen && (
-          <div
-            className="admin-profile-dropdown"
-            id="admin-profile-dropdown"
-            role="menu"
-          >
-            <div className="dropdown-user-header">
-              <span className="dropdown-greeting">Hola,</span>
-              <strong className="dropdown-name" id="admin-dropdown-user-display">
-                {displayName}
-              </strong>
-              {user?.email && (
-                <span className="dropdown-email">{user.email}</span>
-              )}
-              {user?.rol && (
-                <span className="dropdown-role-badge">{user.rol}</span>
-              )}
-            </div>
+        <AnimatePresence>
+          {dropdownOpen && (
+            <motion.div
+              key="admin-profile-dropdown"
+              className={styles.dropdown}
+              id="admin-profile-dropdown"
+              role="menu"
+              variants={menuMotion}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+            >
+              <div className={styles.dropdownHeader}>
+                <span className={styles.greeting}>Hola,</span>
+                <strong
+                  className={styles.displayName}
+                  id="admin-dropdown-user-display"
+                >
+                  {displayName}
+                </strong>
+                {user?.email && (
+                  <span className={styles.email}>{user.email}</span>
+                )}
+                {user?.rol && (
+                  <span className={styles.roleBadge}>{user.rol}</span>
+                )}
+              </div>
 
-            <ul className="dropdown-options">
-              <li>
-                <button
-                  type="button"
-                  className="dropdown-item-btn"
-                  id="admin-dropdown-store-btn"
-                  onClick={() => {
-                    setDropdownOpen(false);
-                    navigateTo('/');
-                  }}
-                >
-                  Ver tienda pública
-                </button>
-              </li>
-              <li className="dropdown-divider"></li>
-              <li>
-                <button
-                  type="button"
-                  className="dropdown-item-btn dropdown-logout-btn"
-                  id="admin-btn-logout"
-                  onClick={handleLogout}
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+              <ul className={styles.options}>
+                <li>
+                  <button
+                    type="button"
+                    className={styles.itemBtn}
+                    id="admin-dropdown-store-btn"
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      navigateTo('/');
+                    }}
                   >
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16 17 21 12 16 7" />
-                    <line x1="21" y1="12" x2="9" y2="12" />
-                  </svg>
-                  Cerrar sesión
-                </button>
-              </li>
-            </ul>
-          </div>
-        )}
+                    <Store size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Ver tienda pública</span>
+                  </button>
+                </li>
+                <li className={styles.divider} aria-hidden="true" />
+                <li>
+                  <button
+                    type="button"
+                    className={`${styles.itemBtn} ${styles.logoutBtn}`}
+                    id="admin-btn-logout"
+                    onClick={handleLogout}
+                  >
+                    <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Cerrar sesión</span>
+                  </button>
+                </li>
+              </ul>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </header>
   );

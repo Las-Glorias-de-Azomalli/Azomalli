@@ -1,16 +1,33 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  Search,
+  X,
+  ChevronDown,
+  Sparkles,
+  SearchX,
+  AlertCircle,
+  RotateCcw,
+} from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { ProductCard } from '../components/ProductCard';
 import { CartDrawer } from '../components/CartDrawer';
 import { ProductCustomizationModal } from '../components/ProductCustomizationModal';
 import { fetchProducts } from '../services/productService';
+import {
+  fadeInUpVariants,
+  staggerContainerVariants,
+  staggerItemVariants,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './CatalogPage.module.css';
 
 const FILTER_OPTIONS = [
   { key: 'TODOS', label: 'Todos' },
   { key: 'DULCE', label: 'Pan dulce' },
   { key: 'SALADO', label: 'Pan salado' },
-  { key: 'TEMPORADA', label: 'De temporada' }
+  { key: 'TEMPORADA', label: 'De temporada' },
 ];
 
 export function CatalogPage({
@@ -26,8 +43,10 @@ export function CatalogPage({
   removeItem = () => {},
   totalCount = 0,
   totalAmount = 0,
-  showToast = () => {}
+  showToast = () => {},
 }) {
+  const shouldReduceMotion = useReducedMotion();
+
   const [products, setProducts] = useState(initialProducts || []);
   const [loading, setLoading] = useState(!initialProducts);
   const [error, setError] = useState(null);
@@ -37,7 +56,8 @@ export function CatalogPage({
   const [sortBy, setSortBy] = useState('default'); // 'default' | 'price_asc' | 'price_desc' | 'name_asc'
 
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false);
-  const [selectedProductForCustomization, setSelectedProductForCustomization] = useState(null);
+  const [selectedProductForCustomization, setSelectedProductForCustomization] =
+    useState(null);
 
   const loadProducts = async () => {
     try {
@@ -63,23 +83,33 @@ export function CatalogPage({
   }, [initialProducts]);
 
   const counts = useMemo(() => {
-    const dulce = products.filter((p) => String(p.categoria || '').toUpperCase() === 'DULCE').length;
-    const salado = products.filter((p) => String(p.categoria || '').toUpperCase() === 'SALADO').length;
+    const dulce = products.filter(
+      (p) => String(p.categoria || '').toUpperCase() === 'DULCE'
+    ).length;
+    const salado = products.filter(
+      (p) => String(p.categoria || '').toUpperCase() === 'SALADO'
+    ).length;
     const temporada = products.filter((p) => Boolean(p.es_temporada)).length;
     return {
       TODOS: products.length,
       DULCE: dulce,
       SALADO: salado,
-      TEMPORADA: temporada
+      TEMPORADA: temporada,
     };
   }, [products]);
 
   const displayedProducts = useMemo(() => {
     let list = products.filter((p) => {
-      if (activeFilter === 'DULCE' && String(p.categoria || '').toUpperCase() !== 'DULCE') {
+      if (
+        activeFilter === 'DULCE' &&
+        String(p.categoria || '').toUpperCase() !== 'DULCE'
+      ) {
         return false;
       }
-      if (activeFilter === 'SALADO' && String(p.categoria || '').toUpperCase() !== 'SALADO') {
+      if (
+        activeFilter === 'SALADO' &&
+        String(p.categoria || '').toUpperCase() !== 'SALADO'
+      ) {
         return false;
       }
       if (activeFilter === 'TEMPORADA' && !p.es_temporada) {
@@ -89,7 +119,9 @@ export function CatalogPage({
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toLowerCase();
         const nameMatch = String(p.nombre || '').toLowerCase().includes(term);
-        const descMatch = String(p.descripcion || '').toLowerCase().includes(term);
+        const descMatch = String(p.descripcion || '')
+          .toLowerCase()
+          .includes(term);
         if (!nameMatch && !descMatch) return false;
       }
 
@@ -97,9 +129,13 @@ export function CatalogPage({
     });
 
     if (sortBy === 'price_asc') {
-      list = [...list].sort((a, b) => Number(a.precio_unitario || 0) - Number(b.precio_unitario || 0));
+      list = [...list].sort(
+        (a, b) => Number(a.precio_unitario || 0) - Number(b.precio_unitario || 0)
+      );
     } else if (sortBy === 'price_desc') {
-      list = [...list].sort((a, b) => Number(b.precio_unitario || 0) - Number(a.precio_unitario || 0));
+      list = [...list].sort(
+        (a, b) => Number(b.precio_unitario || 0) - Number(a.precio_unitario || 0)
+      );
     } else if (sortBy === 'name_asc') {
       list = [...list].sort((a, b) =>
         String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es')
@@ -145,27 +181,45 @@ export function CatalogPage({
   };
 
   const isSeasonalView = activeFilter === 'TEMPORADA';
-  const hasActiveFilters = activeFilter !== 'TODOS' || searchTerm.trim() !== '';
+  const hasActiveFilters =
+    activeFilter !== 'TODOS' || searchTerm.trim() !== '';
+
+  const bannerMotion = getAccessibleVariants(
+    fadeInUpVariants,
+    shouldReduceMotion
+  );
+  const gridContainerMotion = getAccessibleVariants(
+    staggerContainerVariants,
+    shouldReduceMotion
+  );
+  const gridItemMotion = getAccessibleVariants(
+    staggerItemVariants,
+    shouldReduceMotion
+  );
 
   return (
-    <div className="catalog-page-view">
-      <Navbar cartCount={totalCount} onOpenCart={openCart} onNavigate={onNavigate} />
+    <div className={styles.page}>
+      <Navbar
+        cartCount={totalCount}
+        onOpenCart={openCart}
+        onNavigate={onNavigate}
+      />
 
-      <main className="catalog-page-main" id="catalog-page-main">
-        <div className="catalog-page-container">
+      <main className={styles.main} id="catalog-page-main">
+        <div className={styles.container}>
           {/* Encabezado del Catálogo */}
-          <section className="catalog-page-header">
-            <div className="catalog-page-header-copy">
-              <span className="eyebrow-accent">CATÁLOGO ARTESANAL</span>
-              <h1 className="catalog-page-title">Nuestro catálogo de panes</h1>
-              <p className="catalog-page-subtitle">
-                Explora toda nuestra variedad recién horneada, filtra por categoría o temporada y
-                agrega tus favoritos al carrito.
+          <section className={styles.header}>
+            <div className={styles.headerCopy}>
+              <span className={styles.eyebrow}>CATÁLOGO ARTESANAL</span>
+              <h1 className={styles.title}>Nuestro catálogo de panes</h1>
+              <p className={styles.subtitle}>
+                Explora toda nuestra variedad recién horneada, filtra por
+                categoría o temporada y agrega tus favoritos al carrito.
               </p>
             </div>
 
             {!loading && !error && (
-              <div className="catalog-page-count-pill" id="catalog-results-summary">
+              <div className={styles.countPill} id="catalog-results-summary">
                 Mostrando {displayedProducts.length} de {products.length}{' '}
                 {products.length === 1 ? 'producto' : 'productos'}
               </div>
@@ -173,9 +227,9 @@ export function CatalogPage({
           </section>
 
           {/* Barra de herramientas: filtros + buscador + orden */}
-          <section className="catalog-page-toolbar" aria-label="Filtros del catálogo">
+          <section className={styles.toolbar} aria-label="Filtros del catálogo">
             <div
-              className="catalog-page-tabs"
+              className={styles.tabs}
               id="catalog-page-filters"
               role="tablist"
               aria-label="Filtrar catálogo por categoría o temporada"
@@ -189,37 +243,30 @@ export function CatalogPage({
                     role="tab"
                     id={`catalog-filter-${opt.key.toLowerCase()}`}
                     aria-selected={isActive}
-                    className={`filter-pill catalog-page-pill ${isActive ? 'active' : ''}`}
+                    className={`${styles.filterPill} ${isActive ? styles.filterPillActive : ''}`}
                     onClick={() => setActiveFilter(opt.key)}
                   >
                     <span>{opt.label}</span>
-                    <span className="catalog-pill-count">{counts[opt.key] ?? 0}</span>
+                    <span className={styles.pillCount}>
+                      {counts[opt.key] ?? 0}
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="catalog-page-controls">
-              <div className="catalog-search-box">
-                <svg
-                  className="catalog-search-icon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+            <div className={styles.controls}>
+              <div className={styles.searchBox}>
+                <Search
+                  size={16}
+                  strokeWidth={1.85}
+                  className={styles.searchIcon}
                   aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
+                />
                 <input
                   type="text"
                   id="catalog-page-search"
-                  className="catalog-search-input"
+                  className={styles.searchInput}
                   placeholder="Buscar pan por nombre o descripción..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -228,20 +275,20 @@ export function CatalogPage({
                 {searchTerm && (
                   <button
                     type="button"
-                    className="catalog-search-clear"
+                    className={styles.searchClear}
                     id="catalog-search-clear"
                     aria-label="Limpiar búsqueda"
                     onClick={() => setSearchTerm('')}
                   >
-                    ×
+                    <X size={14} strokeWidth={2} aria-hidden="true" />
                   </button>
                 )}
               </div>
 
-              <div className="catalog-sort-wrapper">
+              <div className={styles.sortWrapper}>
                 <select
                   id="catalog-page-sort"
-                  className="catalog-sort-select"
+                  className={styles.sortSelect}
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   aria-label="Ordenar productos"
@@ -251,84 +298,110 @@ export function CatalogPage({
                   <option value="price_desc">Precio: mayor a menor</option>
                   <option value="name_asc">Nombre: A – Z</option>
                 </select>
-                <svg
-                  className="catalog-sort-chevron"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                <ChevronDown
+                  size={15}
+                  strokeWidth={2}
+                  className={styles.sortChevron}
                   aria-hidden="true"
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
+                />
               </div>
             </div>
           </section>
 
-          {/* Banner contextual cuando se selecciona De Temporada (Figma 229:203) */}
-          {isSeasonalView && !loading && !error && (
-            <section className="catalog-seasonal-banner" id="catalog-seasonal-banner">
-              <div className="catalog-seasonal-copy">
-                <span className="eyebrow-accent">EDICIÓN DE TEMPORADA</span>
-                <h2 className="catalog-seasonal-title">Sabores de temporada disponibles hoy</h2>
-                <p className="catalog-seasonal-desc">
-                  Recetas especiales horneadas por tiempo limitado para celebrar cada estación del año.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="catalog-seasonal-reset-btn"
-                id="btn-view-all-from-seasonal"
-                onClick={() => setActiveFilter('TODOS')}
+          {/* Banner contextual cuando se selecciona De Temporada */}
+          <AnimatePresence>
+            {isSeasonalView && !loading && !error && (
+              <motion.section
+                key="seasonal-banner"
+                className={styles.seasonalBanner}
+                id="catalog-seasonal-banner"
+                variants={bannerMotion}
+                initial="hidden"
+                animate="visible"
+                exit="hidden"
               >
-                Ver todo el catálogo
-              </button>
-            </section>
-          )}
+                <div className={styles.seasonalCopy}>
+                  <span className={styles.seasonalEyebrow}>
+                    <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
+                    <span>EDICIÓN DE TEMPORADA</span>
+                  </span>
+                  <h2 className={styles.seasonalTitle}>
+                    Sabores de temporada disponibles hoy
+                  </h2>
+                  <p className={styles.seasonalDesc}>
+                    Recetas especiales horneadas por tiempo limitado para
+                    celebrar cada estación del año.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={styles.seasonalResetBtn}
+                  id="btn-view-all-from-seasonal"
+                  onClick={() => setActiveFilter('TODOS')}
+                >
+                  Ver todo el catálogo
+                </button>
+              </motion.section>
+            )}
+          </AnimatePresence>
 
           {/* Contenido principal: carga, error, sin resultados o cuadrícula */}
           {loading ? (
-            <section className="catalog-state-box" id="catalog-loading-state">
-              <p>Cargando el catálogo de panes...</p>
+            <section className={styles.loadingWrap} id="catalog-loading-state">
+              <p className={styles.loadingLabel}>
+                Cargando el catálogo de panes...
+              </p>
+              <div className={styles.grid} aria-hidden="true">
+                {[1, 2, 3, 4, 5, 6].map((item) => (
+                  <div key={item} className={styles.skeletonCard}>
+                    <div className={`${styles.skeletonMedia} az-skeleton`} />
+                    <div className={styles.skeletonBody}>
+                      <div
+                        className={`${styles.skeletonLineShort} az-skeleton`}
+                      />
+                      <div
+                        className={`${styles.skeletonLineTitle} az-skeleton`}
+                      />
+                      <div
+                        className={`${styles.skeletonLineBody} az-skeleton`}
+                      />
+                      <div className={`${styles.skeletonBtn} az-skeleton`} />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </section>
           ) : error ? (
-            <section className="catalog-state-box catalog-error-state" role="alert">
-              <h2>No pudimos cargar el catálogo</h2>
-              <p>{error}</p>
+            <section className={styles.stateCard} role="alert">
+              <div
+                className={`${styles.stateIcon} ${styles.errorIcon}`}
+                aria-hidden="true"
+              >
+                <AlertCircle size={28} strokeWidth={1.75} />
+              </div>
+              <h2 className={styles.stateTitle}>
+                No pudimos cargar el catálogo
+              </h2>
+              <p className={styles.stateDesc}>{error}</p>
               <button
                 type="button"
-                className="btn-primary"
+                className={styles.primaryActionBtn}
                 id="btn-retry-catalog"
                 onClick={loadProducts}
               >
-                Reintentar
+                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
+                <span>Reintentar</span>
               </button>
             </section>
           ) : displayedProducts.length === 0 ? (
-            /* Estado Sin resultados (Figma 229:406) */
-            <section className="catalog-empty-state-card" id="catalog-empty-state">
-              <div className="catalog-empty-icon" aria-hidden="true">
-                <svg
-                  width="32"
-                  height="32"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  <line x1="8" y1="11" x2="14" y2="11" />
-                </svg>
+            <section className={styles.stateCard} id="catalog-empty-state">
+              <div className={styles.stateIcon} aria-hidden="true">
+                <SearchX size={28} strokeWidth={1.75} />
               </div>
-              <h2 className="catalog-empty-title">No encontramos panes con esos filtros</h2>
-              <p className="catalog-empty-desc">
+              <h2 className={styles.stateTitle}>
+                No encontramos panes con esos filtros
+              </h2>
+              <p className={styles.stateDesc}>
                 {searchTerm.trim()
                   ? `No hay coincidencias para "${searchTerm.trim()}" en la selección actual. Prueba con otro término o limpia los filtros.`
                   : 'Por el momento no hay panes disponibles en esta sección del catálogo.'}
@@ -336,7 +409,7 @@ export function CatalogPage({
               {hasActiveFilters && (
                 <button
                   type="button"
-                  className="btn-primary"
+                  className={styles.primaryActionBtn}
                   id="btn-reset-catalog-filters"
                   onClick={handleResetFilters}
                 >
@@ -345,16 +418,28 @@ export function CatalogPage({
               )}
             </section>
           ) : (
-            <section className="products-grid catalog-page-grid" id="catalog-page-grid">
+            <motion.section
+              key={`grid-${activeFilter}`}
+              className={styles.grid}
+              id="catalog-page-grid"
+              variants={gridContainerMotion}
+              initial="hidden"
+              animate="visible"
+            >
               {displayedProducts.map((product) => (
-                <ProductCard
+                <motion.div
                   key={`catalog-${product.producto_id}`}
-                  product={product}
-                  onAddToCart={handleAddToCart}
-                  onCustomize={handleOpenCustomize}
-                />
+                  className={styles.gridItem}
+                  variants={gridItemMotion}
+                >
+                  <ProductCard
+                    product={product}
+                    onAddToCart={handleAddToCart}
+                    onCustomize={handleOpenCustomize}
+                  />
+                </motion.div>
               ))}
-            </section>
+            </motion.section>
           )}
         </div>
       </main>

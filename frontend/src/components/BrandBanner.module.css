@@ -1,0 +1,47 @@
+.banner {
+  background-color: var(--az-bg-inverse);
+  color: var(--az-text-inverse);
+  border-top: 1px solid rgba(250, 246, 240, 0.08);
+  border-bottom: 1px solid rgba(250, 246, 240, 0.08);
+}
+
+.container {
+  max-width: var(--az-container-lg);
+  margin: 0 auto;
+  padding: var(--az-space-6) var(--az-space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--az-space-6);
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--az-space-3);
+}
+
+.icon {
+  color: var(--az-brand-amber);
+  flex-shrink: 0;
+}
+
+.title {
+  font-family: var(--az-font-display);
+  font-size: 1.25rem;
+  letter-spacing: 0.01em;
+  color: var(--az-text-inverse);
+}
+
+@media (max-width: 768px) {
+  .container {
+    justify-content: center;
+    padding: var(--az-space-5) var(--az-space-4);
+    gap: var(--az-space-4);
+  }
+
+  .title {
+    font-size: 1.1rem;
+  }
+}

@@ -1,29 +1,26 @@
 import React from 'react';
+import { Sparkles } from 'lucide-react';
+import styles from './BrandBanner.module.css';
 
 export function BrandBanner() {
   const items = [
     'Manos que amasan',
     'Tiempo que transforma',
-    'Pan que reúne'
+    'Pan que reúne',
   ];
 
   return (
-    <section className="brand-essence-banner">
-      <div className="essence-container">
-        {items.map((title, idx) => (
-          <div key={idx} className="essence-item">
-            <svg
-              className="sparkle-icon"
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"></path>
-            </svg>
-            <span className="essence-title">{title}</span>
+    <section className={styles.banner}>
+      <div className={styles.container}>
+        {items.map((title) => (
+          <div key={title} className={styles.item}>
+            <Sparkles
+              size={18}
+              strokeWidth={1.85}
+              className={styles.icon}
+              aria-hidden="true"
+            />
+            <span className={styles.title}>{title}</span>
           </div>
         ))}
       </div>

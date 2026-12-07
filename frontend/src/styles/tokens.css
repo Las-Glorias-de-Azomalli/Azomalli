@@ -1,0 +1,246 @@
+/* ==========================================================================
+   TOKENS DEL SISTEMA DE DISEÑO - LAS GLORIAS DE AZOMALLI
+   Base CSS pura (:root) preparada para coexistir con styles.css legado
+   durante la migración progresiva hacia CSS Modules (*.module.css).
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. Superficies y Fondos (Lino cálido + Crema editorial)
+     ------------------------------------------------------------------------ */
+  --az-bg-canvas: #FAF6F0;
+  --az-bg-surface: #FFFFFF;
+  --az-bg-subtle: #F3ECE1;
+  --az-bg-warm: #EAE0D0;
+  --az-bg-inverse: #2C1D15;
+  --az-bg-overlay: rgba(44, 29, 21, 0.46);
+
+  /* ------------------------------------------------------------------------
+     2. Textos (Alto contraste espresso / tierra)
+     ------------------------------------------------------------------------ */
+  --az-text-primary: #2C1D15;
+  --az-text-secondary: #5F4D42;
+  --az-text-muted: #7E6C60;
+  --az-text-inverse: #FAF6F0;
+
+  /* ------------------------------------------------------------------------
+     3. Acentos de Marca (Guinda Azomalli + Espresso + Brioche + Talavera)
+     ------------------------------------------------------------------------ */
+  --az-brand-primary: #8C1D18;
+  --az-brand-primary-hover: #6F1512;
+  --az-brand-primary-active: #58100E;
+  --az-brand-primary-soft: #F8E7E5;
+
+  --az-brand-espresso: #3F291E;
+  --az-brand-espresso-hover: #2C1D15;
+
+  --az-brand-amber: #D97A36;
+  --az-brand-amber-soft: #F9EBDD;
+  --az-brand-kraft: #B8926A;
+  --az-brand-talavera: #2E5283;
+
+  /* ------------------------------------------------------------------------
+     4. Bordes y Divisores
+     ------------------------------------------------------------------------ */
+  --az-border-subtle: #EAE0D2;
+  --az-border-default: #DCD0BF;
+  --az-border-strong: #BFAEA0;
+  --az-border-focus: #8C1D18;
+
+  /* ------------------------------------------------------------------------
+     5. Estados Semánticos
+     ------------------------------------------------------------------------ */
+  --az-success-text: #1E6B45;
+  --az-success-bg: #E9F5EE;
+  --az-success-border: #BFE2CE;
+
+  --az-warning-text: #9A5810;
+  --az-warning-bg: #FEF4E6;
+  --az-warning-border: #F3D3A6;
+
+  --az-danger-text: #B42318;
+  --az-danger-bg: #FDECEB;
+  --az-danger-border: #F5C2BE;
+
+  --az-info-text: #2E5283;
+  --az-info-bg: #EDF3FA;
+  --az-info-border: #C5D6EC;
+
+  /* ------------------------------------------------------------------------
+     6. Tipografía
+     ------------------------------------------------------------------------ */
+  --az-font-display: 'DM Serif Display', Georgia, 'Times New Roman', serif;
+  --az-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --az-text-xs: 0.75rem;
+  --az-text-sm: 0.875rem;
+  --az-text-base: 1rem;
+  --az-text-lg: 1.125rem;
+  --az-text-xl: 1.25rem;
+  --az-text-2xl: 1.5rem;
+  --az-text-3xl: clamp(1.75rem, 3vw, 2.5rem);
+  --az-text-display: clamp(2.25rem, 4.5vw, 3.75rem);
+
+  --az-leading-tight: 1.1;
+  --az-leading-snug: 1.25;
+  --az-leading-normal: 1.55;
+  --az-leading-relaxed: 1.65;
+
+  --az-tracking-tight: -0.02em;
+  --az-tracking-normal: 0;
+  --az-tracking-wide: 0.08em;
+
+  /* ------------------------------------------------------------------------
+     7. Escala de Espaciado (Base 4px)
+     ------------------------------------------------------------------------ */
+  --az-space-1: 0.25rem;   /* 4px */
+  --az-space-2: 0.5rem;    /* 8px */
+  --az-space-3: 0.75rem;   /* 12px */
+  --az-space-4: 1rem;      /* 16px */
+  --az-space-5: 1.25rem;   /* 20px */
+  --az-space-6: 1.5rem;    /* 24px */
+  --az-space-8: 2rem;      /* 32px */
+  --az-space-10: 2.5rem;   /* 40px */
+  --az-space-12: 3rem;     /* 48px */
+  --az-space-16: 4rem;     /* 64px */
+  --az-space-20: 5rem;     /* 80px */
+  --az-space-24: 6rem;     /* 96px */
+
+  /* ------------------------------------------------------------------------
+     8. Layout y Contenedores
+     ------------------------------------------------------------------------ */
+  --az-container-sm: 720px;
+  --az-container-md: 1040px;
+  --az-container-lg: 1240px;
+  --az-container-xl: 1360px;
+
+  --az-z-base: 1;
+  --az-z-sticky: 20;
+  --az-z-dropdown: 40;
+  --az-z-drawer: 60;
+  --az-z-modal: 80;
+  --az-z-toast: 100;
+
+  /* ------------------------------------------------------------------------
+     9. Radios de Borde
+     ------------------------------------------------------------------------ */
+  --az-radius-xs: 6px;
+  --az-radius-sm: 10px;
+  --az-radius-md: 14px;
+  --az-radius-lg: 20px;
+  --az-radius-xl: 28px;
+  --az-radius-pill: 9999px;
+
+  /* ------------------------------------------------------------------------
+     10. Sombras y Foco
+     ------------------------------------------------------------------------ */
+  --az-shadow-xs: 0 1px 2px rgba(44, 29, 21, 0.05);
+  --az-shadow-sm: 0 2px 8px rgba(44, 29, 21, 0.06);
+  --az-shadow-md: 0 8px 24px rgba(44, 29, 21, 0.09);
+  --az-shadow-lg: 0 16px 40px rgba(44, 29, 21, 0.13);
+  --az-shadow-xl: 0 24px 56px rgba(44, 29, 21, 0.18);
+  --az-focus-ring: 0 0 0 3px rgba(140, 29, 24, 0.22);
+
+  /* ------------------------------------------------------------------------
+     11. Motion (Curvas y Duraciones)
+     ------------------------------------------------------------------------ */
+  --az-ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --az-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --az-duration-fast: 150ms;
+  --az-duration-normal: 240ms;
+  --az-duration-slow: 340ms;
+  --az-duration-page: 280ms;
+}
+
+/* ==========================================================================
+   Reset moderno complementario (no destructivo con styles.css legado)
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--az-bg-canvas);
+  color: var(--az-text-primary);
+  font-family: var(--az-font-sans);
+  line-height: var(--az-leading-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--az-border-focus);
+  outline-offset: 2px;
+}
+
+/* Utilidades base accesibles y tipográficas */
+.az-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.az-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   Accesibilidad: Respeta prefers-reduced-motion en toda la aplicación
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

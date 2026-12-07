@@ -1,6 +1,7 @@
 __pycache__
 .venv
 files
+resources
 .env
 node_modules
 build
@@ -8,5 +9,5 @@ dist
 info/
 .pytest_cache/
 .vscode/
-p.txt
+
 

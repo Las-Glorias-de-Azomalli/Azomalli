@@ -5,6 +5,8 @@
   "description": "Frontend en React para la panadería artesanal Las Glorias de Azomalli",
   "proxy": "http://127.0.0.1:5000",
   "dependencies": {
+    "framer-motion": "^11.18.2",
+    "lucide-react": "^1.88.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-scripts": "5.0.1"

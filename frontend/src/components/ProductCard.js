@@ -1,4 +1,6 @@
 import React from 'react';
+import { ArrowUpRight, Plus } from 'lucide-react';
+import styles from './ProductCard.module.css';
 
 export function ProductCard({ product, onAddToCart, onCustomize }) {
   const id = product.producto_id;
@@ -7,96 +9,82 @@ export function ProductCard({ product, onAddToCart, onCustomize }) {
   const price = product.precio_unitario ?? 0;
   const image = product.imagen_url || '/images/placeholder.svg';
 
-  // Etiqueta visual de temporada o categoría
-  const tag = product.tag || (
-    product.es_temporada
+  const tag =
+    product.tag ||
+    (product.es_temporada
       ? 'DE TEMPORADA'
       : product.categoria === 'DULCE'
       ? 'PAN DULCE'
       : product.categoria === 'SALADO'
       ? 'PAN SALADO'
-      : null
-  );
+      : null);
+
+  const tagVariantClass = product.es_temporada
+    ? styles.tagSeasonal
+    : product.categoria === 'DULCE'
+    ? styles.tagSweet
+    : styles.tagSavory;
 
   const formattedPrice = new Intl.NumberFormat('es-MX', {
     style: 'currency',
-    currency: 'MXN'
+    currency: 'MXN',
   }).format(price);
 
   const handleAddToCartClick = () => {
-    // Comprobación interna: si es personalizable se abre la personalización, de lo contrario se agrega directamente
     if (product.es_personalizable) {
       if (onCustomize) {
         onCustomize(product);
       }
-    } else {
-      if (onAddToCart) {
-        onAddToCart(product);
-      }
+    } else if (onAddToCart) {
+      onAddToCart(product);
     }
   };
 
   return (
-    <div className="product-card-wrapper">
-      <article className="product-card-container" data-id={id}>
-        <div className="product-image-box">
+    <div className={styles.wrapper}>
+      <article className={styles.card} data-id={id}>
+        <div className={styles.imageBox}>
           <img
             src={image}
             alt={name}
             loading="lazy"
+            className={styles.image}
             onError={(e) => {
-              // Fallback por si la imagen externa o URL de Cloudinary fallara
               e.currentTarget.onerror = null;
               e.currentTarget.src = '/images/placeholder.svg';
             }}
           />
-          <span className="product-price-badge">{formattedPrice}</span>
+          <span className={styles.priceBadge}>{formattedPrice}</span>
         </div>
 
-        <div className="product-details">
-          <div className="product-title-row">
-            <h4 className="product-name">{name}</h4>
-            <svg
-              className="icon-svg"
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#9C291D"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="7" y1="17" x2="17" y2="7"></line>
-              <polyline points="7 7 17 7 17 17"></polyline>
-            </svg>
+        <div className={styles.details}>
+          {tag && (
+            <div className={styles.metaRow}>
+              <span className={`${styles.tag} ${tagVariantClass}`}>{tag}</span>
+            </div>
+          )}
+
+          <div className={styles.titleRow}>
+            <h4 className={styles.name}>{name}</h4>
+            <ArrowUpRight
+              size={18}
+              strokeWidth={1.85}
+              className={styles.titleArrow}
+              aria-hidden="true"
+            />
           </div>
 
-          <p className="product-desc">{description}</p>
-          {tag && <span className="product-tag">{tag}</span>}
+          <p className={styles.desc}>{description}</p>
 
-          <div className="product-card-actions-wrapper">
+          <div className={styles.actions}>
             <button
-              className="btn-add-cart"
+              className={styles.addBtn}
               type="button"
               aria-label={`Agregar ${name} al carrito`}
               onClick={handleAddToCartClick}
             >
-              <span className="btn-text">Agregar al carrito</span>
-              <svg
-                className="icon-svg"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="7" y1="17" x2="17" y2="7"></line>
-                <polyline points="7 7 17 7 17 17"></polyline>
-              </svg>
+              <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
+              <span>Agregar al carrito</span>
             </button>
           </div>
         </div>

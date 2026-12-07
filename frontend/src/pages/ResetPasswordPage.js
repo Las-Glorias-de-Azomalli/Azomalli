@@ -1,6 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  Eye,
+  EyeOff,
+  ArrowUpRight,
+  AlertCircle,
+  CheckCircle2,
+} from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { authService } from '../services/authService';
+import {
+  fadeInUpVariants,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './AuthPages.module.css';
 
 function getTokenFromLocation(propToken) {
   if (propToken !== undefined && propToken !== null) {
@@ -18,13 +31,16 @@ export function ResetPasswordPage({
   cartCount = 0,
   onOpenCart,
   onNavigate,
-  onShowToast
+  onShowToast,
 }) {
+  const shouldReduceMotion = useReducedMotion();
   const token = getTokenFromLocation(propToken);
 
   const [status, setStatus] = useState(token ? 'validating' : 'invalid');
   const [tokenError, setTokenError] = useState(
-    token ? '' : 'El enlace de recuperación está incompleto o no incluye un token válido.'
+    token
+      ? ''
+      : 'El enlace de recuperación está incompleto o no incluye un token válido.'
   );
   const [maskedEmail, setMaskedEmail] = useState('');
 
@@ -50,7 +66,9 @@ export function ResetPasswordPage({
 
     if (!token) {
       setStatus('invalid');
-      setTokenError('El enlace de recuperación está incompleto o no incluye un token válido.');
+      setTokenError(
+        'El enlace de recuperación está incompleto o no incluye un token válido.'
+      );
       return () => {
         isMounted = false;
       };
@@ -70,7 +88,8 @@ export function ResetPasswordPage({
         if (!isMounted) return;
         setStatus('invalid');
         setTokenError(
-          err.message || 'El enlace de recuperación no es válido o ha expirado. Solicita uno nuevo.'
+          err.message ||
+            'El enlace de recuperación no es válido o ha expirado. Solicita uno nuevo.'
         );
       });
 
@@ -82,7 +101,8 @@ export function ResetPasswordPage({
   const hasMinLength = password.length >= 8;
   const hasLetter = /[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(password);
   const hasDigit = /\d/.test(password);
-  const passwordsMatch = Boolean(confirmPassword) && password === confirmPassword;
+  const passwordsMatch =
+    Boolean(confirmPassword) && password === confirmPassword;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -110,7 +130,11 @@ export function ResetPasswordPage({
 
     setIsSubmitting(true);
     try {
-      const result = await authService.resetPassword(token, password, confirmPassword);
+      const result = await authService.resetPassword(
+        token,
+        password,
+        confirmPassword
+      );
       setSuccessMessage(
         result?.message ||
           'Tu contraseña ha sido restablecida correctamente. Ya puedes iniciar sesión.'
@@ -127,87 +151,109 @@ export function ResetPasswordPage({
         err.code === 'INACTIVE_ACCOUNT'
       ) {
         setStatus('invalid');
-        setTokenError(err.message || 'El enlace de recuperación ya no es válido.');
+        setTokenError(
+          err.message || 'El enlace de recuperación ya no es válido.'
+        );
       } else {
-        setErrorMessage(err.message || 'No fue posible actualizar tu contraseña.');
+        setErrorMessage(
+          err.message || 'No fue posible actualizar tu contraseña.'
+        );
       }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  return (
-    <div className="login-page-wrapper">
-      <Navbar cartCount={cartCount} onOpenCart={onOpenCart} onNavigate={onNavigate} />
+  const cardMotion = getAccessibleVariants(
+    fadeInUpVariants,
+    shouldReduceMotion
+  );
 
-      <main className="login-main-container">
-        <section className="login-card-layout">
+  return (
+    <div className={styles.page}>
+      <Navbar
+        cartCount={cartCount}
+        onOpenCart={onOpenCart}
+        onNavigate={onNavigate}
+      />
+
+      <main className={styles.main}>
+        <motion.section
+          className={styles.cardLayout}
+          variants={cardMotion}
+          initial="hidden"
+          animate="visible"
+        >
           {/* Tarjeta Visual Izquierda */}
-          <div className="login-visual-card">
+          <div className={styles.visualCard}>
             <img
               src="/images/hero_conchas.png"
               alt="Conchas recién horneadas artesanales"
-              className="login-visual-bg"
+              className={styles.visualBg}
             />
-            <div className="login-visual-overlay" />
+            <div className={styles.visualOverlay} />
 
-            <div className="login-stamp-badge">
-              <span className="stamp-percent">100%</span>
-              <span className="stamp-label">CASERO</span>
+            <div className={styles.stampBadge}>
+              <span className={styles.stampPercent}>100%</span>
+              <span className={styles.stampLabel}>CASERO</span>
             </div>
 
-            <div className="login-visual-welcome">
-              <h2 className="welcome-headline">
-                Crea una nueva<br />contraseña.
+            <div className={styles.visualWelcome}>
+              <h2 className={styles.welcomeHeadline}>
+                Crea una nueva
+                <br />
+                contraseña.
               </h2>
-              <p className="welcome-subline">
-                Protege tu cuenta y continúa disfrutando nuestros panes recién horneados.
+              <p className={styles.welcomeSubline}>
+                Protege tu cuenta y continúa disfrutando nuestros panes recién
+                horneados.
               </p>
             </div>
           </div>
 
           {/* Tarjeta del Formulario */}
-          <div className="login-form-card">
+          <div className={styles.formCard}>
             {status === 'validating' && (
-              <div className="recovery-loading-box" id="reset-validating-state" role="status">
-                <span className="recovery-spinner" aria-hidden="true" />
-                <p className="recovery-loading-title">Verificando enlace de recuperación...</p>
-                <p className="login-description">
-                  Estamos comprobando que tu enlace sea válido y continúe vigente.
+              <div
+                className={styles.loadingBox}
+                id="reset-validating-state"
+                role="status"
+              >
+                <span className={styles.spinner} aria-hidden="true" />
+                <p className={styles.loadingTitle}>
+                  Verificando enlace de recuperación...
+                </p>
+                <p className={styles.description}>
+                  Estamos comprobando que tu enlace sea válido y continúe
+                  vigente.
                 </p>
               </div>
             )}
 
             {status === 'invalid' && (
-              <div className="recovery-status-card" id="reset-invalid-state" role="alert">
-                <div className="recovery-status-icon is-error" aria-hidden="true">
-                  <svg
-                    width="28"
-                    height="28"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
+              <div
+                className={styles.statusCard}
+                id="reset-invalid-state"
+                role="alert"
+              >
+                <div
+                  className={`${styles.statusIcon} ${styles.statusIconError}`}
+                  aria-hidden="true"
+                >
+                  <AlertCircle size={26} strokeWidth={1.85} />
                 </div>
 
-                <header className="login-header-group">
-                  <span className="eyebrow-accent">ENLACE NO DISPONIBLE</span>
-                  <h1 className="login-title recovery-title-sm">Enlace inválido o expirado</h1>
-                  <p className="login-description">{tokenError}</p>
+                <header className={styles.headerGroup}>
+                  <span className={styles.eyebrow}>ENLACE NO DISPONIBLE</span>
+                  <h1 className={styles.title}>Enlace inválido o expirado</h1>
+                  <p className={styles.description}>{tokenError}</p>
                 </header>
 
-                <div className="recovery-actions-stack">
+                <div className={styles.actionsStack}>
                   <button
                     type="button"
                     id="reset-request-new-btn"
-                    className="btn-login-action"
+                    className={styles.submitBtn}
                     onClick={() => navigateTo('/recuperar-contrasena')}
                   >
                     <span>Solicitar un nuevo enlace</span>
@@ -216,7 +262,7 @@ export function ResetPasswordPage({
                   <button
                     type="button"
                     id="reset-invalid-login-btn"
-                    className="recovery-secondary-btn"
+                    className={styles.secondaryBtn}
                     onClick={() => navigateTo('/login')}
                   >
                     Volver a iniciar sesión
@@ -227,16 +273,17 @@ export function ResetPasswordPage({
 
             {status === 'ready' && (
               <>
-                <header className="login-header-group">
-                  <span className="eyebrow-accent">NUEVA CONTRASEÑA</span>
-                  <h1 className="login-title recovery-title-sm">Restablecer contraseña</h1>
-                  <p className="login-description">
-                    Elige una nueva contraseña segura para volver a ingresar a tu cuenta.
+                <header className={styles.headerGroup}>
+                  <span className={styles.eyebrow}>NUEVA CONTRASEÑA</span>
+                  <h1 className={styles.title}>Restablecer contraseña</h1>
+                  <p className={styles.description}>
+                    Elige una nueva contraseña segura para volver a ingresar a
+                    tu cuenta.
                   </p>
                 </header>
 
                 {maskedEmail && (
-                  <div className="recovery-account-pill" id="reset-masked-email">
+                  <div className={styles.accountPill} id="reset-masked-email">
                     <span>Cuenta:</span>
                     <strong>{maskedEmail}</strong>
                   </div>
@@ -244,39 +291,35 @@ export function ResetPasswordPage({
 
                 {errorMessage && (
                   <div
-                    className="login-error-banner"
+                    className={styles.errorBanner}
                     id="reset-error-message"
                     role="alert"
                   >
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="12" y1="8" x2="12" y2="12" />
-                      <line x1="12" y1="16" x2="12.01" y2="16" />
-                    </svg>
+                    <AlertCircle
+                      size={18}
+                      strokeWidth={2}
+                      style={{ flexShrink: 0, marginTop: 1 }}
+                      aria-hidden="true"
+                    />
                     <span>{errorMessage}</span>
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="login-form" noValidate>
-                  <div className="form-group">
-                    <label htmlFor="reset-password" className="form-label">
+                <form
+                  onSubmit={handleSubmit}
+                  className={styles.form}
+                  noValidate
+                >
+                  <div className={styles.formGroup}>
+                    <label htmlFor="reset-password" className={styles.label}>
                       Nueva contraseña
                     </label>
-                    <div className="input-icon-wrapper">
+                    <div className={styles.inputWrapper}>
                       <input
                         id="reset-password"
                         name="password"
                         type={showPassword ? 'text' : 'password'}
-                        className="form-input"
+                        className={styles.input}
                         placeholder="Mínimo 8 caracteres"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -285,77 +328,63 @@ export function ResetPasswordPage({
                       />
                       <button
                         type="button"
-                        className="password-toggle-btn"
+                        className={styles.passwordToggleBtn}
                         onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                        aria-label={
+                          showPassword
+                            ? 'Ocultar contraseña'
+                            : 'Ver contraseña'
+                        }
                       >
                         {showPassword ? (
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                            <circle cx="12" cy="12" r="3" />
-                          </svg>
+                          <Eye size={17} strokeWidth={1.85} aria-hidden="true" />
                         ) : (
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                            <line x1="2" x2="22" y1="2" y2="22" />
-                          </svg>
+                          <EyeOff
+                            size={17}
+                            strokeWidth={1.85}
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
                     </div>
                   </div>
 
-                  {/* Lista reactiva de requisitos de contraseña */}
-                  <ul className="recovery-rules-list" id="reset-password-rules">
-                    <li className={`recovery-rule-item ${hasMinLength ? 'is-valid' : ''}`}>
-                      <span className="recovery-rule-dot" aria-hidden="true">
+                  <ul className={styles.rulesList} id="reset-password-rules">
+                    <li
+                      className={`${styles.ruleItem} ${hasMinLength ? styles.ruleItemValid : ''}`}
+                    >
+                      <span aria-hidden="true">
                         {hasMinLength ? '✓' : '•'}
                       </span>
                       <span>Al menos 8 caracteres</span>
                     </li>
-                    <li className={`recovery-rule-item ${hasLetter ? 'is-valid' : ''}`}>
-                      <span className="recovery-rule-dot" aria-hidden="true">
-                        {hasLetter ? '✓' : '•'}
-                      </span>
+                    <li
+                      className={`${styles.ruleItem} ${hasLetter ? styles.ruleItemValid : ''}`}
+                    >
+                      <span aria-hidden="true">{hasLetter ? '✓' : '•'}</span>
                       <span>Incluye al menos una letra</span>
                     </li>
-                    <li className={`recovery-rule-item ${hasDigit ? 'is-valid' : ''}`}>
-                      <span className="recovery-rule-dot" aria-hidden="true">
-                        {hasDigit ? '✓' : '•'}
-                      </span>
+                    <li
+                      className={`${styles.ruleItem} ${hasDigit ? styles.ruleItemValid : ''}`}
+                    >
+                      <span aria-hidden="true">{hasDigit ? '✓' : '•'}</span>
                       <span>Incluye al menos un número</span>
                     </li>
                   </ul>
 
-                  <div className="form-group">
-                    <label htmlFor="reset-confirm-password" className="form-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="reset-confirm-password"
+                      className={styles.label}
+                    >
                       Confirmar nueva contraseña
                     </label>
-                    <div className="input-icon-wrapper">
+                    <div className={styles.inputWrapper}>
                       <input
                         id="reset-confirm-password"
                         name="confirm_password"
                         type={showConfirmPassword ? 'text' : 'password'}
-                        className="form-input"
+                        className={styles.input}
                         placeholder="Repite tu nueva contraseña"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
@@ -364,7 +393,7 @@ export function ResetPasswordPage({
                       />
                       <button
                         type="button"
-                        className="password-toggle-btn"
+                        className={styles.passwordToggleBtn}
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
                         aria-label={
                           showConfirmPassword
@@ -373,43 +402,23 @@ export function ResetPasswordPage({
                         }
                       >
                         {showConfirmPassword ? (
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                            <circle cx="12" cy="12" r="3" />
-                          </svg>
+                          <Eye size={17} strokeWidth={1.85} aria-hidden="true" />
                         ) : (
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                            <line x1="2" x2="22" y1="2" y2="22" />
-                          </svg>
+                          <EyeOff
+                            size={17}
+                            strokeWidth={1.85}
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
                     </div>
                     {confirmPassword && (
                       <span
-                        className={`recovery-match-hint ${passwordsMatch ? 'is-valid' : 'is-mismatch'}`}
+                        className={`${styles.matchHint} ${passwordsMatch ? styles.matchValid : styles.matchMismatch}`}
                       >
-                        {passwordsMatch ? 'Las contraseñas coinciden.' : 'Las contraseñas no coinciden.'}
+                        {passwordsMatch
+                          ? 'Las contraseñas coinciden.'
+                          : 'Las contraseñas no coinciden.'}
                       </span>
                     )}
                   </div>
@@ -417,86 +426,71 @@ export function ResetPasswordPage({
                   <button
                     type="submit"
                     id="reset-submit-btn"
-                    className="btn-login-action"
+                    className={styles.submitBtn}
                     disabled={isSubmitting}
                   >
                     <span>
-                      {isSubmitting ? 'Guardando contraseña...' : 'Guardar nueva contraseña'}
+                      {isSubmitting
+                        ? 'Guardando contraseña...'
+                        : 'Guardar nueva contraseña'}
                     </span>
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <line x1="7" y1="17" x2="17" y2="7" />
-                      <polyline points="7 7 17 7 17 17" />
-                    </svg>
+                    <ArrowUpRight
+                      size={16}
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
                   </button>
                 </form>
               </>
             )}
 
             {status === 'success' && (
-              <div className="recovery-status-card" id="reset-success-panel" role="status">
-                <div className="recovery-status-icon is-success" aria-hidden="true">
-                  <svg
-                    width="28"
-                    height="28"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                    <polyline points="22 4 12 14.01 9 11.01" />
-                  </svg>
+              <div
+                className={styles.statusCard}
+                id="reset-success-panel"
+                role="status"
+              >
+                <div
+                  className={`${styles.statusIcon} ${styles.statusIconSuccess}`}
+                  aria-hidden="true"
+                >
+                  <CheckCircle2 size={28} strokeWidth={2} />
                 </div>
 
-                <header className="login-header-group">
-                  <span className="eyebrow-accent">CAMBIO COMPLETADO</span>
-                  <h1 className="login-title recovery-title-sm">¡Contraseña actualizada!</h1>
-                  <p className="login-description">{successMessage}</p>
+                <header className={styles.headerGroup}>
+                  <span className={styles.eyebrow}>CAMBIO COMPLETADO</span>
+                  <h1 className={styles.title}>¡Contraseña actualizada!</h1>
+                  <p className={styles.description}>{successMessage}</p>
                 </header>
 
-                <div className="recovery-actions-stack">
+                <div className={styles.actionsStack}>
                   <button
                     type="button"
                     id="reset-go-login-btn"
-                    className="btn-login-action"
+                    className={styles.submitBtn}
                     onClick={() => navigateTo('/login')}
                   >
                     <span>Ir a iniciar sesión</span>
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <line x1="7" y1="17" x2="17" y2="7" />
-                      <polyline points="7 7 17 7 17 17" />
-                    </svg>
+                    <ArrowUpRight
+                      size={16}
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
                   </button>
                 </div>
               </div>
             )}
           </div>
-        </section>
+        </motion.section>
       </main>
 
-      <footer className="login-footer-bar">
-        <span className="footer-bar-headline">De nuestras manos a tu mesa.</span>
-        <span className="footer-bar-subtext">Las Glorias de Azomalli · MXN</span>
+      <footer className={styles.footer}>
+        <span className={styles.footerHeadline}>
+          De nuestras manos a tu mesa.
+        </span>
+        <span className={styles.footerSubtext}>
+          Las Glorias de Azomalli · MXN
+        </span>
       </footer>
     </div>
   );

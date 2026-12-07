@@ -1,17 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { ArrowLeft, ArrowUpRight, Upload, Eye } from 'lucide-react';
 import { AdminSidebar } from '../components/AdminSidebar';
 import { AdminTopBar } from '../components/AdminTopBar';
 import { useAuth } from '../context/AuthContext';
 import { createProduct, uploadProductImage } from '../services/productService';
+import styles from './AdminShared.module.css';
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const ALLOWED_IMAGE_TYPES = [
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+];
 const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 
 export function AdminProductCreatePage({
   onNavigate,
   onShowToast,
-  onCreateSuccess
+  onCreateSuccess,
 }) {
   let auth = null;
   try {
@@ -24,13 +31,14 @@ export function AdminProductCreatePage({
   const isAuthenticated = auth ? auth.isAuthenticated : false;
   const user = auth ? auth.user : null;
   const isAuthLoading = auth ? Boolean(auth.isLoading) : false;
-  const isAdmin = !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
+  const isAdmin =
+    !auth || Boolean(isAuthenticated && user?.rol === 'ADMINISTRADOR');
 
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [categoria, setCategoria] = useState('DULCE');
   const [precio, setPrecio] = useState('');
-  const [disponible, setDisponible] = useState('Disponible'); // 'Disponible' | 'No disponible'
+  const [disponible, setDisponible] = useState('Disponible');
   const [unidad, setUnidad] = useState('Pieza');
   const [peso, setPeso] = useState('');
   const [sabores, setSabores] = useState('');
@@ -43,7 +51,7 @@ export function AdminProductCreatePage({
     gluten: true,
     leche: true,
     huevo: true,
-    frutosSecos: false
+    frutosSecos: false,
   });
   const [imagenUrl, setImagenUrl] = useState('');
   const [selectedImageFile, setSelectedImageFile] = useState(null);
@@ -56,7 +64,11 @@ export function AdminProductCreatePage({
 
   useEffect(() => {
     return () => {
-      if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      if (
+        imagePreviewUrl &&
+        typeof URL !== 'undefined' &&
+        typeof URL.revokeObjectURL === 'function'
+      ) {
         URL.revokeObjectURL(imagePreviewUrl);
       }
     };
@@ -98,9 +110,13 @@ export function AdminProductCreatePage({
     const file = e.target.files && e.target.files[0];
     if (!file) return;
 
-    const validType = ALLOWED_IMAGE_TYPES.includes(file.type) || ALLOWED_IMAGE_EXT.test(file.name || '');
+    const validType =
+      ALLOWED_IMAGE_TYPES.includes(file.type) ||
+      ALLOWED_IMAGE_EXT.test(file.name || '');
     if (!validType) {
-      setError('Formato de imagen no soportado. Selecciona un archivo JPG, PNG o WEBP.');
+      setError(
+        'Formato de imagen no soportado. Selecciona un archivo JPG, PNG o WEBP.'
+      );
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -112,7 +128,11 @@ export function AdminProductCreatePage({
     }
 
     setError(null);
-    if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    if (
+      imagePreviewUrl &&
+      typeof URL !== 'undefined' &&
+      typeof URL.revokeObjectURL === 'function'
+    ) {
       URL.revokeObjectURL(imagePreviewUrl);
     }
     const nextPreview =
@@ -124,7 +144,11 @@ export function AdminProductCreatePage({
   };
 
   const handleClearSelectedImage = () => {
-    if (imagePreviewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    if (
+      imagePreviewUrl &&
+      typeof URL !== 'undefined' &&
+      typeof URL.revokeObjectURL === 'function'
+    ) {
       URL.revokeObjectURL(imagePreviewUrl);
     }
     setSelectedImageFile(null);
@@ -162,11 +186,19 @@ export function AdminProductCreatePage({
     if (isCasero) distintivos.push('100% casero');
     if (isHechoAMano) distintivos.push('Hecho a mano');
 
-    // Preparar sabor y personalización si corresponde
     let saborObj = null;
-    if (sabores.trim() || selectedAlergenos.length || ingredientes.trim() || peso.trim() || unidad) {
+    if (
+      sabores.trim() ||
+      selectedAlergenos.length ||
+      ingredientes.trim() ||
+      peso.trim() ||
+      unidad
+    ) {
       const opcionesSabores = sabores.trim()
-        ? sabores.split(',').map((s) => s.trim()).filter(Boolean)
+        ? sabores
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
         : [];
       saborObj = {
         opciones: opcionesSabores.length > 0 ? opcionesSabores : undefined,
@@ -174,7 +206,7 @@ export function AdminProductCreatePage({
         peso: peso.trim() || undefined,
         ingredientes: ingredientes.trim() || undefined,
         alergenos: selectedAlergenos,
-        distintivos
+        distintivos,
       };
     }
 
@@ -202,7 +234,7 @@ export function AdminProductCreatePage({
         activo: disponible === 'Disponible',
         es_temporada: isTemporada,
         es_personalizable: isPersonalizable,
-        sabor: saborObj
+        sabor: saborObj,
       };
 
       const created = await createProduct(payload);
@@ -218,9 +250,10 @@ export function AdminProductCreatePage({
   };
 
   const previewPrice = parseFloat(precio);
-  const formattedPreviewPrice = !isNaN(previewPrice) && previewPrice > 0
-    ? `$${previewPrice.toFixed(2)}`
-    : '$0.00';
+  const formattedPreviewPrice =
+    !isNaN(previewPrice) && previewPrice > 0
+      ? `$${previewPrice.toFixed(2)}`
+      : '$0.00';
 
   const categoryLabel = categoria === 'DULCE' ? 'Pan dulce' : 'Pan salado';
 
@@ -229,60 +262,57 @@ export function AdminProductCreatePage({
   }
 
   return (
-    <div className="admin-page-container">
+    <div className={styles.shell}>
       <AdminSidebar currentSection="catalogo" onNavigate={handleNav} />
 
-      <div className="admin-main-area">
-        <AdminTopBar breadcrumb="Panel de gestión / Catálogo" onNavigate={onNavigate} />
+      <div className={styles.mainArea}>
+        <AdminTopBar
+          breadcrumb="Panel de gestión / Catálogo"
+          onNavigate={onNavigate}
+        />
 
-        <main className="admin-content" id="admin-create-product-content">
-          {/* Encabezado */}
-          <section className="admin-page-header">
-            <div className="admin-header-presentation">
-              <h1 className="admin-page-title">Agregar producto</h1>
-              <p className="admin-page-subtitle">
-                Prepara una nueva ficha para tu catálogo. Los campos con * son obligatorios.
+        <main className={styles.content} id="admin-create-product-content">
+          <section className={styles.pageHeader}>
+            <div className={styles.headerPresentation}>
+              <h1 className={styles.pageTitle}>Agregar producto</h1>
+              <p className={styles.pageSubtitle}>
+                Prepara una nueva ficha para tu catálogo. Los campos con * son
+                obligatorios.
               </p>
             </div>
 
-            <div className="admin-header-actions">
+            <div className={styles.headerActions}>
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                className={`${styles.btn} ${styles.btnSecondary}`}
                 id="btn-back-to-catalog"
                 onClick={() => handleNav('/admin/productos')}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="19" y1="12" x2="5" y2="12" />
-                  <polyline points="12 19 5 12 12 5" />
-                </svg>
+                <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Volver al catálogo</span>
               </button>
             </div>
           </section>
 
           {error && (
-            <div className="admin-alert-error" role="alert">
+            <div className={styles.errorBanner} role="alert">
               <span>{error}</span>
             </div>
           )}
 
-          {/* Formulario y Vista Previa (2 columnas) */}
-          <form className="admin-form-preview-grid" onSubmit={handleSubmit}>
-            {/* Columna Izquierda: Ficha editable */}
-            <div className="admin-form-column">
-              {/* Panel 1: Información del producto */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Información del producto</h2>
+          <form className={styles.twoColLayout} onSubmit={handleSubmit}>
+            <div className={styles.columnStack}>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Información del producto</h2>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-product-name" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label htmlFor="input-product-name" className={styles.label}>
                     Nombre del producto *
                   </label>
                   <input
                     type="text"
                     id="input-product-name"
-                    className="admin-input"
+                    className={styles.input}
                     placeholder="Ej. Conchas de chocolate"
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
@@ -290,13 +320,13 @@ export function AdminProductCreatePage({
                   />
                 </div>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-product-desc" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label htmlFor="input-product-desc" className={styles.label}>
                     Descripción *
                   </label>
                   <textarea
                     id="input-product-desc"
-                    className="admin-textarea"
+                    className={styles.textarea}
                     rows="3"
                     placeholder="Describe los sabores, la textura y el aroma de este pan artesanal..."
                     value={descripcion}
@@ -305,14 +335,17 @@ export function AdminProductCreatePage({
                   />
                 </div>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="select-product-category" className="admin-label">
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="select-product-category"
+                      className={styles.label}
+                    >
                       Categoría *
                     </label>
                     <select
                       id="select-product-category"
-                      className="admin-select-input"
+                      className={styles.selectInput}
                       value={categoria}
                       onChange={(e) => setCategoria(e.target.value)}
                     >
@@ -321,8 +354,11 @@ export function AdminProductCreatePage({
                     </select>
                   </div>
 
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-product-price" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-product-price"
+                      className={styles.label}
+                    >
                       Precio por pieza (MXN) *
                     </label>
                     <input
@@ -331,29 +367,35 @@ export function AdminProductCreatePage({
                       min="0.01"
                       inputMode="decimal"
                       id="input-product-price"
-                      className="admin-input"
+                      className={styles.input}
                       placeholder="28.00"
                       value={precio}
                       onChange={(e) => setPrecio(e.target.value)}
                       required
                     />
-                    <span className="admin-input-hint">Impuestos incluidos</span>
+                    <span className={styles.inputHint}>
+                      Impuestos incluidos
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Panel 2: Disponibilidad y características */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Disponibilidad y características</h2>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>
+                  Disponibilidad y características
+                </h2>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="select-product-availability" className="admin-label">
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="select-product-availability"
+                      className={styles.label}
+                    >
                       Disponibilidad *
                     </label>
                     <select
                       id="select-product-availability"
-                      className="admin-select-input"
+                      className={styles.selectInput}
                       value={disponible}
                       onChange={(e) => setDisponible(e.target.value)}
                     >
@@ -362,13 +404,16 @@ export function AdminProductCreatePage({
                     </select>
                   </div>
 
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="select-product-unit" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="select-product-unit"
+                      className={styles.label}
+                    >
                       Unidad de venta
                     </label>
                     <select
                       id="select-product-unit"
-                      className="admin-select-input"
+                      className={styles.selectInput}
                       value={unidad}
                       onChange={(e) => setUnidad(e.target.value)}
                     >
@@ -379,29 +424,35 @@ export function AdminProductCreatePage({
                   </div>
                 </div>
 
-                <div className="admin-form-row">
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-product-weight" className="admin-label">
+                <div className={styles.formRow}>
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-product-weight"
+                      className={styles.label}
+                    >
                       Tamaño o peso aproximado
                     </label>
                     <input
                       type="text"
                       id="input-product-weight"
-                      className="admin-input"
+                      className={styles.input}
                       placeholder="90 g por pieza"
                       value={peso}
                       onChange={(e) => setPeso(e.target.value)}
                     />
                   </div>
 
-                  <div className="admin-form-group flex-1">
-                    <label htmlFor="input-product-flavors" className="admin-label">
+                  <div className={styles.formGroup}>
+                    <label
+                      htmlFor="input-product-flavors"
+                      className={styles.label}
+                    >
                       Sabores
                     </label>
                     <input
                       type="text"
                       id="input-product-flavors"
-                      className="admin-input"
+                      className={styles.input}
                       placeholder="Chocolate, Vainilla..."
                       value={sabores}
                       onChange={(e) => setSabores(e.target.value)}
@@ -409,8 +460,8 @@ export function AdminProductCreatePage({
                   </div>
                 </div>
 
-                <div className="admin-checkboxes-block">
-                  <label className="admin-checkbox-label">
+                <div className={styles.checkboxGrid}>
+                  <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
                       id="checkbox-handmade"
@@ -420,7 +471,7 @@ export function AdminProductCreatePage({
                     <span>Hecho a mano</span>
                   </label>
 
-                  <label className="admin-checkbox-label">
+                  <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
                       id="checkbox-homemade"
@@ -430,7 +481,7 @@ export function AdminProductCreatePage({
                     <span>100% casero</span>
                   </label>
 
-                  <label className="admin-checkbox-label">
+                  <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
                       id="checkbox-seasonal"
@@ -440,7 +491,7 @@ export function AdminProductCreatePage({
                     <span>De temporada</span>
                   </label>
 
-                  <label className="admin-checkbox-label">
+                  <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
                       id="checkbox-customizable"
@@ -451,22 +502,25 @@ export function AdminProductCreatePage({
                   </label>
                 </div>
 
-                <p className="admin-panel-footer-note">
-                  Estas características se muestran en la ficha del catálogo público.
+                <p className={styles.cardFootnote}>
+                  Estas características se muestran en la ficha del catálogo
+                  público.
                 </p>
               </div>
 
-              {/* Panel 3: Ingredientes y alérgenos */}
-              <div className="admin-form-panel">
-                <h2 className="admin-panel-title">Ingredientes y alérgenos</h2>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Ingredientes y alérgenos</h2>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-product-ingredients" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label
+                    htmlFor="input-product-ingredients"
+                    className={styles.label}
+                  >
                     Ingredientes *
                   </label>
                   <textarea
                     id="input-product-ingredients"
-                    className="admin-textarea"
+                    className={styles.textarea}
                     rows="2"
                     placeholder="Harina de trigo, leche, mantequilla, levadura..."
                     value={ingredientes}
@@ -474,10 +528,10 @@ export function AdminProductCreatePage({
                   />
                 </div>
 
-                <div className="admin-form-group">
-                  <span className="admin-label">Alérgenos declarados</span>
-                  <div className="admin-checkboxes-inline">
-                    <label className="admin-checkbox-label">
+                <div className={styles.formGroup}>
+                  <span className={styles.label}>Alérgenos declarados</span>
+                  <div className={styles.checkboxGrid}>
+                    <label className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={alergenos.gluten}
@@ -486,7 +540,7 @@ export function AdminProductCreatePage({
                       <span>Gluten (trigo)</span>
                     </label>
 
-                    <label className="admin-checkbox-label">
+                    <label className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={alergenos.leche}
@@ -495,7 +549,7 @@ export function AdminProductCreatePage({
                       <span>Leche</span>
                     </label>
 
-                    <label className="admin-checkbox-label">
+                    <label className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={alergenos.huevo}
@@ -504,7 +558,7 @@ export function AdminProductCreatePage({
                       <span>Huevo</span>
                     </label>
 
-                    <label className="admin-checkbox-label">
+                    <label className={styles.checkboxLabel}>
                       <input
                         type="checkbox"
                         checked={alergenos.frutosSecos}
@@ -516,12 +570,11 @@ export function AdminProductCreatePage({
                 </div>
               </div>
 
-              {/* Acciones de publicación */}
-              <div className="admin-form-actions-panel">
-                <div className="admin-actions-buttons">
+              <div className={styles.formActionsBar}>
+                <div className={styles.actionsCell} style={{ marginLeft: 'auto' }}>
                   <button
                     type="button"
-                    className="admin-btn admin-btn-secondary"
+                    className={`${styles.btn} ${styles.btnSecondary}`}
                     id="btn-cancel-create"
                     onClick={() => handleNav('/admin/productos')}
                     disabled={loading}
@@ -531,14 +584,11 @@ export function AdminProductCreatePage({
 
                   <button
                     type="submit"
-                    className="admin-btn admin-btn-primary"
+                    className={`${styles.btn} ${styles.btnPrimary}`}
                     id="btn-submit-product"
                     disabled={loading}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="7" y1="17" x2="17" y2="7" />
-                      <polyline points="7 7 17 7 17 17" />
-                    </svg>
+                    <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
                     <span>
                       {uploadingImage
                         ? 'Subiendo imagen...'
@@ -551,17 +601,19 @@ export function AdminProductCreatePage({
               </div>
             </div>
 
-            {/* Columna Derecha: Fotografía y Vista previa */}
-            <div className="admin-preview-column">
-              {/* Fotografía del producto */}
-              <div className="admin-preview-panel">
-                <h2 className="admin-panel-title">Fotografía del producto</h2>
+            <div className={styles.columnStack}>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Fotografía del producto</h2>
 
-                <div className="admin-photo-container">
+                <div className={styles.photoBox}>
                   <img
-                    src={imagePreviewUrl || imagenUrl.trim() || '/images/placeholder.svg'}
+                    src={
+                      imagePreviewUrl ||
+                      imagenUrl.trim() ||
+                      '/images/placeholder.svg'
+                    }
                     alt="Vista previa de imagen"
-                    className="admin-preview-image"
+                    className={styles.photoImg}
                     onError={(e) => {
                       e.target.onerror = null;
                       e.target.src = '/images/placeholder.svg';
@@ -569,37 +621,39 @@ export function AdminProductCreatePage({
                   />
                 </div>
 
-                <div className="admin-form-group">
-                  <label htmlFor="input-product-image" className="admin-label">
+                <div className={styles.formGroup}>
+                  <label htmlFor="input-product-image" className={styles.label}>
                     Adjuntar fotografía
                   </label>
-                  <div className="admin-file-upload-controls">
+                  <div className={styles.uploadRow}>
                     <input
                       ref={fileInputRef}
                       type="file"
                       id="input-product-image"
-                      className="admin-file-input"
+                      className={styles.hiddenFileInput}
                       accept="image/jpeg,image/png,image/webp"
                       onChange={handleImageFileChange}
                       disabled={loading || uploadingImage}
                     />
                     <button
                       type="button"
-                      className="admin-btn admin-btn-secondary admin-file-upload-trigger"
-                      onClick={() => fileInputRef.current && fileInputRef.current.click()}
+                      className={`${styles.btn} ${styles.btnSecondary} ${styles.btnCompact}`}
+                      onClick={() =>
+                        fileInputRef.current && fileInputRef.current.click()
+                      }
                       disabled={loading || uploadingImage}
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
-                      </svg>
-                      <span>{selectedImageFile ? 'Cambiar archivo' : 'Seleccionar imagen'}</span>
+                      <Upload size={15} strokeWidth={2} aria-hidden="true" />
+                      <span>
+                        {selectedImageFile
+                          ? 'Cambiar archivo'
+                          : 'Seleccionar imagen'}
+                      </span>
                     </button>
                     {selectedImageFile && (
                       <button
                         type="button"
-                        className="admin-file-clear-btn"
+                        className={`${styles.btn} ${styles.btnDanger} ${styles.btnCompact}`}
                         onClick={handleClearSelectedImage}
                         disabled={loading || uploadingImage}
                       >
@@ -608,47 +662,55 @@ export function AdminProductCreatePage({
                     )}
                   </div>
                   {selectedImageFile && (
-                    <span className="admin-file-selected-name" data-testid="selected-image-name">
+                    <span
+                      className={styles.inputHint}
+                      data-testid="selected-image-name"
+                    >
                       Archivo seleccionado: {selectedImageFile.name}
                     </span>
                   )}
-                  <span className="admin-input-hint">
-                    JPG, PNG o WEBP, máximo 5 MB. Se subirá a Cloudinary al publicar el producto.
+                  <span className={styles.inputHint}>
+                    JPG, PNG o WEBP, máximo 5 MB. Se subirá a Cloudinary al
+                    publicar el producto.
                   </span>
                 </div>
               </div>
 
-              {/* Vista previa de la ficha pública */}
-              <div className="admin-preview-panel">
-                <h2 className="admin-panel-title">Vista previa de la ficha</h2>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>Vista previa de la ficha</h2>
 
-                <div className="admin-live-card">
-                  <div className="admin-live-card-badge">
-                    <span className="admin-status-pill status-active">Nuevo</span>
+                <div className={styles.liveCard}>
+                  <div>
+                    <span className={`${styles.pill} ${styles.pillSuccess}`}>
+                      Nuevo
+                    </span>
                   </div>
 
-                  <h3 className="admin-live-card-title">{nombre.trim() || 'Nombre del pan'}</h3>
-                  <p className="admin-live-card-desc">
-                    {descripcion.trim() || 'Descripción del pan artesanal preparado con recetas de nuestra tradición...'}
+                  <h3 className={styles.guideTitle}>
+                    {nombre.trim() || 'Nombre del pan'}
+                  </h3>
+                  <p className={styles.guideText}>
+                    {descripcion.trim() ||
+                      'Descripción del pan artesanal preparado con recetas de nuestra tradición...'}
                   </p>
 
-                  <hr className="admin-live-card-divider" />
+                  <hr className={styles.divider} />
 
-                  <div className="admin-live-card-price-row">
-                    <span className="admin-live-card-price">{formattedPreviewPrice} MXN</span>
-                    <span className="admin-live-card-meta">
+                  <div className={styles.clientOrderRow}>
+                    <span className={styles.amountText}>
+                      {formattedPreviewPrice} MXN
+                    </span>
+                    <span className={styles.mutedText}>
                       {categoryLabel} · {unidad} · {disponible}
                     </span>
                   </div>
                 </div>
 
-                <div className="admin-preview-info-box">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                  <span>
-                    Al publicar, el nuevo pan aparecerá en el catálogo público. Revisa su foto, receta y precio.
+                <div className={styles.guideCard}>
+                  <Eye size={18} strokeWidth={1.85} aria-hidden="true" />
+                  <span className={styles.guideText}>
+                    Al publicar, el nuevo pan aparecerá en el catálogo público.
+                    Revisa su foto, receta y precio.
                   </span>
                 </div>
               </div>
@@ -656,9 +718,9 @@ export function AdminProductCreatePage({
           </form>
         </main>
 
-        <footer className="admin-footer">
-          <span className="admin-footer-craft">Las Glorias de Azomalli · Gestión artesanal</span>
-          <span className="admin-footer-currency">MXN</span>
+        <footer className={styles.footer}>
+          <span>Las Glorias de Azomalli · Gestión artesanal</span>
+          <span>MXN</span>
         </footer>
       </div>
     </div>

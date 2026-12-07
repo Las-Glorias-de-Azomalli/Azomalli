@@ -7,8 +7,8 @@ import { CartDrawer } from '../components/CartDrawer';
 import { Toast } from '../components/Toast';
 import { Footer } from '../components/Footer';
 import { ProductCustomizationModal } from '../components/ProductCustomizationModal';
-
 import { useProducts } from '../hooks/useProducts';
+import styles from './HomePage.module.css';
 
 export function HomePage({
   onNavigate,
@@ -23,18 +23,19 @@ export function HomePage({
   totalAmount = 0,
   toasts = [],
   showToast = () => {},
-  removeToast = () => {}
+  removeToast = () => {},
 }) {
   const {
     bestsellers,
     seasonal,
     filteredProducts,
     activeCategory,
-    setActiveCategory
+    setActiveCategory,
   } = useProducts();
 
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false);
-  const [selectedProductForCustomization, setSelectedProductForCustomization] = useState(null);
+  const [selectedProductForCustomization, setSelectedProductForCustomization] =
+    useState(null);
   const [initialCustomization, setInitialCustomization] = useState(null);
 
   const handleOpenCustomize = (product, existingItem = null) => {
@@ -69,10 +70,14 @@ export function HomePage({
   };
 
   return (
-    <div className="azomalli-app">
-      <Navbar cartCount={totalCount} onOpenCart={openCart} onNavigate={onNavigate} />
+    <div className={styles.page}>
+      <Navbar
+        cartCount={totalCount}
+        onOpenCart={openCart}
+        onNavigate={onNavigate}
+      />
 
-      <main>
+      <main className={styles.main}>
         <Hero
           onViewCart={() => onNavigate && onNavigate('/cart')}
           onOpenCart={openCart}

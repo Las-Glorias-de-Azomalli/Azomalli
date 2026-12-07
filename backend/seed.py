@@ -8,6 +8,8 @@ Reglas de seguridad (SEC-03):
 """
 import datetime
 import os
+import sys
+import unicodedata
 from app import create_app
 from app.database import db
 from app.models.producto import Producto
@@ -25,14 +27,25 @@ def is_demo_seed_allowed() -> bool:
     app_env = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).strip().lower()
     return allow_flag and app_env in _NON_PROD_ENVS
 
+
 INITIAL_PRODUCTS = [
     {
-        "nombre": "Pay",
-        "descripcion": "Delicioso pay artesanal de piña.",
-        "precio_unitario": 30.00,
-        "imagen_url": "https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/pay_pina.jpg",
+        "nombre": "Pay de Frutos Rojos",
+        "descripcion": (
+            "Pay artesanal de masa quebrada dorada con enrejado tradicional y relleno "
+            "jugoso de frutos rojos cocidos lentamente, equilibrado entre dulzor y acidez."
+        ),
+        "precio_unitario": 35.00,
+        "imagen_url": "/images/panes/pay.jpg",
         "es_personalizable": True,
-        "sabor": {"opciones": ["Piña", "Manzana", "Zarzamora"]},
+        "sabor": {
+            "opciones": ["Frutos rojos", "Piña", "Manzana", "Zarzamora"],
+            "unidad": "Pieza",
+            "peso": "140 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla, frutos rojos naturales, azúcar, huevo y toque de vainilla.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
         "topping": None,
         "relleno": None,
         "activo": True,
@@ -41,11 +54,21 @@ INITIAL_PRODUCTS = [
     },
     {
         "nombre": "Concha de mantequilla",
-        "descripcion": "Concha suave tradicional con costra dulce.",
+        "descripcion": (
+            "Clásica concha de miga esponjosa y aromática elaborada con mantequilla pura, "
+            "coronada con costra crujiente craquelada de vainilla horneada al punto."
+        ),
         "precio_unitario": 22.00,
-        "imagen_url": "https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/concha_mantequilla.jpg",
+        "imagen_url": "/images/panes/concha.jpg",
         "es_personalizable": True,
-        "sabor": {"opciones": ["Vainilla", "Chocolate", "Fresa"]},
+        "sabor": {
+            "opciones": ["Vainilla", "Chocolate", "Fresa"],
+            "unidad": "Pieza",
+            "peso": "95 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla pura, leche entera, huevo, azúcar glass, levadura y extracto de vainilla.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
         "topping": {"opciones": ["Sin topping", "Chispas", "Nuez", "Coco"]},
         "relleno": {"opciones": ["Sin relleno", "Crema pastelera", "Chocolate"]},
         "activo": True,
@@ -54,11 +77,20 @@ INITIAL_PRODUCTS = [
     },
     {
         "nombre": "Pan Integral",
-        "descripcion": "Pan de caja de masa integral y corteza rústica.",
+        "descripcion": (
+            "Pan de caja artesanal de harina integral y semillas selectas de linaza, girasol "
+            "y avena; corteza ligeramente dorada y miga tierna ideal para el desayuno diario."
+        ),
         "precio_unitario": 60.00,
-        "imagen_url": "https://res.cloudinary.com/du7fghgi8/image/upload/v1792981332/pan_integral.jpg",
+        "imagen_url": "/images/panes/pan_integral.jpg",
         "es_personalizable": False,
-        "sabor": None,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "550 g por hogaza",
+            "ingredientes": "Harina integral de trigo, harina de trigo, mezcla de semillas (girasol, linaza, ajonjolí), avena, miel de abeja, aceite vegetal, levadura y sal de mar.",
+            "alergenos": ["Gluten (trigo)"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
         "topping": None,
         "relleno": None,
         "activo": True,
@@ -67,11 +99,20 @@ INITIAL_PRODUCTS = [
     },
     {
         "nombre": "Roles de Canela",
-        "descripcion": "Deliciosos roles de canela con glaseado artesanal.",
-        "precio_unitario": 20.00,
-        "imagen_url": "https://res.cloudinary.com/du7fghgi8/image/upload/v1792981332/roles_canela.jpg",
+        "descripcion": (
+            "Espiral tierno de masa brioche enrollado con mantequilla, azúcar mascabado "
+            "y canela de Ceilán, terminado con un baño sedoso de glaseado de vainilla."
+        ),
+        "precio_unitario": 24.00,
+        "imagen_url": "/images/panes/rol_de_canela.jpg",
         "es_personalizable": False,
-        "sabor": None,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "115 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla, azúcar mascabado, canela molida, leche, huevo, levadura y glaseado de vainilla.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
         "topping": None,
         "relleno": None,
         "activo": True,
@@ -80,11 +121,20 @@ INITIAL_PRODUCTS = [
     },
     {
         "nombre": "Bollitos Integrales",
-        "descripcion": "Bollitos hechos de masa integral tierna y esponjosa.",
-        "precio_unitario": 15.00,
-        "imagen_url": "https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/bollito_relleno.jpg",
+        "descripcion": (
+            "Par de bollitos suaves de masa integral artesanal, ligeramente dulces y "
+            "espolvoreados con ajonjolí dorado tostado en horno de piedra."
+        ),
+        "precio_unitario": 18.00,
+        "imagen_url": "/images/panes/bollos.jpg",
         "es_personalizable": False,
-        "sabor": None,
+        "sabor": {
+            "unidad": "Paquete",
+            "peso": "150 g (2 piezas)",
+            "ingredientes": "Harina integral de trigo, leche, mantequilla, huevo, azúcar morena, ajonjolí, levadura y sal.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
         "topping": None,
         "relleno": None,
         "activo": True,
@@ -93,11 +143,20 @@ INITIAL_PRODUCTS = [
     },
     {
         "nombre": "Garras de Oso",
-        "descripcion": "Garras de oso rellenas de queso crema dulce.",
-        "precio_unitario": 20.00,
-        "imagen_url": "https://res.cloudinary.com/du7fghgi8/image/upload/v1792981331/garras_oso.jpg",
+        "descripcion": (
+            "Hojaldre dorado en forma tradicional de garra, relleno de queso crema dulce "
+            "y terminado con glaseado ligero y láminas crujientes de almendra tostada."
+        ),
+        "precio_unitario": 24.00,
+        "imagen_url": "/images/panes/garra_de_oso.jpg",
         "es_personalizable": False,
-        "sabor": None,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "110 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla laminada, queso crema, almendra fileteada, azúcar, huevo y vainilla.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo", "Frutos secos"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
         "topping": None,
         "relleno": None,
         "activo": True,
@@ -106,18 +165,394 @@ INITIAL_PRODUCTS = [
     },
     {
         "nombre": "Pan de Mantequilla",
-        "descripcion": "Pan suave hecho con mantequilla pura de rancho.",
-        "precio_unitario": 50.00,
-        "imagen_url": "https://res.cloudinary.com/du7fghgi8/image/upload/v1792981332/pan_mantequilla.jpg",
+        "descripcion": (
+            "Hogaza rebanada de brioche ultra suave preparada con mantequilla pura de rancho, "
+            "coronada con una línea dorada de crema de mantequilla y cristales de azúcar."
+        ),
+        "precio_unitario": 45.00,
+        "imagen_url": "/images/panes/pan_mantequilla.jpg",
         "es_personalizable": True,
-        "sabor": {"opciones": ["Mantequilla", "Naranja"]},
-        "topping": {"opciones": ["Fresas", "Nuez", "Glaseado"]},
+        "sabor": {
+            "opciones": ["Mantequilla", "Naranja"],
+            "unidad": "Pieza",
+            "peso": "320 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla pura de rancho, huevo fresco, leche, azúcar refinada, levadura y esencia natural.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": {"opciones": ["Sin topping", "Fresas", "Nuez", "Glaseado"]},
         "relleno": None,
         "activo": True,
         "categoria": CategoriaProducto.DULCE,
         "es_temporada": True,
     },
+    {
+        "nombre": "Sándwich Clásico",
+        "descripcion": (
+            "Emparedado fresco en rebanadas de nuestro pan integral con semillas, relleno de "
+            "pechuga de pavo, queso suave, lechuga crujiente, jitomate maduro y pepino."
+        ),
+        "precio_unitario": 38.00,
+        "imagen_url": "/images/panes/sandwich_clasico.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "220 g por pieza",
+            "ingredientes": "Pan integral multigrano artesanal, pechuga de pavo, queso manchego suave, lechuga italiana, jitomate, pepino y aderezo ligero de la casa.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.SALADO,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Abanico de Chocolate",
+        "descripcion": (
+            "Hojaldre artesanal laminado y abierto en abanico, horneado hasta lograr capas "
+            "doradas y crujientes con azúcar cristal y borde bañado en chocolate semiamargo."
+        ),
+        "precio_unitario": 24.00,
+        "imagen_url": "/images/panes/abanico.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "85 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla laminada, cobertura de chocolate semiamargo, azúcar cristal y sal.",
+            "alergenos": ["Gluten (trigo)", "Leche"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Corbata de Hojaldre",
+        "descripcion": (
+            "Crujiente moño de pasta hojaldrada trenzada a mano, caramelizado lentamente "
+            "con azúcar gruesa hasta obtener un brillo dorado y textura delicada."
+        ),
+        "precio_unitario": 22.00,
+        "imagen_url": "/images/panes/corbata.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "75 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla pura, azúcar gruesa caramelizada y pizca de sal.",
+            "alergenos": ["Gluten (trigo)", "Leche"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Cuernito de Mantequilla",
+        "descripcion": (
+            "Clásico cuernito de masa laminada fermentada en frío con mantequilla pura; "
+            "corteza fina y dorada brillante que revela un interior suave y aromático."
+        ),
+        "precio_unitario": 24.00,
+        "imagen_url": "/images/panes/cuernito.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "80 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla pura, leche entera, huevo, azúcar, levadura fresca y sal de mar.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.SALADO,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Dona Glaseada",
+        "descripcion": (
+            "Dona esponjosa de masa brioche recién hecha, cubierta con un glaseado cremoso "
+            "de vainilla natural y un delicado toque de cristales de azúcar."
+        ),
+        "precio_unitario": 22.00,
+        "imagen_url": "/images/panes/dona.jpg",
+        "es_personalizable": True,
+        "sabor": {
+            "opciones": ["Vainilla", "Chocolate", "Fresa"],
+            "unidad": "Pieza",
+            "peso": "90 g por pieza",
+            "ingredientes": "Harina de trigo, leche, mantequilla, huevo, azúcar glass, vainilla natural y levadura.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": {"opciones": ["Sin topping", "Chispas", "Nuez", "Coco"]},
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Galletas de Chocolate",
+        "descripcion": (
+            "Paquete de 3 galletas artesanales de cacao oscuro, de bordes ligeramente "
+            "crujientes y centro suave repleto de trozos generosos de chocolate semiamargo."
+        ),
+        "precio_unitario": 28.00,
+        "imagen_url": "/images/panes/galletas_chocolate.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Paquete",
+            "peso": "135 g (3 piezas)",
+            "ingredientes": "Harina de trigo, cacao puro en polvo, trozos de chocolate semiamargo, mantequilla, azúcar mascabado, huevo y vainilla.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Galletas de Mantequilla",
+        "descripcion": (
+            "Paquete de 3 galletas tradicionales de mantequilla pura con borde estriado "
+            "y sello artesanal, horneadas hasta lograr un dorado suave que se deshace en boca."
+        ),
+        "precio_unitario": 26.00,
+        "imagen_url": "/images/panes/galletas_mantequilla.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Paquete",
+            "peso": "120 g (3 piezas)",
+            "ingredientes": "Harina de trigo, mantequilla pura, azúcar glass, yema de huevo, extracto de vainilla y pizca de sal.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Laurel Hojaldrado",
+        "descripcion": (
+            "Rosca artesanal de hojaldre trenzado en espiral, horneada a fuego lento con "
+            "mantequilla y azúcar gruesa hasta alcanzar un acabado dorado y crujiente."
+        ),
+        "precio_unitario": 22.00,
+        "imagen_url": "/images/panes/laurel.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "85 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla laminada, azúcar estándar, huevo para barniz y pizca de sal.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Mantecadas Caseras",
+        "descripcion": (
+            "Par de mantecadas clásicas horneadas en capacillo tradicional; miga húmeda, "
+            "esponjosa y aromática de mantequilla y vainilla con cúpula dorada."
+        ),
+        "precio_unitario": 26.00,
+        "imagen_url": "/images/panes/mantecadas.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Paquete",
+            "peso": "150 g (2 piezas)",
+            "ingredientes": "Harina de trigo, huevo fresco, mantequilla, leche entera, azúcar, extracto natural de vainilla y polvo para hornear.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Ojo de Buey",
+        "descripcion": (
+            "Tradicional pieza mexicana que combina un anillo crujiente de pasta hojaldrada "
+            "glaseada y azucarada con un centro tierno de bizcocho de mantequilla."
+        ),
+        "precio_unitario": 24.00,
+        "imagen_url": "/images/panes/ojo_de_buey.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "105 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla, huevo, azúcar cristal, leche, vainilla y polvo para hornear.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Oreja de Hojaldre",
+        "descripcion": (
+            "Clásica palmera de hojaldre fino doblado con capas de mantequilla y azúcar "
+            "caramelizada, crujiente de principio a fin y perfecta para acompañar el café."
+        ),
+        "precio_unitario": 20.00,
+        "imagen_url": "/images/panes/oreja.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "75 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla pura, azúcar refinada y pizca de sal.",
+            "alergenos": ["Gluten (trigo)", "Leche"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": False,
+    },
+    {
+        "nombre": "Pan de Muerto",
+        "descripcion": (
+            "Receta tradicional de temporada: brioche suave perfumado con ralladura de "
+            "naranja fresca y esencia de azahar, decorado con huesitos y azúcar cristal."
+        ),
+        "precio_unitario": 32.00,
+        "imagen_url": "/images/panes/pan_de_muerto.jpg",
+        "es_personalizable": True,
+        "sabor": {
+            "opciones": ["Tradicional de azahar", "Naranja", "Chocolate"],
+            "unidad": "Pieza",
+            "peso": "130 g por pieza",
+            "ingredientes": "Harina de trigo, mantequilla pura, huevo, leche, ralladura de naranja, agua de azahar, azúcar cristal y levadura.",
+            "alergenos": ["Gluten (trigo)", "Leche", "Huevo"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": {"opciones": ["Sin relleno", "Crema pastelera", "Chocolate"]},
+        "activo": True,
+        "categoria": CategoriaProducto.DULCE,
+        "es_temporada": True,
+    },
+    {
+        "nombre": "Pan Simple Rústico",
+        "descripcion": (
+            "Hogaza individual de fermentación lenta con corteza crujiente greñada a mano "
+            "y miga suave de sabor equilibrado, ideal para acompañar comidas o mermeladas."
+        ),
+        "precio_unitario": 28.00,
+        "imagen_url": "/images/panes/pan_simple.jpg",
+        "es_personalizable": False,
+        "sabor": {
+            "unidad": "Pieza",
+            "peso": "260 g por pieza",
+            "ingredientes": "Harina de trigo sin blanquear, agua filtrada, masa madre natural, levadura y sal de mar.",
+            "alergenos": ["Gluten (trigo)"],
+            "distintivos": ["100% casero", "Hecho a mano"],
+        },
+        "topping": None,
+        "relleno": None,
+        "activo": True,
+        "categoria": CategoriaProducto.SALADO,
+        "es_temporada": False,
+    },
 ]
+
+# Mapeo de nombres históricos o personalizados en bases existentes hacia las entradas del catálogo
+_LEGACY_NAME_ALIASES = {
+    "paisito": "pay de frutos rojos",
+    "pay": "pay de frutos rojos",
+    "concha especial": "concha de mantequilla",
+    "sandwich saludable": "sandwich clasico",
+}
+
+
+def _normalize_name(value: str) -> str:
+    text = unicodedata.normalize("NFKD", (value or "").strip().lower())
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
+def sync_catalog_products(app=None):
+    """Sincroniza de forma idempotente el catálogo con las 20 piezas artesanales.
+
+    - Preserva todos los productos existentes y sus IDs (sin romper pedidos históricos).
+    - Actualiza las imágenes locales `/images/panes/*.jpg` y completa metadatos faltantes
+      en productos existentes que coincidan por nombre o alias.
+    - Inserta únicamente los productos nuevos que todavía no existen en la base de datos.
+    """
+    app_instance = app or create_app()
+    with app_instance.app_context():
+        existing_products = Producto.query.order_by(Producto.producto_id).all()
+        catalog_by_key = {_normalize_name(item["nombre"]): item for item in INITIAL_PRODUCTS}
+        matched_catalog_keys = set()
+        updated_count = 0
+
+        for prod in existing_products:
+            norm = _normalize_name(prod.nombre)
+            canonical_key = _LEGACY_NAME_ALIASES.get(norm, norm)
+            item = catalog_by_key.get(canonical_key)
+            if not item:
+                continue
+
+            matched_catalog_keys.add(canonical_key)
+            changed = False
+
+            if prod.imagen_url != item["imagen_url"]:
+                prod.imagen_url = item["imagen_url"]
+                changed = True
+
+            # Enriquecer metadatos en `sabor` sin sobrescribir campos ya editados por el admin
+            item_sabor = item.get("sabor") or {}
+            if isinstance(item_sabor, dict) and item_sabor:
+                current_sabor = dict(prod.sabor) if isinstance(prod.sabor, dict) else {}
+                sabor_changed = False
+                for meta_key in ("unidad", "peso", "ingredientes", "alergenos", "distintivos"):
+                    if meta_key in item_sabor and not current_sabor.get(meta_key):
+                        current_sabor[meta_key] = item_sabor[meta_key]
+                        sabor_changed = True
+                if prod.es_personalizable and "opciones" in item_sabor and not current_sabor.get("opciones"):
+                    current_sabor["opciones"] = item_sabor["opciones"]
+                    sabor_changed = True
+                if sabor_changed:
+                    prod.sabor = current_sabor
+                    changed = True
+
+            if changed:
+                updated_count += 1
+
+        inserted_count = 0
+        for item in INITIAL_PRODUCTS:
+            key = _normalize_name(item["nombre"])
+            if key in matched_catalog_keys:
+                continue
+            db.session.add(Producto(**item))
+            inserted_count += 1
+
+        db.session.commit()
+        total_now = Producto.query.count()
+        print(
+            f"Sincronización de catálogo completa: {updated_count} productos actualizados, "
+            f"{inserted_count} productos nuevos agregados (total en BD: {total_now})."
+        )
+        return {"updated": updated_count, "inserted": inserted_count, "total": total_now}
 
 def bootstrap_admin_from_env() -> bool:
     """Crea la cuenta administradora inicial desde variables de entorno seguras si se proporcionan.
@@ -249,4 +684,7 @@ def seed_database(app=None):
         _seed_demo_accounts()
 
 if __name__ == "__main__":
-    seed_database()
+    if "--sync-catalog" in sys.argv:
+        sync_catalog_products()
+    else:
+        seed_database()

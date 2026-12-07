@@ -1,10 +1,43 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  UserRound,
+  ChevronDown,
+  ShoppingBag,
+  LogOut,
+  Store,
+  Package,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import {
+  MOTION_EASE,
+  MOTION_DURATIONS,
+  getAccessibleVariants,
+} from '../utils/motionPresets';
+import styles from './Navbar.module.css';
+
+const dropdownVariants = {
+  hidden: { opacity: 0, y: -6, scale: 0.97 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: MOTION_DURATIONS.fast, ease: MOTION_EASE },
+  },
+  exit: {
+    opacity: 0,
+    y: -6,
+    scale: 0.97,
+    transition: { duration: 0.12, ease: MOTION_EASE },
+  },
+};
 
 export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
   const [bump, setBump] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const shouldReduceMotion = useReducedMotion();
 
   // Hook de autenticación (si está dentro del provider)
   let auth = null;
@@ -23,19 +56,28 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
   useEffect(() => {
     if (cartCount === 0) return;
     setBump(true);
-    const timer = setTimeout(() => setBump(false), 300);
+    const timer = setTimeout(() => setBump(false), 260);
     return () => clearTimeout(timer);
   }, [cartCount]);
 
-  // Cerrar dropdown si se hace clic fuera
+  // Cerrar dropdown si se hace clic fuera o con Escape
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setDropdownOpen(false);
       }
     };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setDropdownOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const navigateTo = (path) => {
@@ -62,18 +104,32 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
     navigateTo('/login');
   };
 
-  // Obtener el nombre del usuario a mostrar
   const displayName = user
     ? user.nombre || (user.email ? user.email.split('@')[0] : 'Usuario')
     : null;
 
+  const currentPath =
+    typeof window !== 'undefined' ? window.location.pathname : '/';
+  const isCatalogActive = currentPath === '/catalogo';
+  const isOrdersActive =
+    currentPath === '/pedidos' ||
+    currentPath === '/orders' ||
+    currentPath.startsWith('/pedidos/') ||
+    currentPath.startsWith('/orders/');
+  const isAdminActive = currentPath.startsWith('/admin');
+
+  const menuMotion = getAccessibleVariants(
+    dropdownVariants,
+    shouldReduceMotion
+  );
+
   return (
-    <header className="navbar-wrapper">
-      <div className="navbar-container">
+    <header className={styles.wrapper}>
+      <div className={styles.container}>
         {/* Identidad de la Panadería */}
         <a
           href="/"
-          className="brand-identity"
+          className={styles.brand}
           id="brand-logo-link"
           onClick={(e) => {
             e.preventDefault();
@@ -84,16 +140,16 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
           <img
             src="/images/logo.png"
             alt="Logo Las Glorias de Azomalli"
-            className="brand-logo"
+            className={styles.logo}
           />
-          <span className="brand-name">Las Glorias de Azomalli</span>
+          <span className={styles.brandName}>Las Glorias de Azomalli</span>
         </a>
 
         {/* Enlaces de Navegación */}
-        <nav className="nav-links">
+        <nav className={styles.nav} aria-label="Navegación principal">
           <a
             href="/catalogo"
-            className={`nav-link ${typeof window !== 'undefined' && window.location.pathname === '/catalogo' ? 'is-active' : ''}`}
+            className={`${styles.navLink} ${isCatalogActive ? styles.navLinkActive : ''}`}
             id="nav-catalogo-link"
             onClick={(e) => {
               e.preventDefault();
@@ -105,7 +161,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
 
           <a
             href="#pedidos"
-            className="nav-link"
+            className={`${styles.navLink} ${isOrdersActive ? styles.navLinkActive : ''}`}
             id="nav-pedidos-link"
             onClick={(e) => {
               e.preventDefault();
@@ -118,7 +174,7 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
           {user?.rol === 'ADMINISTRADOR' && (
             <a
               href="/admin"
-              className="nav-link"
+              className={`${styles.navLink} ${isAdminActive ? styles.navLinkActive : ''}`}
               id="nav-admin-link"
               onClick={(e) => {
                 e.preventDefault();
@@ -129,194 +185,164 @@ export function Navbar({ cartCount = 0, onOpenCart, onNavigate }) {
             </a>
           )}
 
-          {/* Apartado Cuenta / Mi Perfil (Figma 17:70 y 17:77) */}
-          <div className="nav-profile-container" ref={dropdownRef}>
+          {/* Apartado Cuenta / Mi Perfil */}
+          <div className={styles.profileContainer} ref={dropdownRef}>
             <button
               type="button"
-              className={`nav-profile-btn ${dropdownOpen ? 'is-active' : ''}`}
+              className={`${styles.profileBtn} ${dropdownOpen ? styles.profileBtnActive : ''}`}
               id="nav-profile-btn"
               onClick={handleProfileClick}
               aria-expanded={dropdownOpen}
               aria-haspopup="true"
-              aria-label={isAuthenticated ? `Perfil de ${displayName}` : 'Iniciar sesión'}
+              aria-label={
+                isAuthenticated ? `Perfil de ${displayName}` : 'Iniciar sesión'
+              }
             >
-              {/* Icono user-round */}
-              <svg
-                className="icon-user"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="8" r="5" />
-                <path d="M20 21a8 8 0 0 0-16 0" />
-              </svg>
+              <UserRound size={18} strokeWidth={1.75} aria-hidden="true" />
 
-              <span className="nav-profile-text-wrap">
-                <span className="nav-profile-label" id="nav-profile-label">
+              <span className={styles.profileTextWrap}>
+                <span className={styles.profileLabel} id="nav-profile-label">
                   Mi Perfil
                 </span>
                 {isAuthenticated && displayName && (
-                  <span className="nav-profile-name" id="nav-profile-name">
+                  <span className={styles.profileName} id="nav-profile-name">
                     {displayName}
                   </span>
                 )}
               </span>
 
-              {/* Icono chevron-down */}
-              <svg
-                className={`icon-chevron ${dropdownOpen ? 'rotated' : ''}`}
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+              <ChevronDown
+                size={14}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={`${styles.chevron} ${dropdownOpen ? styles.chevronRotated : ''}`}
+              />
             </button>
 
-            {/* Menú Dropdown de Usuario */}
-            {dropdownOpen && (
-              <div
-                className="nav-profile-dropdown is-open"
-                id="nav-profile-dropdown"
-                role="menu"
-              >
-                {isAuthenticated ? (
-                  <>
-                    <div className="dropdown-user-header">
-                      <span className="dropdown-greeting">Hola,</span>
-                      <strong className="dropdown-name" id="dropdown-user-display">
-                        {displayName}
-                      </strong>
-                      <span className="dropdown-email">{user?.email}</span>
-                      {user?.rol && (
-                        <span className="dropdown-role-badge">{user.rol}</span>
-                      )}
-                    </div>
+            <AnimatePresence>
+              {dropdownOpen && (
+                <motion.div
+                  key="nav-profile-dropdown"
+                  className={styles.dropdown}
+                  id="nav-profile-dropdown"
+                  role="menu"
+                  variants={menuMotion}
+                  initial="hidden"
+                  animate="visible"
+                  exit="exit"
+                >
+                  {isAuthenticated ? (
+                    <>
+                      <div className={styles.dropdownHeader}>
+                        <span className={styles.dropdownGreeting}>Hola,</span>
+                        <strong
+                          className={styles.dropdownName}
+                          id="dropdown-user-display"
+                        >
+                          {displayName}
+                        </strong>
+                        <span className={styles.dropdownEmail}>
+                          {user?.email}
+                        </span>
+                        {user?.rol && (
+                          <span className={styles.roleBadge}>{user.rol}</span>
+                        )}
+                      </div>
 
-                    <ul className="dropdown-options">
-                      <li>
-                        <button
-                          type="button"
-                          className="dropdown-item-btn"
-                          onClick={() => {
-                            setDropdownOpen(false);
-                            navigateTo('/catalogo');
-                          }}
-                        >
-                          Catálogo de panes
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="dropdown-item-btn"
-                          id="nav-dropdown-pedidos-btn"
-                          onClick={() => {
-                            setDropdownOpen(false);
-                            navigateTo('/pedidos');
-                          }}
-                        >
-                          Mis pedidos
-                        </button>
-                      </li>
-                      {user?.rol === 'ADMINISTRADOR' && (
+                      <ul className={styles.dropdownList}>
                         <li>
                           <button
                             type="button"
-                            className="dropdown-item-btn"
-                            id="nav-dropdown-admin-btn"
+                            className={styles.dropdownItem}
                             onClick={() => {
                               setDropdownOpen(false);
-                              navigateTo('/admin');
+                              navigateTo('/catalogo');
                             }}
                           >
-                            Panel de administración
+                            <Store size={16} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Catálogo de panes</span>
                           </button>
                         </li>
-                      )}
-                      <li className="dropdown-divider"></li>
-                      <li>
-                        <button
-                          type="button"
-                          className="dropdown-item-btn dropdown-logout-btn"
-                          id="btn-logout"
-                          onClick={handleLogout}
-                        >
-                          <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                        <li>
+                          <button
+                            type="button"
+                            className={styles.dropdownItem}
+                            id="nav-dropdown-pedidos-btn"
+                            onClick={() => {
+                              setDropdownOpen(false);
+                              navigateTo('/pedidos');
+                            }}
                           >
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                            <polyline points="16 17 21 12 16 7" />
-                            <line x1="21" y1="12" x2="9" y2="12" />
-                          </svg>
-                          Cerrar sesión
-                        </button>
-                      </li>
-                    </ul>
-                  </>
-                ) : (
-                  <div className="dropdown-guest-card">
-                    <p className="dropdown-guest-text">
-                      Inicia sesión para guardar tu carrito y ver tus pedidos.
-                    </p>
-                    <button
-                      type="button"
-                      className="dropdown-login-btn"
-                      id="btn-login-nav"
-                      onClick={() => {
-                        setDropdownOpen(false);
-                        navigateTo('/login');
-                      }}
-                    >
-                      Iniciar sesión
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+                            <Package size={16} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Mis pedidos</span>
+                          </button>
+                        </li>
+                        {user?.rol === 'ADMINISTRADOR' && (
+                          <li>
+                            <button
+                              type="button"
+                              className={styles.dropdownItem}
+                              id="nav-dropdown-admin-btn"
+                              onClick={() => {
+                                setDropdownOpen(false);
+                                navigateTo('/admin');
+                              }}
+                            >
+                              <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+                              <span>Panel de administración</span>
+                            </button>
+                          </li>
+                        )}
+                        <li className={styles.dropdownDivider} aria-hidden="true" />
+                        <li>
+                          <button
+                            type="button"
+                            className={`${styles.dropdownItem} ${styles.logoutItem}`}
+                            id="btn-logout"
+                            onClick={handleLogout}
+                          >
+                            <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Cerrar sesión</span>
+                          </button>
+                        </li>
+                      </ul>
+                    </>
+                  ) : (
+                    <div className={styles.guestCard}>
+                      <p className={styles.guestText}>
+                        Inicia sesión para guardar tu carrito y ver tus pedidos.
+                      </p>
+                      <button
+                        type="button"
+                        className={styles.guestLoginBtn}
+                        id="btn-login-nav"
+                        onClick={() => {
+                          setDropdownOpen(false);
+                          navigateTo('/login');
+                        }}
+                      >
+                        Iniciar sesión
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Botón Carrito con Contador dinámico */}
           <button
             type="button"
-            className="cart-btn"
+            className={styles.cartBtn}
             id="open-cart-btn"
             onClick={onOpenCart}
             aria-label="Ver carrito de compras"
           >
-            <svg
-              className="icon-svg"
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            <ShoppingBag size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span
+              className={`${styles.cartBadge} ${bump ? styles.cartBadgeBump : ''}`}
+              id="cart-counter"
             >
-              <circle cx="8" cy="21" r="1" />
-              <circle cx="19" cy="21" r="1" />
-              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-            </svg>
-            <span className={`cart-badge ${bump ? 'bump' : ''}`} id="cart-counter">
               {cartCount}
             </span>
           </button>

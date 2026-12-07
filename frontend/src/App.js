@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PageTransition } from './components/PageTransition';
 import { HomePage } from './pages/HomePage';
 import { CatalogPage } from './pages/CatalogPage';
 import { LoginPage } from './pages/LoginPage';
@@ -414,7 +416,11 @@ function AppRouter() {
 
   return (
     <>
-      {renderCurrentPage()}
+      <AnimatePresence mode="wait" initial={false}>
+        <PageTransition key={currentPath}>
+          {renderCurrentPage()}
+        </PageTransition>
+      </AnimatePresence>
 
       {/* Modal para editar personalizaciones desde la vista de carrito */}
       {editingItem && (
